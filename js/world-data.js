@@ -209,10 +209,6 @@ function buildAssaiMap(m) {
   WORLD_SPOTS.chapeu = near(kx - 9, ky + 3);
 
   // =================== Zona rural: sítios do roteiro de turismo ===================
-  const [kbx, kby] = P.kobo;
-  put('farmhouse', kbx, kby - 3, { w: 6, roof: '#7b8794', japanese: true }, is(T.MEADOW));
-  put('fence', kbx - 8, kby + 6, { w: 16 }, is(T.MEADOW, T.HORTA)); put('hay', kbx + 7, kby - 4); put('tractor', kbx - 6, kby - 4);
-  put('plaque', kbx + 4, kby - 1, { id: 'pl_kobo' }); put('busstop', kbx + 5, kby - 8, { stop: 'kobo' });
 
   // Lavouras: algodão (fardos), cafezal e o trator
   const F = WORLD_FIELDS;
@@ -260,7 +256,6 @@ function buildAssaiMap(m) {
   zone('tenrikyo', 'Igreja Tenrikyo Três Barras', tx, ty, 8, 6, { main: true, short: 'TENRIKYO', bus: 'tenrikyo' });
   zone('nitirem', 'Templo Budista Nitirem', nx, ny, 8, 6, { short: 'NITIREM' });
   zone('kato', 'Lagoa Kato', kx, ky, 15, 13, { main: true, short: 'L. KATO', bus: 'kato' });
-  zone('kobo', 'Sítio Kobo', kbx, kby, 11, 9, { main: true, short: 'KOBO', bus: 'kobo' });
   if (F.algodao) m.zone('algodao', 'Lavouras de Algodão', ...F.algodao.box, { short: 'ALGODAO' });
   if (F.cafe) m.zone('cafe', 'Cafezais', ...F.cafe.box, { short: 'CAFE' });
   if (F.soja) m.zone('soja', 'Plantações de Soja', ...F.soja.box, { short: 'SOJA' });
@@ -268,7 +263,11 @@ function buildAssaiMap(m) {
     const xs = WORLD_IPES.map((p) => p[0]), ys = WORLD_IPES.map((p) => p[1]);
     m.zone('ipes', 'Rua Manoel Ribas (ipês brancos)', Math.min(...xs) - 1, Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys), { short: 'IPES BRANCOS' });
   }
-  if (WORLD_AVENIDA) m.zone('avenida', 'Avenida Rio de Janeiro', ...WORLD_AVENIDA, { short: 'AV. RIO DE JANEIRO' });
+  if (WORLD_AV_ROWS.length) {   // só a faixa da avenida (asfalto + lojas dos dois lados)
+    const ys = WORLD_AV_ROWS.map((r) => r[0]), x0s = WORLD_AV_ROWS.map((r) => r[1]), x1s = WORLD_AV_ROWS.map((r) => r[2]);
+    const mid = Math.round((Math.min(...x0s) + Math.max(...x1s)) / 2);
+    m.zone('avenida', 'Avenida Rio de Janeiro', mid - 7, Math.min(...ys), mid + 7, Math.max(...ys), { short: 'AV. RIO DE JANEIRO' });
+  }
   m.zone('centro', 'Centro de Assaí', ...WORLD_CITY, {});
   m.zone('rural', 'Zona Rural de Assaí', 0, 0, WORLD_MW - 1, WORLD_MH - 1, {});
 
@@ -303,7 +302,6 @@ function buildAssaiMap(m) {
 const WORLD_BUS = {
   praca: 'Praça da Matriz', memorial: 'Memorial (Castelo)', parque: 'Parque Mitsuo Ikeda', valedosol: 'Vale do Sol',
   tenrikyo: 'Tenrikyo Três Barras', kato: 'Lagoa Kato',
-  kobo: 'Sítio Kobo',
 };
 
 // Aparência dos moradores (a sheet do José/Sakura recolorida)
@@ -352,7 +350,6 @@ const WORLD_PLAQUES = {
   pl_nitirem: ['TEMPLO BUDISTA NITIREM CHU JIONIM', 'Templo budista na saída noroeste da cidade, com telhado em curva da arquitetura japonesa.', 'Mais um sinal da forte presença da comunidade nipo-brasileira em Assaí.'],
   pl_tenrikyo: ['IGREJA TENRIKYO TRÊS BARRAS', 'Fundada em 26 de janeiro de 1950, às margens da PR-090.', 'Prédio de alvenaria com as linhas de telhado da arquitetura japonesa. Visitas internas com agendamento.'],
   pl_kato: ['LAGOA KATO', 'Lagoa tranquila que reflete o pôr do sol. Ótima para fotos!', 'Não é permitido nadar. No fim da tarde, leve repelente. Aberta das 6h às 19h.'],
-  pl_kobo: ['SÍTIO KOBO', 'Estrada rural, km 5. Une a cultura rural brasileira com as tradições agrícolas japonesas.', 'Degustação de produtos da roça, conversa sobre a agricultura japonesa e histórias dos pioneiros. De sexta a domingo, com agendamento.'],
 };
 
 const WORLD_TALK = {
@@ -425,6 +422,5 @@ const TUTI_ZONE_TIPS = {
   valedosol: 'Vale do Sol: inovação e educação lado a lado para transformar Assaí em Comunidade Inteligente!',
   tenrikyo: 'Igreja Tenrikyo Três Barras: fundada em 1950, guarda o nome da fazenda onde Assaí nasceu!',
   kato: 'Lagoa Kato: um pôr do sol inesquecível!',
-  kobo: 'Sítio Kobo: encontro da agricultura japonesa com a roça brasileira!',
   avenida: 'Avenida Rio de Janeiro: o comércio da cidade, com os postes de duas luminárias!',
 };

@@ -105,7 +105,7 @@ const World = (() => {
         let homeDone = false;
         for (const [x0, y0, x1, y1] of blocks) {
           const isHome = opts.home && opts.home[0] === x0 && opts.home[1] === y0;
-          for (let base = y1 - 1; base - (D - 1) >= y0; base -= D + 1) {
+          for (let base = y1; base - D >= y0; base--) {   // tenta toda linha: a área reservada de cada casa evita sobreposição
             let x = x0 + 1;
             while (x <= x1 - 4) {
               const w = Math.min(x1 - x, 5 + Math.floor(rnd() * 3));
@@ -1159,7 +1159,7 @@ const World = (() => {
   // ================= Mapa do município e Pontos turísticos (janela HTML, clicável) =================
   // Fotos dos pontos (assets/places). Lugares sem foto mostram um recorte do próprio mapa do jogo.
   const PLACE_PHOTOS = { memorial: 'memorial', praca: 'praca', shoshinji: 'shoshinji', tenrikyo: 'tenrikyo', parque: 'parque', ipes: 'ipes' };
-  const PLACE_ORDER = ['memorial', 'praca', 'shoshinji', 'parque', 'ipes', 'avenida', 'valedosol', 'tenrikyo', 'nitirem', 'kato', 'kobo'];
+  const PLACE_ORDER = ['memorial', 'praca', 'shoshinji', 'parque', 'ipes', 'avenida', 'valedosol', 'tenrikyo', 'nitirem', 'kato'];
   let placeTab = 'map';
   function placeZones() { return PLACE_ORDER.map((id) => zones.find((z) => z.id === id)).filter(Boolean); }
   let reach = null;

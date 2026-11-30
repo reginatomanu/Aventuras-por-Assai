@@ -63,7 +63,6 @@ POIS = {
     'nitirem': (-23.36633, -50.85045),
     'tenrikyo': (-23.39061, -50.84644),
     'kato': (-23.37451, -50.81583),
-    'kobo': (-23.42789, -50.86458),   # fica a ~6 km: vai para a borda sul, na estrada rural
     'integrada': (-23.39753, -50.82076),
 }
 
@@ -87,7 +86,7 @@ def from_m(x, y):
 
 
 # Recorte do mapa no sistema girado (metros): cidade, Lagoa Kato, Tenrikyo, Estância Félix e lavouras em volta
-U0, U1, V0, V1 = -2350.0, 2900.0, -2150.0, 2350.0
+U0, U1, V0, V1 = -1500.0, 2900.0, -2150.0, 1750.0
 # Miolo da cidade (Memorial, Praça, Shoshinji, Parque Ikeda, Vale do Sol...) em escala maior. A escala é separada
 # no eixo horizontal e no vertical, então ruas retas continuam retas e a posição relativa dos lugares se mantém.
 UC0, UC1, VC0, VC1 = -700.0, 700.0, -1100.0, 900.0
@@ -581,12 +580,7 @@ def build(lc):
         tiles[e <= 1] = T['WATER']
     landmark[ky - 9:ky + 10, kx - 13:kx + 14] = True
 
-    # Sítio Kobo fica a ~6 km: vai para a borda sul do mapa, no fim da estrada rural
-    kbx, kby = P['kobo']
-    kbx, kby = min(MW - 20, max(20, kbx)), min(MH - 14, max(14, kby))
-    P['kobo'] = (kbx, kby)
-    stamp(kbx - 9, kby - 7, kbx + 9, kby + 6, T['MEADOW'], only=~np.isin(tiles, [T['ROAD'], T['DIRT']]))
-    stamp(kbx - 8, kby + 2, kbx + 7, kby + 5, T['HORTA'])
+    # (Sítio Kobo fica a ~6 km da cidade: fora do mapa)
 
     # (Sítio Ballarini, Rancho Suculentas, Estância Félix e a trilha do mirante do Tibagi saíram do mapa)
 
@@ -600,7 +594,7 @@ def build(lc):
         free = ~np.isin(tiles, solid)
         lab, _ = ndi.label(free)
         return lab == lab[y, x]
-    must = ['memorial', 'praca', 'shoshinji', 'ikeda', 'valedosol', 'tenrikyo', 'nitirem', 'kato', 'kobo']
+    must = ['memorial', 'praca', 'shoshinji', 'ikeda', 'valedosol', 'tenrikyo', 'nitirem', 'kato']
     for key in must:
         if key not in P:
             continue
