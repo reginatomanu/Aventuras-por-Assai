@@ -408,44 +408,60 @@ const WORLD_KINDS = {
     },
     lights: (o, env) => env.night ? [{ x: o.x + o.pw / 2, y: o.y - 8, r: 30 }] : [],
   },
-  // Igreja Matriz São José — fachada com torre, vitrais e escadaria
+  // Igreja Matriz São José (fotos de drone e da fachada): duas torres quadradas com cúpula cinza e cruz,
+  // fachada creme com frisos amarelos, frontão barroco com o mosaico de São José, escadaria dupla e a
+  // coluna com a estátua do padroeiro em frente.
   church: {
-    box: (o) => [o.x - 46, o.y - 34, 92, 34],
+    box: (o) => [o.x - 44, o.y - 30, 88, 30],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night;
-      wr(g, 'rgba(15,30,15,0.28)', x - 44, y - 2, 96, 4);
-      // telhado da nave recuando para trás
-      wr(g, '#7d8796', x - 40, y - 76, 80, 34);
-      for (let r = 0; r < 34; r += 3) wr(g, '#6b7482', x - 40, y - 76 + r, 80, 1);
-      wr(g, '#9aa4b2', x - 40, y - 76, 80, 2);
-      // fachada com frontão
-      wr(g, '#f3ead7', x - 46, y - 46, 92, 46);
-      wr(g, '#e0d4ba', x - 46, y - 46, 4, 46); wr(g, '#e0d4ba', x + 42, y - 46, 4, 46);
-      for (let i = 0; i < 16; i++) wr(g, i < 2 ? '#b9ab8e' : '#f3ead7', x - 46 + i * 3, y - 46 - i, 92 - i * 6, 1);
-      wr(g, '#d9cdb1', x - 46, y - 46, 92, 1);
-      // torre central
-      wr(g, '#efe4cc', x - 10, y - 98, 20, 54); wr(g, '#d9cdb1', x + 6, y - 98, 4, 54);
-      wr(g, '#4b5563', x - 6, y - 88, 12, 14); // janela do sino
-      wr(g, n ? '#ffd66b' : '#1f2937', x - 4, y - 86, 8, 10);
-      wr(g, '#b08d57', x - 2, y - 82, 4, 4);
-      pxTri(g, x, y - 116, 18, '#6b7482'); pxTri(g, x, y - 114, 14, '#808a99');
-      wr(g, '#f5b301', x, y - 126, 1, 10); wr(g, '#f5b301', x - 3, y - 122, 7, 1);
-      // rosácea e vitrais
-      pxCircle(g, x, y - 34, 6, '#7a6a4a');
-      const cols = ['#e11d48', '#2563eb', '#f5b301', '#16a34a', '#9333ea', '#0ea5e9'];
-      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; pxCircle(g, Math.round(x + Math.cos(a) * 3), Math.round(y - 34 + Math.sin(a) * 3), 2, n ? shadeHex(cols[i], 0.35) : cols[i]); }
-      wr(g, '#fff7d6', x, y - 34, 1, 1);
-      for (const vx of [x - 34, x - 24, x + 20, x + 30]) {
-        wr(g, '#7a6a4a', vx - 1, y - 33, 6, 18);
-        for (let k = 0; k < 4; k++) wr(g, n ? shadeHex(cols[(k + vx) % 6], 0.35) : cols[(k + vx) % 6], vx, y - 32 + k * 4, 4, 4);
+      const cream = '#f4ead2', creamD = '#e3d3ad', gold = '#e9c46a', goldD = '#c9a24a', dome = '#8f9a94', domeD = '#6f7a75';
+      const glass = n ? '#ffd66b' : '#4b5563';
+      wr(g, 'rgba(15,30,15,0.28)', x - 46, y - 2, 98, 4);
+      // nave e telhado de barro atrás
+      wr(g, '#c2553a', x - 34, y - 92, 68, 30);
+      for (let r = 0; r < 30; r += 3) wr(g, '#a8442f', x - 34, y - 92 + r, 68, 1);
+      wr(g, '#d9704f', x - 34, y - 92, 68, 2);
+      // corpo da fachada
+      wr(g, cream, x - 30, y - 64, 60, 40);
+      wr(g, creamD, x - 30, y - 64, 60, 2);
+      // frontão barroco com mosaico
+      for (let i = 0; i < 12; i++) wr(g, i < 2 ? goldD : cream, x - 14 + Math.floor(i * 0.6), y - 76 + i, 28 - Math.floor(i * 1.2), 1);
+      wr(g, cream, x - 16, y - 66, 32, 4);
+      wr(g, goldD, x - 7, y - 75, 14, 12);
+      wr(g, '#3b82c4', x - 6, y - 74, 12, 10); wr(g, '#f5b301', x - 2, y - 73, 4, 3); wr(g, '#8b5a2b', x - 2, y - 70, 4, 5); wr(g, '#fde68a', x - 5, y - 69, 2, 4);
+      wr(g, '#f5b301', x, y - 80, 1, 5); wr(g, '#f5b301', x - 2, y - 78, 5, 1);
+      // três janelas altas e porta em arco
+      for (const wx of [x - 10, x - 1, x + 8]) { wr(g, goldD, wx - 1, y - 58, 4, 14); wr(g, glass, wx, y - 57, 2, 12); }
+      wr(g, gold, x - 30, y - 42, 60, 2);
+      wr(g, '#5b3a1f', x - 5, y - 38, 10, 14); pxCircle(g, x, y - 38, 5, '#5b3a1f'); wr(g, '#7a4f2a', x - 3, y - 38, 6, 14);
+      // torres
+      for (const tx of [x - 30, x + 16]) {
+        wr(g, cream, tx, y - 100, 14, 76);
+        wr(g, creamD, tx + 11, y - 100, 3, 76);
+        for (const ry of [y - 100, y - 78, y - 54]) wr(g, gold, tx - 1, ry, 16, 2);
+        wr(g, goldD, tx + 4, y - 96, 6, 12); pxCircle(g, tx + 7, y - 96, 3, goldD); wr(g, glass, tx + 5, y - 95, 4, 10);
+        wr(g, goldD, tx + 4, y - 72, 6, 10); wr(g, glass, tx + 5, y - 71, 4, 8);
+        // cúpula em sino
+        wr(g, cream, tx + 1, y - 106, 12, 6);
+        pxCircle(g, tx + 7, y - 108, 6, domeD); pxCircle(g, tx + 7, y - 109, 5, dome); wr(g, '#b7c1bb', tx + 4, y - 112, 2, 3);
+        wr(g, domeD, tx + 6, y - 117, 2, 3);
+        wr(g, '#f5b301', tx + 7, y - 124, 1, 8); wr(g, '#f5b301', tx + 5, y - 121, 5, 1);
       }
-      // porta em arco
-      wr(g, '#5b3a1f', x - 7, y - 20, 14, 20); pxCircle(g, x, y - 20, 7, '#5b3a1f'); wr(g, '#7a4f2a', x - 5, y - 20, 10, 20);
-      wr(g, '#3a2412', x, y - 22, 1, 22);
-      // escadaria
-      for (let s = 0; s < 3; s++) wr(g, s % 2 ? '#bdb6ab' : '#d6d0c6', x - 24 - s * 4, y - 3 + s, 48 + s * 8, 1);
+      // terraço com escadaria dupla
+      wr(g, '#d8cbb0', x - 44, y - 24, 88, 14); wr(g, '#c7b894', x - 44, y - 24, 88, 1);
+      for (const wx of [x - 24, x - 16, x + 12, x + 20]) wr(g, '#8b8478', wx, y - 20, 4, 5);
+      wr(g, '#b9ab8e', x - 6, y - 20, 12, 10); wr(g, '#6b5a3f', x - 2, y - 17, 4, 7);
+      for (let st = 0; st < 5; st++) {
+        wr(g, st % 2 ? '#bdb6ab' : '#d6d0c6', x - 44 + st * 2, y - 10 + st * 2, 14, 2);
+        wr(g, st % 2 ? '#bdb6ab' : '#d6d0c6', x + 30 - st * 2, y - 10 + st * 2, 14, 2);
+      }
+      wr(g, '#d6d0c6', x - 32, y - 2, 64, 2);
+      // coluna com a estátua de São José
+      wr(g, '#cfc8bb', x + 38, y - 26, 6, 24); wr(g, '#b8b0a2', x + 42, y - 26, 2, 24); wr(g, '#a8a29e', x + 36, y - 4, 10, 4);
+      wr(g, '#e7e1d6', x + 39, y - 36, 4, 10); pxCircle(g, x + 41, y - 38, 2, '#e7e1d6');
     },
-    lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 34, r: 46 }, { x: o.x, y: o.y - 84, r: 20 }] : [],
+    lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 50, r: 56 }, { x: o.x - 23, y: o.y - 96, r: 16 }, { x: o.x + 23, y: o.y - 96, r: 16 }] : [],
   },
   // Memorial da Imigração Japonesa (castelo) — reaproveita o castelo das fases
   castle: {
@@ -454,71 +470,95 @@ const WORLD_KINDS = {
     lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 40, r: 90 }, { x: o.x + 59, y: o.y - 108, r: 10 }] : [],
   },
   antenna: { box: (o) => [o.x - 4, o.y - 4, 8, 4], draw: () => {} },
-  // Templo Budista Shoshinji — todo em madeira (1948)
+  // Templo Budista Shoshinji (fotos 18 e 19): telhado de barro em camadas com pontas arrebitadas, frontão de
+  // madeira creme com frisos bordô, escadaria vermelha e o muro de pedras pretas com rejunte branco.
   shoshinji: {
-    box: (o) => [o.x - 48, o.y - 40, 96, 40],
+    box: (o) => [o.x - 46, o.y - 34, 92, 34],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night;
-      wr(g, 'rgba(15,30,15,0.28)', x - 46, y - 2, 98, 4);
-      wr(g, '#78716c', x - 46, y - 6, 92, 6); wr(g, '#a8a29e', x - 46, y - 6, 92, 1);
-      for (let s = 0; s < 3; s++) wr(g, '#9c958e', x - 12 + s, y - 4 + s * 2, 24 - s * 2, 2);
-      // paredes de madeira e portas de papel (shoji)
-      wr(g, '#8b5a2b', x - 40, y - 34, 80, 28);
-      for (let c = 0; c < 80; c += 5) wr(g, '#6e4420', x - 40 + c, y - 34, 1, 28);
-      for (const px of [x - 32, x - 12, x + 8, x + 26]) {
-        wr(g, '#3b2412', px - 1, y - 28, 12, 22);
-        wr(g, n ? '#ffe29a' : '#f5ecd7', px, y - 27, 10, 20);
-        for (let k = 3; k < 10; k += 3) wr(g, '#b8a27e', px + k, y - 27, 1, 20);
-        for (let k = 4; k < 20; k += 5) wr(g, '#b8a27e', px, y - 27 + k, 10, 1);
+      const tile = '#b5533a', tileD = '#8f3d2a', tileL = '#cf6f52', mar = '#7a1f1f', cream = '#f1e3c2', creamD = '#dcc79c';
+      wr(g, 'rgba(15,30,15,0.28)', x - 48, y - 2, 100, 4);
+      // muro de pedras pretas com rejunte branco
+      wr(g, '#f5f5f4', x - 48, y - 12, 96, 12);
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 12; c++) {
+        const off = r % 2 ? 4 : 0;
+        wr(g, '#262a33', x - 48 + c * 8 + off, y - 11 + r * 4, 7, 3);
       }
-      wr(g, '#5b3a1f', x - 42, y - 36, 84, 3);
-      // telhado curvo (irimoya) em duas camadas, pontas arrebitadas
-      const roof = '#3f3f46', roofL = '#5b5b66', roofD = '#27272a';
-      for (let i = 0; i < 12; i++) wr(g, i % 3 === 0 ? roofD : (i < 3 ? roofL : roof), x - 54 + i, y - 48 + i, 108 - i * 2, 1);
-      wr(g, roofD, x - 58, y - 40, 6, 2); wr(g, roofD, x + 52, y - 40, 6, 2); wr(g, roofD, x - 60, y - 42, 3, 2); wr(g, roofD, x + 57, y - 42, 3, 2);
-      wr(g, '#8b5a2b', x - 30, y - 60, 60, 12);
-      for (let c = 0; c < 60; c += 5) wr(g, '#6e4420', x - 30 + c, y - 60, 1, 12);
-      for (let i = 0; i < 10; i++) wr(g, i % 3 === 0 ? roofD : roof, x - 40 + i * 2, y - 74 + i, 80 - i * 4, 1);
-      wr(g, roofD, x - 44, y - 66, 5, 2); wr(g, roofD, x + 39, y - 66, 5, 2);
-      pxTri(g, x, y - 82, 9, roofD); wr(g, '#a16207', x - 1, y - 84, 3, 2);
-      // placa
-      wr(g, '#3b2412', x - 8, y - 46, 16, 6); wr(g, '#f5b301', x - 6, y - 45, 12, 1); wr(g, '#f5b301', x - 6, y - 43, 12, 1);
+      wr(g, '#e7e5e4', x - 48, y - 15, 96, 3); wr(g, '#a8a29e', x - 48, y - 12, 96, 1);
+      // escadaria vermelha central
+      for (let st = 0; st < 5; st++) wr(g, st % 2 ? '#a94435' : '#c65a46', x - 10 - st, y - 14 + st * 3, 20 + st * 2, 3);
+      // corpo de madeira com portas
+      wr(g, cream, x - 34, y - 40, 68, 25);
+      for (const bx of [x - 34, x - 18, x - 2, x + 14, x + 32]) wr(g, mar, bx, y - 40, 2, 25);
+      for (const px of [x - 28, x - 12, x + 4, x + 20]) { wr(g, '#5b2a1c', px, y - 34, 8, 18); wr(g, n ? '#ffe29a' : '#7a3b28', px + 1, y - 33, 6, 16); }
+      wr(g, mar, x - 36, y - 42, 72, 3);
+      // telhado inferior (varanda), curvo e arrebitado
+      for (let i = 0; i < 9; i++) wr(g, i === 0 ? tileL : (i % 3 === 2 ? tileD : tile), x - 50 + i * 2, y - 51 + i, 100 - i * 4, 1);
+      wr(g, tileD, x - 54, y - 45, 6, 2); wr(g, tileD, x + 48, y - 45, 6, 2); wr(g, tileD, x - 56, y - 47, 3, 2); wr(g, tileD, x + 53, y - 47, 3, 2);
+      // frontão creme com grade de madeira e telhado alto
+      wr(g, creamD, x - 22, y - 66, 44, 15);
+      for (let i = 0; i < 16; i++) wr(g, cream, x - 1 - i * 1.3, y - 76 + i, 2 + i * 2.6, 1);
+      for (let c = -16; c <= 16; c += 4) wr(g, '#c8b48a', x + c, y - 64, 1, 12);
+      wr(g, '#fffaf0', x - 3, y - 70, 6, 4); wr(g, mar, x - 1, y - 69, 2, 2);
+      for (let i = 0; i < 18; i++) {
+        wr(g, i < 2 ? tileL : tile, x - 3 - i * 1.6, y - 80 + i, 4, 1);
+        wr(g, i < 2 ? tileL : tile, x - 1 + i * 1.6, y - 80 + i, 4, 1);
+      }
+      wr(g, tileD, x - 34, y - 63, 6, 2); wr(g, tileD, x + 28, y - 63, 6, 2);
+      wr(g, '#e7e5e4', x - 2, y - 84, 4, 4);
+      // placa com o nome
+      wr(g, '#fffaf0', x - 16, y - 47, 32, 4); wr(g, '#1f2937', x - 13, y - 46, 26, 1);
     },
-    lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 18, r: 50 }] : [],
+    lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 26, r: 50 }] : [],
   },
-  bell: { // sino do templo (shōrō)
-    box: (o) => [o.x - 9, o.y - 6, 18, 6],
+  bell: { // sino do templo (shōrō): pavilhão de madeira escura com telhado de barro
+    box: (o) => [o.x - 10, o.y - 6, 20, 6],
     draw: (g, o) => {
       const { x, y } = o;
-      wr(g, '#78716c', x - 11, y - 4, 22, 4);
-      for (const px of [x - 9, x + 7]) { wr(g, '#5b3a1f', px, y - 26, 2, 22); }
-      for (let i = 0; i < 5; i++) wr(g, '#3f3f46', x - 14 + i, y - 32 + i, 28 - i * 2, 1);
-      wr(g, '#27272a', x - 15, y - 28, 30, 1);
-      wr(g, '#a16207', x - 4, y - 24, 8, 11); wr(g, '#ca8a04', x - 3, y - 24, 2, 10); wr(g, '#713f12', x - 5, y - 14, 10, 2);
-      wr(g, '#7a4f2a', x + 2, y - 18, 9, 2);
+      wr(g, '#b5533a', x - 13, y - 5, 26, 5); wr(g, '#7a1f1f', x - 13, y - 5, 26, 1);
+      for (const px of [x - 10, x + 8]) wr(g, '#3b2412', px, y - 28, 3, 23);
+      wr(g, '#3b2412', x - 10, y - 28, 21, 2);
+      for (let i = 0; i < 7; i++) wr(g, i === 0 ? '#cf6f52' : (i % 3 === 2 ? '#8f3d2a' : '#b5533a'), x - 17 + i, y - 36 + i, 34 - i * 2, 1);
+      wr(g, '#f5f5f4', x - 19, y - 31, 4, 1); wr(g, '#f5f5f4', x + 15, y - 31, 4, 1);
+      wr(g, '#a16207', x - 4, y - 25, 8, 11); wr(g, '#ca8a04', x - 3, y - 25, 2, 10); wr(g, '#713f12', x - 5, y - 15, 10, 2);
+      wr(g, '#7a4f2a', x + 2, y - 19, 9, 2);
     },
   },
-  // Igreja Tenrikyo Três Barras — alvenaria com linhas de telhado orientais (1950)
+  // Igreja Tenrikyo Três Barras (fotos 16 e 17): grande telhado de barro curvo com pontas arrebitadas,
+  // paredes brancas, pilares cinza, varanda com gradil, janelões de madeira e escadaria vermelha larga.
   tenrikyo: {
-    box: (o) => [o.x - 52, o.y - 38, 104, 38],
+    box: (o) => [o.x - 54, o.y - 30, 108, 30],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night;
-      wr(g, 'rgba(15,30,15,0.28)', x - 50, y - 2, 104, 4);
-      wr(g, '#d6d3d1', x - 50, y - 5, 100, 5);
-      wr(g, '#f8fafc', x - 44, y - 34, 88, 29);
-      for (const bx of [x - 44, x - 22, x, x + 22, x + 42]) wr(g, '#5b3a1f', bx, y - 34, 2, 29);
-      wr(g, '#5b3a1f', x - 44, y - 34, 88, 2); wr(g, '#5b3a1f', x - 44, y - 12, 88, 2);
-      for (const px of [x - 36, x - 14, x + 8, x + 28]) { wr(g, n ? '#ffe29a' : '#cbd5e1', px, y - 28, 10, 12); wr(g, '#94a3b8', px + 5, y - 28, 1, 12); }
-      wr(g, '#5b3a1f', x - 6, y - 12, 12, 7);
-      const roof = '#2f3640', roofL = '#4b5563';
-      for (let i = 0; i < 14; i++) wr(g, i < 2 ? roofL : roof, x - 58 + i * 1.5, y - 50 + i, 116 - i * 3, 1);
-      wr(g, '#1f242b', x - 62, y - 38, 8, 2); wr(g, '#1f242b', x + 54, y - 38, 8, 2); wr(g, '#1f242b', x - 64, y - 40, 4, 2); wr(g, '#1f242b', x + 60, y - 40, 4, 2);
-      // frontão central imponente
-      for (let i = 0; i < 18; i++) wr(g, i < 2 ? roofL : roof, x - 4 - i * 1.4, y - 70 + i, 8 + i * 2.8, 1);
-      pxTri(g, x, y - 64, 10, '#f8fafc'); wr(g, '#a16207', x - 2, y - 58, 4, 4);
-      wr(g, '#1f242b', x - 30, y - 53, 6, 2); wr(g, '#1f242b', x + 24, y - 53, 6, 2);
+      const tile = o.roof || '#c9654e', tileD = shadeHex(tile, -0.2), tileL = shadeHex(tile, 0.18), grey = '#8a9097';
+      wr(g, 'rgba(15,30,15,0.28)', x - 54, y - 2, 110, 4);
+      // piso vermelho e escadaria larga
+      wr(g, '#b4533f', x - 54, y - 10, 108, 10);
+      for (let st = 0; st < 4; st++) wr(g, st % 2 ? '#a14a37' : '#c45f49', x - 30 - st * 2, y - 10 + st * 2, 32 + st * 4, 2);
+      // paredes brancas com janelões e pilares
+      wr(g, '#f5f5f0', x - 46, y - 42, 92, 32);
+      for (const wx of [x - 40, x - 26, x + 8, x + 22, x + 34]) { wr(g, '#5b2a1c', wx, y - 36, 9, 18); wr(g, n ? '#ffe29a' : '#7a4a2a', wx + 1, y - 35, 7, 16); wr(g, '#3b2412', wx + 4, y - 35, 1, 16); }
+      for (const px of [x - 48, x - 14, x + 2, x + 44]) { wr(g, grey, px, y - 44, 4, 34); wr(g, '#6b7178', px + 3, y - 44, 1, 34); }
+      // varanda de entrada com gradil
+      wr(g, '#d6d3cd', x - 14, y - 20, 18, 10);
+      for (let c = -48; c < -14; c += 3) wr(g, '#e5e7eb', x + c, y - 16, 1, 6);
+      wr(g, '#e5e7eb', x - 48, y - 17, 34, 1);
+      // telhado principal: uma grande curva de barro
+      for (let i = 0; i < 14; i++) {
+        const inset = Math.floor(i * 1.4);
+        wr(g, i === 0 ? tileL : (i % 4 === 3 ? tileD : tile), x - 58 + inset, y - 57 + i, 116 - inset * 2, 1);
+      }
+      wr(g, tileD, x - 62, y - 46, 8, 2); wr(g, tileD, x + 54, y - 46, 8, 2); wr(g, tileD, x - 64, y - 48, 4, 2); wr(g, tileD, x + 60, y - 48, 4, 2);
+      wr(g, grey, x - 58, y - 44, 116, 2);
+      // frontão central com treliça branca
+      for (let i = 0; i < 16; i++) wr(g, i < 2 ? tileL : tile, x - 2 - i * 1.5, y - 74 + i, 4 + i * 3, 1);
+      for (let i = 0; i < 10; i++) wr(g, '#f8fafc', x - i, y - 68 + i, 1 + i * 2, 1);
+      for (let c = -8; c <= 8; c += 2) wr(g, '#cbd5e1', x + c, y - 62, 1, 4);
+      wr(g, '#f8fafc', x - 4, y - 66, 8, 2);
+      wr(g, tileD, x - 26, y - 59, 6, 2); wr(g, tileD, x + 20, y - 59, 6, 2);
+      wr(g, '#e7e5e4', x - 1, y - 77, 3, 3);
     },
-    lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 20, r: 44 }] : [],
+    lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 24, r: 50 }] : [],
   },
   // Colégio Estadual de Educação Profissional + Agência de Inovação Vale do Sol
   ceep: {

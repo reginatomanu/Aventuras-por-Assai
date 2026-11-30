@@ -1,289 +1,227 @@
 'use strict';
 // Dados do mundo aberto — o município de Assaí em um mapa só.
-// Coordenadas em TILES de 16 px. Mapa de 200 x 140 tiles (3200 x 2240 px).
-// Para mover ruas, prédios ou moradores, basta editar este arquivo.
+// O TERRENO (ruas, quarteirões, praças, lagos, córregos, mata e lavouras) vem de js/world-map.js, gerado por
+// tools/build_world_map.py a partir da geografia REAL (OpenStreetMap + satélite). Aqui ficam os prédios,
+// objetos, moradores e textos, sempre posicionados pelos pontos reais (WORLD_POI) e não por números soltos.
 //
 // Fontes dos textos: site de turismo da Prefeitura (turismo.assai.pr.gov.br, páginas Início,
 // Patrimônio Cultural, Natureza e Lazer, Turismo Rural e História) e a Proposta de Mundo Aberto.
 // Todos os textos ainda precisam de revisão da Secretaria de Cultura e Turismo.
 
-const WORLD_MW = 200, WORLD_MH = 140;
+// Posições calculadas na montagem do mapa (ex.: onde fica o chapéu perdido da missão)
+const WORLD_SPOTS = {};
+
+function decodeWorldMap(m) {
+  const raw = atob(WORLD_MAP_RLE);
+  let i = 0;
+  for (let k = 0; k < raw.length; k += 2) {
+    const n = raw.charCodeAt(k), t = raw.charCodeAt(k + 1);
+    for (let j = 0; j < n; j++, i++) m.set(i % WORLD_MW, (i / WORLD_MW) | 0, t);
+  }
+}
 
 function buildAssaiMap(m) {
-  const T = WT;
-  m.fill(T.GRASS);
+  decodeWorldMap(m);
+  const T = WT, P = WORLD_POI;
+  const land = (t) => !WT_SOLID.has(t) && !isRoadT(t) && t !== T.STAIRS && t !== T.RIVER;
+  const is = (...ts) => (t) => ts.includes(t);
+  // procura o tile livre mais próximo que aceite o objeto (em espiral)
+  const near = (x, y, ok = land, r = 16) => {
+    for (let d = 0; d <= r; d++) {
+      for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
+        const xx = x + dx, yy = y + dy;
+        if (ok(m.get(xx, yy)) && m.isFree(xx, yy)) return [xx, yy];
+      }
+    }
+    return [x, y];
+  };
+  const put = (k, x, y, props = {}, ok) => { const [xx, yy] = near(x, y, ok); return m.obj(k, xx, yy, props); };
+  const tree = (x, y, type, ok) => put('tree', x, y, { type }, ok);
+  const sidewalk = is(T.SIDEWALK, T.PLAZA);
+  const zone = (id, name, cx, cy, rx, ry, opts) => m.zone(id, name, cx - rx, cy - ry, cx + rx, cy + ry, opts);
+  // tiles de um tipo num raio (para enfeitar parques e margens de lago)
+  const ring = (cx, cy, r, ok) => {
+    const out = [];
+    for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if (ok(x, y)) out.push([x, y]);
+    return out;
+  };
+  const spread = (list, n) => (list.length ? Array.from({ length: n }, (_, i) => list[Math.floor((i + 0.5) * list.length / n)]) : []);
 
-  // ---------- Pastos e gramados mais claros ----------
-  for (let i = 0; i < 30; i++) m.ellipse(m.rand(4, 196), m.rand(4, 136), m.rand(3, 8), m.rand(2, 6), T.MEADOW);
+  // =================== Memorial da Imigração Japonesa (castelo no Morro do Castelo) ===================
+  const [mx, my] = P.memorial;
+  m.obj('castle', mx, my + 1, { id: 'memorial', name: 'Memorial da Imigração Japonesa' });
+  m.obj('antenna', mx + 5, my - 2, {}); m.obj('antenna', mx + 5, my - 3, {});
+  put('plaque', mx - 4, my + 3, { id: 'pl_memorial' }, is(T.PLAZA));
+  put('toro', mx - 6, my + 2, {}, is(T.PLAZA)); put('toro', mx + 6, my + 2, {}, is(T.PLAZA));
+  put('portal', mx + 3, my + 3, { stage: 3, label: 'FASE 1-3' }, is(T.PLAZA));
+  for (const [x, y] of [[mx - 7, my - 4], [mx + 7, my - 4], [mx - 8, my + 3], [mx + 8, my + 3]]) tree(x, y, 'sakura', is(T.HILL));
+  put('busstop', mx, my + 9, { stop: 'memorial' }, sidewalk);
 
-  // ---------- Lavouras ----------
-  // Cafezais ao norte ("Ouro Verde", anos 1940–50)
-  m.rect(20, 4, 60, 28, T.COFFEE); m.rect(40, 4, 41, 28, T.DIRT);
-  m.rect(64, 4, 92, 29, T.COFFEE); m.rect(78, 4, 79, 29, T.DIRT);
-  // Soja e trigo (depois de 1975)
-  m.rect(98, 4, 124, 20, T.SOY);
-  m.rect(46, 34, 60, 62, T.SOY);
-  m.rect(4, 70, 26, 106, T.SOY);
-  m.rect(28, 92, 48, 106, T.SOY);
-  m.rect(140, 22, 166, 40, T.SOY);
-  m.rect(140, 42, 166, 51, T.PLOWED);
-  m.rect(134, 102, 150, 110, T.SOY);
-  m.rect(134, 88, 156, 96, T.COFFEE);
-  // Algodão ao sul ("Ouro Branco", Capital do Algodão)
-  m.rect(84, 116, 140, 136, T.COTTON); m.rect(112, 116, 113, 136, T.DIRT);
-  m.rect(4, 116, 26, 136, T.COTTON);
-  m.rect(54, 116, 78, 136, T.COTTON);
+  // =================== Praça e Igreja Matriz São José ===================
+  const [px, py] = P.praca, [cx, cy] = P.matriz;
+  m.obj('church', cx, cy + 1, { id: 'matriz' });
+  put('fountain', px, py, {}, is(T.PLAZA));
+  put('board', px - 3, py + 2, { id: 'board' }, is(T.PLAZA));
+  put('totem', px + 3, py + 2, { id: 'totem' }, is(T.PLAZA));
+  put('plaque', cx + 5, cy + 2, { id: 'pl_matriz' }, is(T.PLAZA));
+  for (const [x, y] of [[px - 5, py - 4], [px + 5, py - 4], [px - 5, py + 4], [px + 5, py + 4], [px - 2, py - 5], [px + 2, py + 5]]) put('palm', x, y, {}, is(T.MEADOW));
+  for (const [x, y] of [[px - 2, py + 2], [px + 2, py - 2], [px - 4, py], [px + 4, py]]) put('bench', x, y, {}, is(T.PLAZA));
+  put('busstop', px + 9, py + 1, { stop: 'praca' }, sidewalk);
 
-  // ---------- Mata e Rio Tibagi (leste) ----------
-  for (let y = 0; y < WORLD_MH; y++) {
-    const cx = 191 + Math.round(Math.sin(y * 0.07) * 3);
-    const fx = 171 + Math.round(Math.sin(y * 0.11 + 1) * 2);
-    for (let x = fx; x < cx - 4; x++) m.set(x, y, T.FOREST);
-    m.set(cx - 4, y, T.SAND);
-    for (let x = cx - 3; x <= cx + 3; x++) m.set(x, y, T.RIVER);
-    m.set(cx + 4, y, T.SAND);
-    for (let x = cx + 5; x < WORLD_MW; x++) m.set(x, y, T.FOREST);
+  // =================== Templo Budista Shoshinji ===================
+  const [sx, sy] = P.shoshinji;
+  m.obj('shoshinji', sx, sy, { id: 'shoshinji' });
+  put('bell', sx + 4, sy + 3, { id: 'sino' }, is(T.GARDEN));
+  put('plaque', sx - 2, sy + 4, { id: 'pl_shoshinji' }, is(T.GARDEN, T.PATH));
+  put('toro', sx - 3, sy + 3, {}, is(T.GARDEN)); put('toro', sx + 2, sy + 3, {}, is(T.GARDEN));
+  put('plant', sx - 5, sy + 2, { id: 'p1' }, is(T.GARDEN)); put('plant', sx - 4, sy + 4, { id: 'p2' }, is(T.GARDEN)); put('plant', sx + 5, sy + 4, { id: 'p3' }, is(T.GARDEN));
+  tree(sx - 5, sy - 2, 'sakura', is(T.GARDEN)); tree(sx + 5, sy - 2, 'green', is(T.GARDEN));
+
+  // =================== Parque Mitsuo Ikeda ("Zerinho"): lago com torii na água ===================
+  const [lx, ly] = P.lagoikeda;
+  const shore = ring(lx, ly, 11, (x, y) => land(m.get(x, y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => isWaterT(m.get(x + a, y + b))));
+  m.obj('torii', P.torii[0], P.torii[1], {});
+  for (const [x, y] of spread(shore, 5)) put('toro', x, y);
+  WORLD_TRASH.length = 0;
+  for (const [x, y] of spread(shore.slice(2), 6)) WORLD_TRASH.push(near(x, y));
+  const [ix, iy] = P.ikeda;
+  const parkLawn = ring(ix, iy, 12, (x, y) => m.get(x, y) === T.MEADOW);
+  const ipeTypes = ['ipe-amarelo', 'ipe-branco', 'ipe-rosa', 'sakura', 'green'];
+  spread(parkLawn, 9).forEach(([x, y], i) => tree(x, y, ipeTypes[i % ipeTypes.length], is(T.MEADOW)));
+  put('bench', ix - 2, iy + 3, {}, is(T.MEADOW, T.PATH)); put('bench', ix + 3, iy + 2, {}, is(T.MEADOW, T.PATH));
+  put('bin', ix, iy + 4, { id: 'bin_parque' }, is(T.MEADOW, T.PATH, T.SAND));
+  put('plaque', ix + 2, iy + 4, { id: 'pl_ikeda' }, is(T.MEADOW, T.PATH, T.SAND));
+  put('portal', ix - 4, iy + 5, { stage: 2, label: 'FASE 1-2' }, is(T.MEADOW));
+  put('busstop', P.rodoviaria[0], P.rodoviaria[1], { stop: 'parque' }, sidewalk);
+
+  // =================== Avenida Rio de Janeiro: ipês nas calçadas ===================
+  WORLD_IPES.forEach(([x, y], i) => { if (m.isFree(x, y) && m.get(x, y) === T.SIDEWALK) m.obj('tree', x, y, { type: ipeTypes[i % 4] }); });
+  put('portal', P.entrada[0], P.entrada[1], { stage: 1, label: 'FASE 1-1' }, sidewalk);
+  put('plaque', P.entrada[0] + 2, P.entrada[1], { id: 'pl_bemvindo' }, sidewalk);
+
+  // =================== Parque do Bairro Eldorado (praça esportiva) ===================
+  const [ex, ey] = P.eldorado;
+  put('gym', ex - 2, ey, {}, is(T.MEADOW, T.GRASS)); put('gym', ex + 2, ey, {}, is(T.MEADOW, T.GRASS));
+  put('bench', ex, ey + 3, {}, is(T.MEADOW, T.GRASS));
+  const pitch = ring(ex, ey, 10, (x, y) => m.get(x, y) === T.PITCH);
+  if (pitch.length) {
+    const xs = pitch.map((p) => p[0]), midY = Math.round(pitch.reduce((a, p) => a + p[1], 0) / pitch.length);
+    m.obj('goal', Math.min(...xs), midY, { flip: false }); m.obj('goal', Math.max(...xs), midY, { flip: true });
   }
-  // Borda do município (mata)
-  m.rect(0, 0, WORLD_MW - 1, 1, T.FOREST); m.rect(0, WORLD_MH - 2, WORLD_MW - 1, WORLD_MH - 1, T.FOREST); m.rect(0, 0, 1, WORLD_MH - 1, T.FOREST);
 
-  // ---------- Morro do Castelo (ponto mais alto do município) ----------
-  const HX = 110, HY = 34;
-  m.ellipse(HX, HY, 17, 12, T.FOREST);
-  m.ellipse(HX, HY + 1, 15, 11, T.CLIFF, (x, y) => y >= HY);
-  m.ellipse(HX, HY, 14, 9, T.HILL);
-  m.rect(104, 35, 116, 41, T.PLAZA);
-  m.rect(109, 42, 111, 46, T.STAIRS);
+  // =================== Colégio Estadual de Educação Profissional + Agência Vale do Sol ===================
+  const [vx, vy] = P.valedosol;
+  m.obj('ceep', vx, vy, { id: 'ceep' });
+  put('flag', vx - 9, vy + 2, { colors: ['#16a34a', '#f5b301'] }, is(T.PLAZA)); put('flag', vx - 8, vy + 2, { colors: ['#0b4ea2', '#16a34a'] }, is(T.PLAZA)); put('flag', vx - 7, vy + 2, { colors: ['#0055a4', '#f5b301'] }, is(T.PLAZA));
+  put('schoolbus', vx + 6, vy + 3, {}, is(T.PLAZA));
+  put('car', vx + 3, vy + 3, { color: '#f8fafc' }, is(T.PLAZA)); put('car', vx + 9, vy + 3, { color: '#dc2626' }, is(T.PLAZA));
+  put('plaque', vx - 5, vy + 3, { id: 'pl_valedosol' }, is(T.PLAZA));
+  const spot = near(vx - 8, vy, is(T.MEADOW));
+  m.obj('plantspot', spot[0], spot[1], { id: 'plantspot' }); m.obj('ipe', spot[0], spot[1], { id: 'ipe' });
+  put('busstop', vx, vy + 6, { stop: 'valedosol' }, sidewalk);
 
-  // ---------- Ruas do centro ----------
-  m.rect(62, 36, 92, 37, T.ROAD);      // Rua de cima
-  m.rect(62, 47, 140, 48, T.ROAD);     // Rua do Memorial
-  m.rect(62, 65, 160, 66, T.ROAD);     // Rua da Matriz (segue até o Colégio)
-  m.rect(62, 83, 140, 84, T.ROAD);     // Rua do Templo
-  m.rect(78, 36, 79, 112, T.ROAD);     // Avenida dos Ipês (acesso principal)
-  m.rect(101, 47, 102, 96, T.ROAD);
-  m.rect(128, 10, 129, 84, T.ROAD);    // saída para a PR-090
-  m.rect(128, 10, 168, 11, T.ROAD);    // Rodovia PR-090
-  m.rect(2, 111, 140, 112, T.ROAD);    // Rodovia de acesso
-  m.rect(101, 97, 102, 110, T.DIRT);
-  // Faixas de pedestre (a travessia da Dona Kiyoko)
-  m.rect(96, 65, 97, 66, T.CROSS_H);
-  m.rect(101, 70, 102, 71, T.CROSS_V);
-  m.rect(78, 56, 79, 57, T.CROSS_V);
+  // =================== Igreja Tenrikyo Três Barras ===================
+  const [tx, ty] = P.tenrikyo;
+  m.obj('tenrikyo', tx, ty, { id: 'tenrikyo' });
+  put('plaque', tx - 4, ty + 3, { id: 'pl_tenrikyo' }, is(T.PLAZA, T.GARDEN));
+  put('busstop', tx, ty + 6, { stop: 'tenrikyo' });
+  tree(tx - 6, ty - 2, 'sakura', is(T.GARDEN)); tree(tx + 6, ty - 2, 'sakura', is(T.GARDEN));
 
-  // ---------- Estradas de terra roxa ----------
-  m.rect(8, 65, 61, 66, T.DIRT);       // estrada oeste
-  m.rect(30, 54, 31, 64, T.DIRT);      // Lagoa Kato
-  m.rect(14, 31, 15, 64, T.DIRT);      // Sítio Ballarini
-  m.rect(44, 67, 45, 78, T.DIRT);      // Rancho Suculentas
-  m.rect(40, 113, 41, 124, T.DIRT);    // Estância Félix
-  m.rect(128, 85, 129, 100, T.DIRT);   // rumo ao Sítio Kobo
-  m.rect(128, 99, 160, 100, T.DIRT);
-  m.rect(159, 101, 160, 112, T.DIRT);
-  m.rect(172, 63, 172, 64, T.FOREST); m.rect(172, 67, 172, 68, T.FOREST);
-  m.rect(161, 65, 172, 66, T.DIRT);    // rumo à Mata do Tibagi
-  m.rect(173, 65, 183, 66, T.PATH);    // trilha dentro da mata
-  m.rect(178, 61, 183, 70, T.MEADOW);  // clareira do mirante
+  // =================== Lagoa Kato ===================
+  const [kx, ky] = P.kato;
+  const kshore = ring(kx, ky, 14, (x, y) => land(m.get(x, y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => isWaterT(m.get(x + a, y + b))));
+  spread(kshore, 6).forEach(([x, y], i) => tree(x, y, ['green', 'ipe-rosa', 'green', 'ipe-amarelo', 'green', 'sakura'][i]));
+  put('bench', kx, ky + 9, {}); put('plaque', kx - 3, ky + 9, { id: 'pl_kato' });
+  put('busstop', kx + 3, ky + 11, { stop: 'kato' });
+  WORLD_SPOTS.chapeu = near(kx - 9, ky + 3);
 
-  // ---------- Praça da Matriz ----------
-  m.rect(84, 50, 99, 63, T.PLAZA);
-  m.rect(85, 60, 87, 62, T.GARDEN); m.rect(96, 60, 98, 62, T.GARDEN);
-  m.decal(88, 56, 96, 61, 'mosaic');
+  // =================== Zona rural: sítios do roteiro de turismo ===================
+  const [bx, by] = P.ballarini;
+  put('farmhouse', bx, by - 1, { w: 6, roof: '#a8442f' }, is(T.MEADOW));
+  put('fence', bx + 3, by + 2, { w: 5 }, is(T.MEADOW)); put('hay', bx + 6, by); put('hay', bx + 7, by + 1); put('tractor', bx - 5, by + 2);
+  put('plaque', bx - 2, by + 3, { id: 'pl_ballarini' }); put('busstop', bx + 2, by + 6, { stop: 'ballarini' });
 
-  // ---------- Templo Budista Shoshinji ----------
-  m.rect(104, 68, 116, 81, T.GARDEN);
-  m.rect(109, 75, 111, 82, T.PATH);
-  m.rect(105, 76, 115, 77, T.PATH);
+  const [ux, uy] = P.suculentas;
+  put('greenhouse', ux - 5, uy - 1, {}, is(T.MEADOW)); put('farmhouse', ux + 5, uy - 1, { w: 5, roof: '#c9603e' }, is(T.MEADOW));
+  for (const [x, y] of [[ux - 6, uy + 3], [ux - 2, uy + 4], [ux + 2, uy + 3], [ux + 6, uy + 4]]) put('pots', x, y, {}, is(T.SUCC, T.MEADOW));
+  for (const [x, y] of [[ux - 4, uy + 3], [ux + 4, uy + 3], [ux - 8, uy + 4]]) put('cactus', x, y, {}, is(T.SUCC, T.MEADOW));
+  put('plaque', ux, uy - 3, { id: 'pl_suculentas' }); put('busstop', ux, uy + 7, { stop: 'suculentas' });
 
-  // ---------- Praça esportiva ----------
-  m.rect(117, 68, 127, 82, T.MEADOW);
-  m.rect(118, 68, 126, 72, T.COURT); m.decal(118, 68, 126, 72, 'court');
-  m.rect(118, 74, 126, 81, T.PITCH); m.decal(118, 74, 126, 81, 'pitch');
+  const [fx, fy] = P.felix;
+  put('farmhouse', fx - 4, fy - 1, { w: 6, roof: '#b5502f' }, is(T.MEADOW));
+  put('hammock', fx + 1, fy + 2, {}, is(T.MEADOW)); put('hammock', fx + 2, fy + 5, {}, is(T.MEADOW));
+  for (const [x, y] of [[fx - 7, fy - 5], [fx + 7, fy - 5], [fx - 7, fy + 5], [fx + 7, fy + 5]]) tree(x, y, 'green');
+  put('plaque', fx, fy - 4, { id: 'pl_felix' }); put('busstop', fx, fy + 8, { stop: 'felix' });
 
-  // ---------- Parque Mitsuo Ikeda ----------
-  m.rect(52, 87, 76, 108, T.MEADOW);
-  m.ellipse(64, 98, 10, 7, T.PATH);
-  m.ellipse(64, 98, 8, 5, T.WATER);
-  m.rect(68, 88, 75, 92, T.COURT); m.decal(68, 88, 75, 92, 'court');
-  m.rect(54, 104, 62, 105, T.MEADOW); m.decal(54, 104, 62, 105, 'malha');
-  m.rect(64, 105, 65, 108, T.PATH);
+  const [kbx, kby] = P.kobo;
+  put('farmhouse', kbx, kby - 3, { w: 6, roof: '#7b8794', japanese: true }, is(T.MEADOW));
+  put('fence', kbx - 8, kby + 6, { w: 16 }, is(T.MEADOW, T.HORTA)); put('hay', kbx + 7, kby - 4); put('tractor', kbx - 6, kby - 4);
+  put('plaque', kbx + 4, kby - 1, { id: 'pl_kobo' }); put('busstop', kbx + 5, kby - 8, { stop: 'kobo' });
 
-  // ---------- Colégio Estadual de Educação Profissional + Agência Vale do Sol ----------
-  m.rect(138, 52, 160, 64, T.MEADOW);
-  m.rect(138, 61, 160, 64, T.PLAZA);
-  m.decal(145, 61, 153, 63, 'swoosh');
-  m.decal(154, 62, 160, 64, 'parking');
+  // Lavouras: algodão (fardos), cafezal e o trator
+  const F = WORLD_FIELDS;
+  if (F.algodao) { const [ax, ay] = F.algodao.at; put('bale', ax, ay); put('bale', ax + 2, ay); put('bale', ax + 1, ay - 1); put('tractor', ax + 6, ay + 2); }
+  if (F.cafe) { const [qx, qy] = F.cafe.at; put('farmhouse', qx + 3, qy + 9, { w: 4, roof: '#c2563a' }); }
+  if (F.soja) { const [ox, oy] = F.soja.at; put('hay', ox, oy - 8); }
 
-  // ---------- Igreja Tenrikyo Três Barras (PR-090) ----------
-  m.rect(141, 2, 159, 7, T.GARDEN);
-  m.rect(143, 8, 157, 9, T.PLAZA);
+  // Mata a nordeste: trilha com tronco caído até o mirante, rumo ao vale do Tibagi
+  const [gx, gy] = P.gate;
+  m.obj('gate', gx, gy, { id: 'gate' });
+  // a trilha chega pelo leste: placa, ponto de ônibus e a guarda Ana ficam do lado de fora da mata
+  put('plaque', gx + 3, gy - 1, { id: 'pl_gate' });
+  put('busstop', gx + 5, gy + 1, { stop: 'mata' });
+  const [rx, ry] = P.mirante;
+  put('plaque', rx + 2, ry - 1, { id: 'pl_tibagi' }, is(T.MEADOW)); put('bench', rx - 2, ry + 1, {}, is(T.MEADOW));
 
-  // ---------- Lagoa Kato ----------
-  m.ellipse(28, 46, 10, 7, T.SAND);
-  m.ellipse(28, 46, 9, 6, T.WATER);
-  m.rect(26, 53, 31, 53, T.SAND);
+  // Templo Budista Nitirem Chu Jionim (borda noroeste)
+  const [nx, ny] = P.nitirem;
+  m.obj('tenrikyo', nx, ny, { id: 'nitirem', roof: '#b4533a' });
+  put('plaque', nx - 4, ny + 3, { id: 'pl_nitirem' }, is(T.PLAZA, T.GARDEN));
 
-  // ---------- Zona rural: sítios ----------
-  m.rect(8, 27, 22, 31, T.MEADOW);                    // Sítio Ballarini
-  m.rect(36, 79, 54, 88, T.MEADOW); m.rect(38, 84, 52, 87, T.SUCC); // Rancho Suculentas
-  m.rect(28, 124, 52, 135, T.MEADOW);                 // Estância Félix
-  m.ellipse(40, 130, 10, 4, T.PATH); m.ellipse(40, 130, 8, 3, T.MEADOW);
-  m.rect(150, 104, 168, 124, T.MEADOW); m.rect(150, 116, 166, 122, T.HORTA); // Sítio Kobo
+  // =================== Cidade: casas nos quarteirões reais e postes nas calçadas ===================
+  m.houseBlocks(WORLD_BLOCKS, { home: WORLD_HOME_BLOCK });
+  for (const [x, y] of WORLD_LAMPS) m.lamp(x, y);
+  // sítios e galpões vistos no satélite
+  const poiList = Object.values(P);
+  WORLD_FARMS.forEach(([x, y], i) => {
+    if (i % 2 || poiList.some(([px2, py2]) => Math.abs(px2 - x) < 16 && Math.abs(py2 - y) < 12)) return;
+    put('farmhouse', x, y, { w: 4 + (i % 3), roof: ['#b5502f', '#a8442f', '#7b8794', '#c2563a'][i % 4] }, is(T.GRASS, T.MEADOW));
+  });
 
-  // ---------- Calçadas: grama encostada nas ruas da cidade ----------
-  m.sidewalks(60, 30, 162, 98);
-
-  // =================== OBJETOS ===================
-  const tree = (x, y, type) => m.obj('tree', x, y, { type });
-
-  // Memorial da Imigração Japonesa (castelo) + antenas, como na foto de drone
-  m.obj('castle', HX, HY, { id: 'memorial', name: 'Memorial da Imigração Japonesa' });
-  m.obj('antenna', HX + 4, HY, {}); m.obj('antenna', HX + 4, HY - 1, {});
-  m.obj('plaque', 106, 40, { id: 'pl_memorial' });
-  m.obj('toro', 105, 38); m.obj('toro', 115, 38);
-  m.obj('portal', 107, 46, { stage: 3, label: 'FASE 1-3' });
-  m.obj('busstop', 114, 46, { stop: 'memorial' });
-  for (const [x, y] of [[104, 29], [116, 29], [102, 37], [118, 37]]) tree(x, y, 'sakura');
-
-  // Praça da Matriz
-  m.obj('church', 92, 53, { id: 'matriz' });
-  m.obj('fountain', 92, 58, {});
-  m.obj('board', 86, 56, { id: 'board' });
-  m.obj('totem', 98, 56, { id: 'totem' });
-  m.obj('plaque', 96, 54, { id: 'pl_matriz' });
-  m.obj('busstop', 99, 64, { stop: 'praca' });
-  for (const [x, y] of [[85, 51], [99, 51], [86, 61], [97, 61]]) m.obj('palm', x, y);
-  m.obj('bench', 89, 62); m.obj('bench', 95, 62); m.obj('bench', 85, 58); m.obj('bench', 99, 59);
-  m.obj('lamp', 88, 55); m.obj('lamp', 96, 58); m.obj('lamp', 84, 63); m.obj('lamp', 91, 63);
-
-  // Caixa d'água do centro
-  m.obj('watertower', 136, 44);
-
-  // Templo Shoshinji
-  m.obj('shoshinji', 110, 73, { id: 'shoshinji' });
-  m.obj('bell', 114, 79, { id: 'sino' });
-  m.obj('plaque', 108, 81, { id: 'pl_shoshinji' });
-  m.obj('toro', 107, 78); m.obj('toro', 113, 78);
-  m.obj('plant', 105, 80, { id: 'p1' }); m.obj('plant', 106, 78, { id: 'p2' }); m.obj('plant', 115, 81, { id: 'p3' });
-  tree(104, 69, 'sakura'); tree(116, 70, 'green'); tree(105, 74, 'green');
-
-  // Praça esportiva
-  m.obj('goal', 118, 77, { flip: false }); m.obj('goal', 126, 77, { flip: true });
-  m.obj('gym', 117, 73); m.obj('gym', 127, 73);
-  m.obj('bench', 122, 82);
-
-  // Parque Mitsuo Ikeda: lago com torii na água
-  m.obj('torii', 64, 95, {});
-  for (const [x, y] of [[54, 96], [74, 96], [58, 91], [70, 104]]) m.obj('toro', x, y);
-  for (const [x, y, ty] of [[53, 89, 'sakura'], [56, 108, 'ipe-rosa'], [75, 107, 'ipe-amarelo'], [53, 100, 'ipe-branco'], [67, 88, 'sakura'], [76, 94, 'green'], [60, 88, 'green']]) tree(x, y, ty);
-  m.obj('bench', 60, 102); m.obj('bench', 68, 102);
-  m.obj('bin', 62, 106, { id: 'bin_parque' });
-  m.obj('plaque', 66, 107, { id: 'pl_ikeda' });
-  m.obj('portal', 72, 101, { stage: 2, label: 'FASE 1-2' });
-  m.obj('busstop', 75, 109, { stop: 'parque' });
-
-  // Avenida dos Ipês (acesso principal) — ipês dos dois lados
-  const ipes = ['ipe-amarelo', 'ipe-branco', 'ipe-rosa', 'sakura'];
-  let k = 0;
-  for (let y = 86; y <= 109; y += 3) { tree(77, y, ipes[k % 4]); tree(80, y + 1, ipes[(k + 2) % 4]); k++; }
-  for (let y = 38; y <= 42; y += 4) { tree(77, y, 'ipe-amarelo'); tree(80, y + 2, 'ipe-branco'); }
-  m.obj('portal', 83, 104, { stage: 1, label: 'FASE 1-1' });
-  m.obj('plaque', 82, 109, { id: 'pl_bemvindo' });
-
-  // Colégio + Vale do Sol (foto: prédio branco com faixa vermelha, "S" no pátio, ônibus escolar)
-  m.obj('ceep', 149, 59, { id: 'ceep' });
-  m.obj('flag', 139, 61, { colors: ['#16a34a', '#f5b301'] }); m.obj('flag', 140, 61, { colors: ['#0b4ea2', '#16a34a'] }); m.obj('flag', 141, 61, { colors: ['#0055a4', '#f5b301'] });
-  m.obj('schoolbus', 157, 64, {});
-  m.obj('car', 155, 62, { color: '#f8fafc' }); m.obj('car', 160, 62, { color: '#dc2626' });
-  m.obj('plaque', 143, 63, { id: 'pl_valedosol' });
-  m.obj('plantspot', 138, 63, { id: 'plantspot' });
-  m.obj('ipe', 138, 63, { id: 'ipe' });
-  m.obj('busstop', 150, 67, { stop: 'valedosol' });
-  tree(138, 53, 'green'); tree(160, 54, 'green');
-
-  // Igreja Tenrikyo Três Barras
-  m.obj('tenrikyo', 150, 7, { id: 'tenrikyo' });
-  m.obj('plaque', 145, 9, { id: 'pl_tenrikyo' });
-  m.obj('busstop', 147, 12, { stop: 'tenrikyo' });
-  tree(142, 4, 'sakura'); tree(158, 4, 'sakura');
-
-  // Lagoa Kato
-  for (const [x, y, ty] of [[17, 41, 'green'], [19, 51, 'ipe-rosa'], [38, 42, 'green'], [36, 52, 'ipe-amarelo'], [28, 38, 'green'], [22, 38, 'green']]) tree(x, y, ty);
-  m.obj('bench', 28, 55); m.obj('plaque', 25, 55, { id: 'pl_kato' });
-  m.obj('busstop', 33, 63, { stop: 'kato' });
-
-  // Sítio Ballarini
-  m.obj('farmhouse', 14, 29, { w: 6, roof: '#a8442f' });
-  m.obj('fence', 17, 31, { w: 5 }); m.obj('hay', 20, 29); m.obj('hay', 21, 30); m.obj('tractor', 9, 31);
-  m.obj('plaque', 12, 32, { id: 'pl_ballarini' });
-  m.obj('busstop', 16, 36, { stop: 'ballarini' });
-
-  // Rancho Suculentas
-  m.obj('greenhouse', 40, 82, {});
-  m.obj('farmhouse', 50, 82, { w: 5, roof: '#c9603e' });
-  for (const [x, y] of [[39, 86], [43, 87], [47, 86], [51, 87]]) m.obj('pots', x, y);
-  for (const [x, y] of [[41, 85], [49, 85], [37, 87]]) m.obj('cactus', x, y);
-  m.obj('plaque', 46, 80, { id: 'pl_suculentas' });
-  m.obj('busstop', 46, 77, { stop: 'suculentas' });
-
-  // Estância Félix: redes e trilha ecológica
-  m.obj('farmhouse', 36, 127, { w: 6, roof: '#b5502f' });
-  m.obj('hammock', 45, 128, {}); m.obj('hammock', 46, 132, {});
-  for (const [x, y] of [[30, 125], [50, 125], [31, 134], [50, 134], [40, 133]]) tree(x, y, 'green');
-  m.obj('plaque', 43, 125, { id: 'pl_felix' });
-  m.obj('busstop', 42, 123, { stop: 'felix' });
-
-  // Sítio Kobo: horta e tradição agrícola japonesa
-  m.obj('farmhouse', 157, 115, { w: 6, roof: '#7b8794', japanese: true });
-  m.obj('fence', 150, 123, { w: 17 });
-  m.obj('hay', 165, 110); m.obj('tractor', 152, 108);
-  m.obj('plaque', 161, 115, { id: 'pl_kobo' });
-  m.obj('busstop', 162, 104, { stop: 'kobo' });
-
-  // Lavouras: fardos de algodão, trator, casa de colono
-  m.obj('bale', 100, 115); m.obj('bale', 102, 115); m.obj('bale', 101, 114);
-  m.obj('tractor', 120, 114);
-  m.obj('farmhouse', 90, 115, { w: 4, roof: '#c2563a' });
-  m.obj('bale', 18, 115); m.obj('hay', 150, 41);
-
-  // Mata do Tibagi: tronco caído fecha a trilha até ajudar a comunidade
-  m.obj('gate', 172, 66, { id: 'gate' });
-  m.obj('plaque', 170, 64, { id: 'pl_gate' });
-  m.obj('busstop', 166, 67, { stop: 'mata' });
-  m.obj('plaque', 182, 63, { id: 'pl_tibagi' });
-  m.obj('bench', 180, 69);
-
-  // Casa da família + bairros com casas de telhado de barro
-  m.houseBlocks([
-    [62, 31, 92, 35], [62, 38, 77, 46], [80, 38, 91, 46], [62, 49, 77, 64], [103, 49, 127, 64], [130, 49, 136, 64],
-    [130, 38, 140, 46], [62, 67, 77, 82], [80, 67, 100, 82], [130, 67, 140, 82], [80, 85, 100, 96], [103, 85, 127, 96], [130, 85, 140, 96],
-  ], { home: [62, 49, 77, 64] });
-
-  // Postes nas ruas do centro
-  for (const y of [46, 64, 82]) for (let x = 64; x <= 138; x += 8) m.lamp(x, y);
-  for (let y = 50; y <= 108; y += 8) m.lamp(80, y);
-
-  // ---------- Zonas (nome que aparece ao entrar; "main" contam para "Conhecer Assaí") ----------
-  m.zone('memorial', 'Memorial da Imigração Japonesa', 94, 22, 126, 46, { main: true, short: 'CASTELO', bus: 'memorial' });
-  m.zone('praca', 'Praça da Matriz', 84, 49, 99, 64, { main: true, short: 'MATRIZ', bus: 'praca' });
-  m.zone('shoshinji', 'Templo Budista Shoshinji', 103, 67, 116, 82, { main: true, short: 'TEMPLO' });
-  m.zone('esportes', 'Praça Esportiva', 117, 67, 127, 82, { main: true });
-  m.zone('parque', 'Parque Mitsuo Ikeda', 52, 87, 76, 110, { main: true, short: 'IKEDA', bus: 'parque' });
-  m.zone('avenida', 'Avenida dos Ipês', 77, 85, 80, 112, {});
-  m.zone('valedosol', 'Colégio e Agência Vale do Sol', 137, 52, 161, 67, { main: true, short: 'VALE DO SOL', bus: 'valedosol' });
-  m.zone('tenrikyo', 'Igreja Tenrikyo Três Barras', 139, 0, 161, 12, { main: true, short: 'TENRIKYO', bus: 'tenrikyo' });
-  m.zone('kato', 'Lagoa Kato', 16, 37, 42, 64, { main: true, short: 'L. KATO', bus: 'kato' });
-  m.zone('ballarini', 'Sítio Ballarini', 6, 24, 24, 37, { main: true, short: 'BALLARINI', bus: 'ballarini' });
-  m.zone('suculentas', 'Rancho Suculentas', 36, 74, 54, 88, { main: true, short: 'SUCULENTAS', bus: 'suculentas' });
-  m.zone('felix', 'Estância Félix', 28, 122, 52, 136, { main: true, short: 'FELIX', bus: 'felix' });
-  m.zone('kobo', 'Sítio Kobo', 150, 101, 168, 124, { main: true, short: 'KOBO', bus: 'kobo' });
-  m.zone('mata', 'Mata do Tibagi', 161, 60, 177, 72, { short: 'MATA', bus: 'mata' });
-  m.zone('tibagi', 'Mirante do Rio Tibagi', 178, 58, 190, 72, { main: true, short: 'TIBAGI' });
-  m.zone('algodao', 'Lavouras de Algodão', 0, 113, 140, 139, { short: 'ALGODAO' });
-  m.zone('cafe', 'Cafezais', 18, 2, 94, 29, { short: 'CAFE' });
-  m.zone('soja', 'Plantações de Soja', 0, 66, 50, 110, { short: 'SOJA' });
-  m.zone('centro', 'Centro de Assaí', 60, 30, 142, 98, {});
+  // =================== Zonas (nome que aparece ao entrar; "main" contam para "Conhecer Assaí") ===================
+  zone('memorial', 'Memorial da Imigração Japonesa', mx, my, 10, 9, { main: true, short: 'CASTELO', bus: 'memorial' });
+  zone('praca', 'Praça da Matriz', px, py, 9, 8, { main: true, short: 'MATRIZ', bus: 'praca' });
+  zone('shoshinji', 'Templo Budista Shoshinji', sx, sy, 6, 5, { main: true, short: 'TEMPLO' });
+  zone('parque', 'Parque Mitsuo Ikeda', ix, iy, 13, 13, { main: true, short: 'IKEDA', bus: 'parque' });
+  zone('esportes', 'Parque do Bairro Eldorado', ex, ey, 8, 7, { main: true });
+  zone('valedosol', 'Colégio e Agência Vale do Sol', vx, vy, 11, 6, { main: true, short: 'VALE DO SOL', bus: 'valedosol' });
+  zone('tenrikyo', 'Igreja Tenrikyo Três Barras', tx, ty, 8, 6, { main: true, short: 'TENRIKYO', bus: 'tenrikyo' });
+  zone('nitirem', 'Templo Budista Nitirem', nx, ny, 8, 6, { short: 'NITIREM' });
+  zone('kato', 'Lagoa Kato', kx, ky, 15, 13, { main: true, short: 'L. KATO', bus: 'kato' });
+  zone('ballarini', 'Sítio Ballarini', bx, by, 10, 8, { main: true, short: 'BALLARINI', bus: 'ballarini' });
+  zone('suculentas', 'Rancho Suculentas', ux, uy, 10, 8, { main: true, short: 'SUCULENTAS', bus: 'suculentas' });
+  zone('felix', 'Estância Félix', fx, fy, 10, 9, { main: true, short: 'FELIX', bus: 'felix' });
+  zone('kobo', 'Sítio Kobo', kbx, kby, 11, 9, { main: true, short: 'KOBO', bus: 'kobo' });
+  zone('mata', 'Mata do Tibagi', gx, gy, 7, 7, { short: 'MATA', bus: 'mata' });
+  zone('tibagi', 'Mirante do vale do Tibagi', rx, ry, 8, 6, { main: true, short: 'TIBAGI' });
+  if (F.algodao) m.zone('algodao', 'Lavouras de Algodão', ...F.algodao.box, { short: 'ALGODAO' });
+  if (F.cafe) m.zone('cafe', 'Cafezais', ...F.cafe.box, { short: 'CAFE' });
+  if (F.soja) m.zone('soja', 'Plantações de Soja', ...F.soja.box, { short: 'SOJA' });
+  if (WORLD_AVENIDA) m.zone('avenida', 'Avenida Rio de Janeiro', ...WORLD_AVENIDA, {});
+  m.zone('centro', 'Centro de Assaí', ...WORLD_CITY, {});
   m.zone('rural', 'Zona Rural de Assaí', 0, 0, WORLD_MW - 1, WORLD_MH - 1, {});
+
+  // =================== Moradores: cada um no seu lugar real ===================
+  const where = {
+    kiyoko: near(px + 1, py + 6), yumi: near(px - 3, py + 3), akemi: near(mx - 2, my + 3),
+    hideo: near(sx - 2, sy + 5), leo: near(ex + 1, ey + 2), bia: near(ex - 2, ey + 2),
+    rosa: near(ix + 1, iy + 3), julio: near(vx - 3, vy + 3), mariko: near(tx + 2, ty + 3),
+    joaquim: F.cafe ? near(F.cafe.at[0], F.cafe.at[1] + 8) : near(px, py), zeca: near(bx, by + 3),
+    neide: near(ux, uy + 2), lurdes: near(fx - 2, fy + 3), severino: F.algodao ? near(F.algodao.at[0] - 2, F.algodao.at[1] + 2) : near(px, py),
+    tadashi: near(kbx - 2, kby + 1), ana: near(gx + 2, gy, is(T.PATH)),
+  };
+  for (const n of WORLD_NPCS) if (where[n.id]) [n.x, n.y] = where[n.id];
 }
 
 // Pontos do ônibus circular (viagem rápida entre lugares já descobertos)
@@ -334,7 +272,7 @@ const WORLD_NPCS = [
 ];
 
 // Lixo do lago do Parque Ikeda (missão "Lago limpo")
-const WORLD_TRASH = [[55, 98], [58, 93], [70, 93], [73, 99], [69, 104], [57, 103]];
+const WORLD_TRASH = []; // preenchido em buildAssaiMap: margem real do lago do Parque Ikeda
 
 // Capítulos do Modo História (painéis do Memorial). Fatos da Proposta de Mundo Aberto.
 const WORLD_CHAPTERS = [
@@ -357,6 +295,7 @@ const WORLD_PLAQUES = {
   pl_ikeda: ['PARQUE MITSUO IKEDA', 'A principal área verde da cidade: lago, pistas de caminhada, quadras e as tradicionais canchas de malha.', 'Aberto todos os dias, das 6h às 21h.'],
   pl_bemvindo: ['BEM-VINDO A ASSAÍ!', 'Assaí foi fundada em 1932 por imigrantes japoneses, com a colonizadora BRATAC. O município foi instalado em 28 de janeiro de 1944.', 'Censo 2022: 13.797 habitantes. Cuidar de pessoas é o nosso lema!'],
   pl_valedosol: ['AGÊNCIA DE INOVAÇÃO VALE DO SOL', 'Agência de Inovação e Transformação Digital de Assaí, no Colégio Estadual de Educação Profissional.', 'Assaí é reconhecida como Comunidade Inteligente: tecnologia para cuidar das pessoas.'],
+  pl_nitirem: ['TEMPLO BUDISTA NITIREM CHU JIONIM', 'Templo budista na saída noroeste da cidade, com telhado em curva da arquitetura japonesa.', 'Mais um sinal da forte presença da comunidade nipo-brasileira em Assaí.'],
   pl_tenrikyo: ['IGREJA TENRIKYO TRÊS BARRAS', 'Fundada em 26 de janeiro de 1950, às margens da PR-090.', 'Prédio de alvenaria com as linhas de telhado da arquitetura japonesa. Visitas internas com agendamento.'],
   pl_kato: ['LAGOA KATO', 'Lagoa tranquila que reflete o pôr do sol. Ótima para fotos!', 'Não é permitido nadar. No fim da tarde, leve repelente. Aberta das 6h às 19h.'],
   pl_ballarini: ['SÍTIO BALLARINI', 'Sítio de família com paisagem do campo e a tradição campeira.', 'Refeições e visitas nos fins de semana, com reserva.'],
@@ -364,7 +303,7 @@ const WORLD_PLAQUES = {
   pl_felix: ['ESTÂNCIA FÉLIX', 'Lazer completo: redes, trilhas ecológicas e comida caipira.', 'Boa para grupos grandes. Fins de semana e feriados, com reserva.'],
   pl_kobo: ['SÍTIO KOBO', 'Estrada rural, km 5. Une a cultura rural brasileira com as tradições agrícolas japonesas.', 'Degustação de produtos da roça, conversa sobre a agricultura japonesa e histórias dos pioneiros. De sexta a domingo, com agendamento.'],
   pl_gate: ['TRILHA DA MATA DO TIBAGI', 'Uma árvore caiu na trilha. A guarda florestal Ana só libera a passagem para quem já ajudou a comunidade.'],
-  pl_tibagi: ['MIRANTE DO RIO TIBAGI', 'Foi por este vale que os pioneiros chegaram em 1932, na antiga Fazenda Três Barras.', 'Daqui começa o Capítulo 1 do Modo História: "A entrada na mata".'],
+  pl_tibagi: ['MIRANTE DO RIO TIBAGI', 'Daqui se avista o caminho para o vale do Rio Tibagi, por onde os pioneiros chegaram em 1932, na antiga Fazenda Três Barras.', 'Daqui começa o Capítulo 1 do Modo História: "A entrada na mata".'],
 };
 
 // Missões de cuidado: cada uma dá 1 Coração da Comunidade
@@ -382,9 +321,9 @@ const WORLD_TALK = {
     const s = w.m('travessia');
     if (s === 0) {
       w.say(['Ah, que bom te ver! Eu queria ir ao Templo Shoshinji, mas essa rua tem tanto carro...', 'Você me acompanha até lá? Vamos pela faixa de pedestres, viu?'], {
-        choices: [['Claro, vamos juntos!', () => { w.setM('travessia', 1); w.follow('kiyoko'); w.say('Obrigada! Vou bem atrás de você. O templo fica do outro lado da rua, à direita.'); }], ['Agora não posso', () => w.say('Tudo bem, fico aqui na praça mais um pouco.')]],
+        choices: [['Claro, vamos juntos!', () => { w.setM('travessia', 1); w.follow('kiyoko'); w.say('Obrigada! Vou bem atrás de você. O templo fica descendo a rua, à direita, passando a faixa.'); }], ['Agora não posso', () => w.say('Tudo bem, fico aqui na praça mais um pouco.')]],
       });
-    } else if (s === 1) w.say('Estou logo atrás de você! O templo fica passando a faixa, do outro lado da rua.');
+    } else if (s === 1) w.say('Estou logo atrás de você! O templo fica descendo a rua, passando a faixa.');
     else w.say(w.pick(['Obrigada de novo pela ajuda! Cuidar de pessoas é o que faz Assaí ser Assaí.', 'Meus pais chegaram aqui quando tudo era mata. Hoje olha só essa praça!', 'Já foi na Festa do Tanabata? A gente pendura os pedidos no bambu.']));
   },
   yumi(w) {
@@ -452,12 +391,12 @@ const WORLD_TALK = {
       const lines = ['Ô, tudo bom? Eu trabalho na lavoura desde moço.', 'Perdi meu chapéu de palha ontem, lá pelos lados da Lagoa Kato. Era do meu pai...'];
       if (w.isJose) lines.push('(José puxa uma prosa com o Seu Severino, que conta mais da roça.)', 'Nos anos 1960 Assaí era a Capital do Algodão: tinha seis usinas! O algodão era o "Ouro Branco".');
       w.say(lines, {
-        choices: [['Eu procuro pra você!', () => { w.setM('chapeu', 1); w.say('Deus te pague! A Lagoa Kato fica a oeste, seguindo a estrada de terra roxa.'); }], ['Agora não', () => w.say('Tá certo. Qualquer coisa, tô por aqui no algodoal.')]],
+        choices: [['Eu procuro pra você!', () => { w.setM('chapeu', 1); w.say('Deus te pague! A Lagoa Kato fica bem a leste da cidade, depois das lavouras.'); }], ['Agora não', () => w.say('Tá certo. Qualquer coisa, tô por aqui no algodoal.')]],
       });
       if (w.isJose) w.bonus('severino_prosa', 100);
     } else if (s === 1) {
       if (w.has('chapeu')) { w.take('chapeu'); w.setM('chapeu', 3); w.heart('chapeu'); w.say(['Meu chapéu! Você achou! Muito obrigado, de coração.', 'Com ele na cabeça, o sol da roça nem pega.']); }
-      else w.say('Deve estar na beira da Lagoa Kato, a oeste. É um chapéu de palha com fita vermelha.');
+      else w.say('Deve estar na beira da Lagoa Kato, a leste da cidade. É um chapéu de palha com fita vermelha.');
     } else w.say(w.pick([['Algodão bom nasce da terra roxa. Essa terra é um tesouro!'], ['Depois das geadas, a cidade plantou soja, milho e trigo. A roça sabe se reinventar.']]));
   },
   joaquim(w) {

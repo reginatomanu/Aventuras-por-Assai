@@ -8,7 +8,7 @@ const World = (() => {
   const MIN_PER_FRAME = 10 / (7 * 60); // 10 minutos do jogo a cada 7 segundos
   const DAY_START = 6 * 60, DAY_END = 26 * 60; // 6:00 até 2:00
   const WEEK = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
-  const SAVE_KEY = 'assai_world';
+  const SAVE_KEY = 'assai_world_v2'; // v2: mapa real de Assaí (posições mudaram)
 
   let map = null, reserved = null, built = false;
   const objects = [], decals = [], zones = [], chunks = new Map();
@@ -59,6 +59,7 @@ const World = (() => {
       rand: (a, b) => a + Math.floor(rnd() * (b - a + 1)),
       fill: (t) => map.fill(t),
       set, get: mget,
+      isFree: (x, y) => inb(x, y) && !reserved[y * MW + x],
       rect(x0, y0, x1, y1, t) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, t); },
       ellipse(cx, cy, rx, ry, t, only) {
         for (let y = cy - ry; y <= cy + ry; y++) for (let x = cx - rx; x <= cx + rx; x++) {
@@ -97,7 +98,7 @@ const World = (() => {
               let free = true;
               for (let yy = base - 2; yy <= base && free; yy++) for (let xx = x; xx < x + w; xx++) {
                 const t = mget(xx, yy);
-                if (reserved[yy * MW + xx] || (t !== WT.GRASS && t !== WT.MEADOW && t !== WT.SIDEWALK)) { free = false; break; }
+                if (reserved[yy * MW + xx] || t !== WT.GRASS) { free = false; break; }
               }
               if (!free) { x++; continue; }
               const home = isHome && !homeDone;
@@ -173,7 +174,7 @@ const World = (() => {
     for (const o of objects) if (o.k === 'item') o.gone = true;
     objects.splice(0, objects.length, ...objects.filter((o) => o.k !== 'item'));
     if (S.missions.lixo === 1) spawnTrash(true);
-    if (S.missions.chapeu === 1 && !S.inv.chapeu) addObj('item', 21, 52, { item: 'chapeu', id: 'chapeu' });
+    if (S.missions.chapeu === 1 && !S.inv.chapeu) addObj('item', WORLD_SPOTS.chapeu[0], WORLD_SPOTS.chapeu[1], { item: 'chapeu', id: 'chapeu' });
   }
 
   function leave() {
@@ -220,7 +221,7 @@ const World = (() => {
     m: (id) => S.missions[id] || 0,
     setM: (id, v) => {
       S.missions[id] = v;
-      if (id === 'chapeu' && v === 1 && !S.inv.chapeu && !objects.some((o) => o.id === 'chapeu')) addObj('item', 21, 52, { item: 'chapeu', id: 'chapeu' });
+      if (id === 'chapeu' && v === 1 && !S.inv.chapeu && !objects.some((o) => o.id === 'chapeu')) addObj('item', WORLD_SPOTS.chapeu[0], WORLD_SPOTS.chapeu[1], { item: 'chapeu', id: 'chapeu' });
       save(); updateHud(true);
     },
     has: (item) => (S.inv[item] || 0) > 0 || (item in S.inv && S.inv[item] === 0 && item === 'regador'),

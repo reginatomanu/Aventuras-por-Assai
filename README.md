@@ -9,17 +9,17 @@ Um jogo de aventura em mundo aberto e plataforma 2D em **Pixel Art** com densida
 
 ## Mundo aberto: todo o município de Assaí
 
-O jogo começa num mapa de cima (vista 3/4, estilo RPG 16-bit) com o município inteiro: 200 × 140 tiles de 16 px.
+O jogo começa num mapa de cima (vista 3/4, estilo RPG 16-bit) com a **geografia real de Assaí**: a grade de ruas, as quadras, praças, o Lago Ikeda, o Ribeirão Peroba, as rodovias, as matas e as lavouras saem do OpenStreetMap e de imagem de satélite. O mapa é girado 24° para a grade de ruas da cidade ficar reta na tela; o miolo da cidade usa 6 m por tile e a zona rural 13 m por tile.
 
-- **Centro:** Memorial da Imigração Japonesa (castelo) no Morro do Castelo, Praça e Igreja Matriz São José, Templo Budista Shoshinji, praça esportiva, Parque Mitsuo Ikeda (lago com torii), Avenida dos Ipês e o Colégio com a Agência de Inovação Vale do Sol.
-- **Zona rural:** cafezais, soja e algodão em terra roxa, Lagoa Kato, Sítio Ballarini, Rancho Suculentas, Estância Félix, Sítio Kobo, Igreja Tenrikyo Três Barras (PR-090) e a Mata do Tibagi até o mirante do rio.
+- **Centro (nas posições reais):** Memorial da Imigração Japonesa (castelo) no morro, Praça e Igreja Matriz São José (duas torres), Templo Budista Shoshinji, Parque Mitsuo Ikeda ("Zerinho", lago com torii e passarela), Parque do Bairro Eldorado, Avenida Rio de Janeiro com ipês e o Colégio Estadual de Educação Profissional com a Agência de Inovação Vale do Sol.
+- **Arredores:** Igreja Tenrikyo Três Barras, Templo Budista Nitirem, Lagoa Kato, Estância Félix, Sítio Kobo, sítios do roteiro rural, cafezais, soja, algodão e terra roxa, e a trilha na mata até o mirante do vale do Tibagi.
 - **Relógio e dias:** 10 minutos do jogo a cada 7 segundos, de 6h às 2h; pôr do sol, noite com luzes acesas e música que muda com a hora. Dormir em casa salva o jogo.
 - **Moradores e missões de cuidado:** 16 moradores com falas baseadas na história oficial da cidade e 5 missões que dão **Corações da Comunidade** (lago limpo, travessia segura, jardim do templo, achados e perdidos, plantar um ipê). Com 3 corações a trilha do Tibagi abre.
 - **Ajuda em dupla:** José puxa prosa com os mais velhos da lavoura e Sakura lê os painéis em japonês, cada um com bônus próprio.
 - **Ônibus circular** entre os lugares já descobertos e **mapa do município** (tecla M) com névoa nos lugares não visitados.
 - **Fases de plataforma** viram desafios dentro dos locais, por portais dourados: 1-1 na Avenida dos Ipês, 1-2 no Parque Ikeda e 1-3 na subida do Memorial.
 
-Arquivos: `js/world-data.js` (mapa, moradores, falas e placas — edite aqui para mudar ruas e prédios), `js/world-art.js` (pixel art dos tiles e prédios) e `js/world.js` (motor do mapa). Os textos ainda precisam de revisão da Secretaria de Cultura e Turismo.
+Arquivos: `js/world-map.js` (terreno gerado por `python tools/build_world_map.py` a partir de `assets/src/osm-assai.json` e `assets/src/landcover.png`; ruas © colaboradores do OpenStreetMap, ODbL), `js/world-data.js` (prédios, moradores, falas e placas, posicionados pelos pontos reais), `js/world-art.js` (pixel art dos tiles e prédios) e `js/world.js` (motor do mapa). Os textos ainda precisam de revisão da Secretaria de Cultura e Turismo.
 
 ## Recursos das fases
 
