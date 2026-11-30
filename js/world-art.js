@@ -276,19 +276,21 @@ const DECAL_DRAW = {
     g.fillRect(x + 3, cy - 14, 14, 1); g.fillRect(x + 3, cy + 14, 14, 1); g.fillRect(x + 16, cy - 14, 1, 29);
     g.fillRect(x + w - 17, cy - 14, 14, 1); g.fillRect(x + w - 17, cy + 14, 14, 1); g.fillRect(x + w - 17, cy - 14, 1, 29);
   },
-  swoosh(g, d) { // "S" vermelho do pátio do Colégio (foto de drone)
-    const { x, y } = d;
-    for (let i = 0; i < 40; i++) {
-      const a = (i / 40) * Math.PI * 1.25 + Math.PI * 0.5;
-      const cx = x + 18 + Math.cos(a) * 16, cy = y + 6 + Math.sin(a) * 6;
-      pxCircle(g, Math.round(cx), Math.round(cy), 3, '#d0202f');
-    }
-    for (let i = 0; i < 40; i++) {
-      const a = (i / 40) * Math.PI * 1.25 - Math.PI * 0.5;
-      const cx = x + 50 + Math.cos(a) * 16, cy = y + 18 + Math.sin(a) * 6;
-      pxCircle(g, Math.round(cx), Math.round(cy), 3, '#d0202f');
-    }
-    g.fillStyle = '#f8fafc'; g.fillRect(x + 26, y + 11, 18, 2);
+  swoosh(g, d) { // "S" gigante vermelho com contorno branco pintado no pátio do CEEP (foto de drone)
+    const { x, y, w, h } = d;
+    const cx = Math.round(x + w / 2), cy = Math.round(y + h / 2);
+    const r = Math.floor(Math.min(w / 2, h / 2) * 0.5);       // raio de cada "barriga" do S
+    const arc = (ox, oy, a0, a1, rad, col) => {
+      for (let i = 0; i <= 64; i++) {
+        const a = a0 + (a1 - a0) * (i / 64);
+        pxCircle(g, Math.round(cx + ox + Math.cos(a) * r), Math.round(cy + oy + Math.sin(a) * r), rad, col);
+      }
+    };
+    // barriga de cima (abre para a direita) e de baixo (abre para a esquerda)
+    arc(0, -r, Math.PI * 0.25, Math.PI * 1.5, 6, '#ffffff');
+    arc(0, r, -Math.PI * 0.5, Math.PI * 0.75, 6, '#ffffff');
+    arc(0, -r, Math.PI * 0.25, Math.PI * 1.5, 4, '#d0202f');
+    arc(0, r, -Math.PI * 0.5, Math.PI * 0.75, 4, '#d0202f');
   },
   parking(g, d) {
     g.fillStyle = '#f1f5f9';
@@ -359,17 +361,30 @@ const DECAL_DRAW = {
 const WALLS = ['#f1e9da', '#f4d6a0', '#cfe3f0', '#e8c7c0', '#d7ead0', '#f7f1e3', '#e9d8b4', '#f3e1c7', '#dfe7ef'];
 // Comércios da Avenida Rio de Janeiro
 const SHOPS = [
-  { name: 'MERCADO', wall: '#f4f1ea', sign: '#c8102e', text: '#ffffff', awn: '#c8102e', goods: ['#ef4444', '#f59e0b', '#22c55e'] },
+  { name: 'MERCADO', wall: '#f4f1ea', sign: '#c8102e', text: '#ffffff', awn: '#c8102e', goods: ['#ef4444', '#f59e0b', '#22c55e'], crates: true },
   { name: 'FARMACIA', wall: '#eef6ef', sign: '#16a34a', text: '#ffffff', awn: '#16a34a', goods: ['#f8fafc', '#38bdf8', '#f472b6'] },
-  { name: 'PADARIA', wall: '#fbeed7', sign: '#92400e', text: '#fde68a', awn: '#b45309', goods: ['#d97706', '#fbbf24', '#78350f'] },
-  { name: 'LOJA', wall: '#eaf1fb', sign: '#0055a4', text: '#ffd84d', awn: '#0055a4', goods: ['#f472b6', '#a78bfa', '#38bdf8'] },
+  { name: 'PADARIA', wall: '#fbeed7', sign: '#92400e', text: '#fde68a', awn: '#b45309', goods: ['#d97706', '#fbbf24', '#78350f'], roof: '#c2563a' },
+  { name: 'BOUTIQUE', wall: '#fdf2f8', sign: '#be185d', text: '#ffffff', awn: '#ec4899', goods: ['#f472b6', '#a78bfa', '#fde68a'] },
   { name: 'LANCHES', wall: '#fff4e0', sign: '#ea580c', text: '#ffffff', awn: '#f97316', goods: ['#facc15', '#ef4444', '#a16207'] },
   { name: 'BAZAR', wall: '#f3e8ff', sign: '#7c3aed', text: '#ffffff', awn: '#8b5cf6', goods: ['#f59e0b', '#ec4899', '#22d3ee'] },
   { name: 'CALCADOS', wall: '#f5f5f4', sign: '#1f2937', text: '#f5b301', awn: '#374151', goods: ['#7c2d12', '#111827', '#f8fafc'] },
   { name: 'SORVETES', wall: '#fdf2f8', sign: '#db2777', text: '#ffffff', awn: '#f472b6', goods: ['#fbcfe8', '#a7f3d0', '#fde68a'] },
-  { name: 'BANCO', wall: '#e5e7eb', sign: '#f5b301', text: '#0b4ea2', awn: '#0b4ea2', goods: ['#94a3b8', '#94a3b8', '#94a3b8'] },
+  { name: 'BANCO', wall: '#e5e7eb', sign: '#f5b301', text: '#0b4ea2', awn: '#0b4ea2', goods: ['#94a3b8', '#94a3b8', '#94a3b8'], roof: '#8b929e' },
   { name: 'ACOUGUE', wall: '#fff1f2', sign: '#991b1b', text: '#ffffff', awn: '#b91c1c', goods: ['#fca5a5', '#ef4444', '#f8fafc'] },
+  { name: 'FERRAGENS', wall: '#fef9c3', sign: '#a16207', text: '#ffffff', awn: '#ca8a04', goods: ['#6b7280', '#ef4444', '#2563eb'], crates: true },
+  { name: 'PAPELARIA', wall: '#e0f2fe', sign: '#0369a1', text: '#ffffff', awn: '#0ea5e9', goods: ['#f43f5e', '#facc15', '#22c55e'] },
+  { name: 'OTICA', wall: '#f1f5f9', sign: '#0f172a', text: '#67e8f9', awn: '#334155', goods: ['#1f2937', '#e2e8f0', '#1f2937'] },
+  { name: 'PASTEL', wall: '#fffbeb', sign: '#d97706', text: '#7c2d12', awn: '#f59e0b', goods: ['#fbbf24', '#f59e0b', '#fde68a'], roof: '#cf6a45' },
+  { name: 'LOTERICA', wall: '#ecfdf5', sign: '#047857', text: '#fde047', awn: '#10b981', goods: ['#fde047', '#10b981', '#f8fafc'] },
+  { name: 'FLORES', wall: '#fdf4ff', sign: '#a21caf', text: '#ffffff', awn: '#d946ef', goods: ['#f472b6', '#facc15', '#22c55e'], crates: true },
+  { name: 'ELETRO', wall: '#eef2ff', sign: '#1d4ed8', text: '#ffffff', awn: '#3b82f6', goods: ['#111827', '#9ca3af', '#38bdf8'], roof: '#8b929e' },
+  { name: 'SALAO', wall: '#fff1f2', sign: '#e11d48', text: '#ffffff', awn: '#fb7185', goods: ['#fda4af', '#fde68a', '#f8fafc'] },
+  { name: 'SUSHI', wall: '#fef2f2', sign: '#111827', text: '#ef4444', awn: '#dc2626', goods: ['#f8fafc', '#fb923c', '#16a34a'], roof: '#334155' },
+  { name: 'ACAI', wall: '#f5f3ff', sign: '#581c87', text: '#ffffff', awn: '#6b21a8', goods: ['#6b21a8', '#a855f7', '#f8fafc'] },
+  { name: 'RELOJOARIA', wall: '#fafaf9', sign: '#78350f', text: '#fde68a', awn: '#92400e', goods: ['#f5b301', '#d6d3d1', '#78350f'] },
+  { name: 'PET SHOP', wall: '#ecfeff', sign: '#0e7490', text: '#ffffff', awn: '#06b6d4', goods: ['#f59e0b', '#22c55e', '#f43f5e'] },
 ];
+
 const ROOFS = ['#c2563a', '#b54a33', '#cf6a45', '#a8442f', '#c9603e', '#7b8794'];
 
 function drawWindow(g, x, y, w, h, night) {
@@ -421,40 +436,45 @@ const WORLD_KINDS = {
     },
   },
   house: {
-    init: (o) => { o.x = o.tx * TILE; o.y = (o.ty + 1) * TILE; o.pw = o.w * TILE; o.pd = (o.d || 3) * TILE; },
-    box: (o) => [o.x, o.y - o.pd + 6, o.pw, o.pd - 6],
+    init: (o) => { o.x = o.tx * TILE; o.y = (o.ty + 1) * TILE; o.pw = o.w * TILE; o.pd = (o.d || 4) * TILE; },
+    box: (o) => [o.x, o.y - o.pd + 10, o.pw, o.pd - 10],
     draw: (g, o, env) => {
       const { x, y, pw, pd } = o;
       const wall = WALLS[o.seed % WALLS.length], roof = o.roof || ROOFS[(o.seed >> 3) % ROOFS.length];
-      const wallH = 18;
+      const wallH = 30;   // do tamanho dos personagens (~30 px)
       wr(g, 'rgba(15,30,15,0.28)', x + 3, y - 1, pw, 4);
       wr(g, wall, x, y - wallH, pw, wallH);
-      wr(g, shadeHex(wall, -0.12), x, y - 3, pw, 3);
+      wr(g, shadeHex(wall, -0.12), x, y - 4, pw, 4);
       wr(g, shadeHex(wall, -0.2), x + pw - 2, y - wallH, 2, wallH);
-      const doorX = x + 4 + ((o.seed >> 2) % Math.max(1, pw - 16));
-      // portas e janelas
-      wr(g, '#5b3a1f', doorX, y - 13, 7, 13); wr(g, '#7a4f2a', doorX + 1, y - 12, 5, 12); wr(g, '#f5b301', doorX + 5, y - 7, 1, 1);
-      for (let wx = x + 3; wx < x + pw - 8; wx += 12) {
-        if (wx + 8 > doorX - 1 && wx < doorX + 8) continue;
-        drawWindow(g, wx, y - 13, 6, 5, env.night && (o.seed + wx) % 3 !== 0);
+      // porta de 10 x 21 px, com degrau
+      const doorX = x + 6 + ((o.seed >> 2) % Math.max(1, pw - 24));
+      wr(g, shadeHex(wall, -0.35), doorX - 1, y - 23, 12, 23);
+      wr(g, '#5b3a1f', doorX, y - 22, 10, 22); wr(g, '#7a4f2a', doorX + 1, y - 21, 8, 21);
+      wr(g, '#5b3a1f', doorX + 1, y - 15, 8, 1); wr(g, '#f5b301', doorX + 7, y - 11, 2, 2);
+      wr(g, '#a8a29e', doorX - 2, y - 1, 14, 2);
+      // janelas de 9 x 9
+      for (let wx = x + 4; wx < x + pw - 11; wx += 15) {
+        if (wx + 11 > doorX - 2 && wx < doorX + 13) continue;
+        drawWindow(g, wx, y - 21, 9, 9, env.night && (o.seed + wx) % 3 !== 0);
+        wr(g, shadeHex(wall, -0.25), wx - 1, y - 11, 11, 1);
       }
-      if (o.garage) { wr(g, '#9ca3af', x + pw - 18, y - 12, 14, 12); for (let r = 0; r < 12; r += 2) wr(g, '#7b8390', x + pw - 18, y - 12 + r, 14, 1); }
-      drawRoof(g, x - 2, y - pd - 4, pw + 4, pd + 4 - wallH + 2, roof);
-      wr(g, 'rgba(0,0,0,0.22)', x, y - wallH + 2, pw, 2);
+      if (o.garage) { wr(g, '#9ca3af', x + pw - 26, y - 20, 22, 20); for (let r = 0; r < 20; r += 3) wr(g, '#7b8390', x + pw - 26, y - 20 + r, 22, 1); }
+      drawRoof(g, x - 3, y - pd - 6, pw + 6, pd + 6 - wallH + 3, roof);
+      wr(g, 'rgba(0,0,0,0.22)', x, y - wallH + 3, pw, 2);
       if (o.home) {
-        wr(g, '#334155', x + pw + 1, y - 10, 1, 10); wr(g, '#0055a4', x + pw - 1, y - 14, 6, 5); wr(g, '#f5b301', x + pw, y - 13, 4, 1);
+        wr(g, '#334155', x + pw + 1, y - 14, 1, 14); wr(g, '#0055a4', x + pw - 1, y - 19, 7, 6); wr(g, '#f5b301', x + pw, y - 17, 5, 1);
       }
     },
-    lights: (o, env) => env.night ? [{ x: o.x + o.pw / 2, y: o.y - 8, r: 22 }] : [],
+    lights: (o, env) => env.night ? [{ x: o.x + o.pw / 2, y: o.y - 12, r: 26 }] : [],
   },
   // Loja da Avenida Rio de Janeiro (comércio): fachada de alvenaria, vitrine, toldo listrado e letreiro
   shop: {
-    init: (o) => { o.x = o.tx * TILE; o.y = (o.ty + 1) * TILE; o.pw = o.w * TILE; o.pd = 3 * TILE; },
-    box: (o) => [o.x, o.y - o.pd + 6, o.pw, o.pd - 6],
+    init: (o) => { o.x = o.tx * TILE; o.y = (o.ty + 1) * TILE; o.pw = o.w * TILE; o.pd = 4 * TILE; },
+    box: (o) => [o.x, o.y - o.pd + 10, o.pw, o.pd - 10],
     draw: (g, o, env) => {
       const { x, y, pw, pd } = o;
       const S = SHOPS[o.seed % SHOPS.length];
-      const wallH = 22, n = env.night;
+      const wallH = 32, n = env.night;
       wr(g, 'rgba(15,30,15,0.28)', x + 3, y - 1, pw, 4);
       // laje plana com platibanda (comércio), vista de cima
       wr(g, '#9ca3af', x, y - pd - 2, pw, pd + 2 - wallH);
@@ -481,6 +501,49 @@ const WORLD_KINDS = {
       wr(g, '#64748b', x, y - 1, pw, 1);
     },
     lights: (o, env) => env.night ? [{ x: o.x + o.pw / 2, y: o.y - 6, r: 26 }] : [],
+  },
+  // Loja de esquina/avenida virada para a RUA ao lado (leste ou oeste): laje vista de cima, fachada com
+  // vitrine e porta na beira da calçada, toldo listrado e letreiro voltado para a avenida.
+  shopside: {
+    init: (o) => { o.x = o.tx * TILE; o.y = (o.ty + 1) * TILE; o.pw = o.w * TILE; o.pd = o.h * TILE; },
+    box: (o) => [o.x, o.y - o.pd + 8, o.pw, o.pd - 8],
+    draw: (g, o, env) => {
+      const { x, y, pw, pd } = o;
+      const S = SHOPS[o.seed % SHOPS.length], n = env.night;
+      const east = o.face === 'e';
+      const top = y - pd - 4, fw = 13;                          // largura da fachada vista de lado
+      const fx = east ? x + pw - fw : x;                         // fachada encostada na calçada
+      wr(g, 'rgba(15,30,15,0.28)', x + 3, y - 1, pw, 4);
+      // parede frontal baixa (sul), para dar volume
+      wr(g, shadeHex(S.wall, -0.1), x, y - 14, pw, 14); wr(g, shadeHex(S.wall, -0.25), x, y - 3, pw, 3);
+      // laje (telhado plano) com platibanda
+      wr(g, S.roof || '#a3a8b0', x, top, pw, pd - 10);
+      for (let r = top + 3; r < top + pd - 12; r += 4) wr(g, shadeHex(S.roof || '#a3a8b0', -0.08), x + 3, r, pw - 6, 1);
+      wr(g, shadeHex(S.wall, 0.1), x, top, pw, 3); wr(g, shadeHex(S.wall, 0.1), x, top, 3, pd - 10); wr(g, shadeHex(S.wall, 0.1), x + pw - 3, top, 3, pd - 10);
+      // fachada lateral (a que dá para a avenida)
+      wr(g, S.wall, fx, top + 2, fw, pd - 2);
+      wr(g, shadeHex(S.wall, east ? -0.18 : 0.1), east ? fx : fx + fw - 1, top + 2, 1, pd - 2);
+      const glass = n ? '#ffe29a' : '#a5cfe8';
+      const gy0 = top + 12, gh = pd - 26;
+      wr(g, '#334155', fx + 3, gy0, fw - 6, gh); wr(g, glass, fx + 4, gy0 + 1, fw - 8, gh - 2);
+      for (let r = gy0 + 8; r < gy0 + gh - 2; r += 9) wr(g, '#334155', fx + 4, r, fw - 8, 1);
+      for (let r = gy0 + 3; r < gy0 + gh - 4; r += 5) wr(g, S.goods[(r >> 2) % S.goods.length], fx + 5, r, 2, 2);
+      // porta no meio da fachada
+      const dy = top + Math.floor(pd / 2) - 2;
+      wr(g, '#1f2937', fx + 2, dy, fw - 4, 14); wr(g, n ? '#fff3b0' : '#cfe6f3', fx + 3, dy + 1, fw - 6, 12);
+      // toldo listrado na beira da calçada
+      const ax = east ? fx + fw : fx - 5;
+      for (let r = top + 6; r < y - 6; r += 4) wr(g, ((r - top) / 4) % 2 ? '#f8fafc' : S.awn, ax, r, 5, 4);
+      wr(g, shadeHex(S.awn, -0.25), east ? ax + 5 : ax - 1, top + 6, 1, y - 12 - top);
+      // letreiro em cima da laje, voltado para a avenida
+      const lw = Math.min(pw - 8, pixelTextWidth(S.name) + 6);
+      const lx = east ? x + pw - fw - lw - 1 : x + fw + 1;
+      wr(g, '#1f2937', lx - 1, top + 5, lw + 2, 9); wr(g, S.sign, lx, top + 6, lw, 7);
+      drawPixelText(g, S.name, lx + lw / 2 - pixelTextWidth(S.name) / 2, top + 7, S.text);
+      // caixotes / expositor na calçada
+      if (S.crates) for (let i = 0; i < 3; i++) { const cx = east ? x + pw + 6 : x - 10; wr(g, '#a16207', cx, y - 30 + i * 8, 5, 5); wr(g, S.goods[i % S.goods.length], cx + 1, y - 30 + i * 8, 3, 2); }
+    },
+    lights: (o, env) => env.night ? [{ x: o.face === 'e' ? o.x + o.pw : o.x, y: o.y - o.pd / 2, r: 30 }] : [],
   },
   farmhouse: {
     init: (o) => { o.pw = (o.w || 6) * TILE; o.pd = 3 * TILE; o.x = o.tx * TILE + 8 - o.pw / 2; o.y = (o.ty + 1) * TILE; },
@@ -591,19 +654,33 @@ const WORLD_KINDS = {
       // telhado inferior (varanda), curvo e arrebitado
       for (let i = 0; i < 9; i++) wr(g, i === 0 ? tileL : (i % 3 === 2 ? tileD : tile), x - 50 + i * 2, y - 51 + i, 100 - i * 4, 1);
       wr(g, tileD, x - 54, y - 45, 6, 2); wr(g, tileD, x + 48, y - 45, 6, 2); wr(g, tileD, x - 56, y - 47, 3, 2); wr(g, tileD, x + 53, y - 47, 3, 2);
-      // frontão creme com grade de madeira e telhado alto
-      wr(g, creamD, x - 22, y - 66, 44, 15);
-      for (let i = 0; i < 16; i++) wr(g, cream, x - 1 - i * 1.3, y - 76 + i, 2 + i * 2.6, 1);
-      for (let c = -16; c <= 16; c += 4) wr(g, '#c8b48a', x + c, y - 64, 1, 12);
-      wr(g, '#fffaf0', x - 3, y - 70, 6, 4); wr(g, mar, x - 1, y - 69, 2, 2);
-      for (let i = 0; i < 18; i++) {
-        wr(g, i < 2 ? tileL : tile, x - 3 - i * 1.6, y - 80 + i, 4, 1);
-        wr(g, i < 2 ? tileL : tile, x - 1 + i * 1.6, y - 80 + i, 4, 1);
+      // telhado alto de duas águas CHEIAS (barro), com o frontão de tábuas creme encaixado embaixo
+      const ridge = y - 86, eave = y - 54;                       // cumeeira e beiral do telhado alto
+      for (let r = 0; r <= eave - ridge; r++) {
+        const half = 6 + Math.floor(r * 1.25);                    // meia largura cresce até o beiral
+        const col = r < 2 ? tileL : (r % 4 === 3 ? tileD : tile);
+        wr(g, col, x - half, ridge + r, half * 2, 1);
       }
-      wr(g, tileD, x - 34, y - 63, 6, 2); wr(g, tileD, x + 28, y - 63, 6, 2);
-      wr(g, '#e7e5e4', x - 2, y - 84, 4, 4);
+      // frontão (triângulo creme com ripas verticais), recuado dentro do telhado
+      const fTop = ridge + 8, fBot = eave - 2;
+      for (let r = 0; r <= fBot - fTop; r++) {
+        const half = Math.floor(r * 1.0);
+        wr(g, cream, x - half, fTop + r, half * 2, 1);
+      }
+      for (let c = -20; c <= 20; c += 3) {
+        const top = fTop + Math.abs(c);
+        if (top < fBot) wr(g, creamD, x + c, top, 1, fBot - top);
+      }
+      wr(g, mar, x - (fBot - fTop), fBot, (fBot - fTop) * 2, 2);   // viga bordô
+      // ornamento branco entalhado no topo do frontão e nas pontas do beiral (como na foto)
+      wr(g, '#fffaf0', x - 3, fTop + 3, 6, 4); wr(g, mar, x - 1, fTop + 4, 2, 2);
+      wr(g, '#f5f5f4', x - 4, ridge - 3, 8, 3); wr(g, '#e7e5e4', x - 2, ridge - 5, 4, 2);
+      const eh = Math.floor((eave - ridge) * 1.25) + 6;
+      wr(g, tileD, x - eh - 4, eave - 2, 6, 2); wr(g, tileD, x + eh - 2, eave - 2, 6, 2);
+      wr(g, '#f5f5f4', x - eh - 5, eave - 4, 3, 2); wr(g, '#f5f5f4', x + eh + 2, eave - 4, 3, 2);
+      wr(g, tileD, x - eh, eave, eh * 2, 1);
       // placa com o nome
-      wr(g, '#fffaf0', x - 16, y - 47, 32, 4); wr(g, '#1f2937', x - 13, y - 46, 26, 1);
+      wr(g, '#fffaf0', x - 22, y - 47, 44, 5); wr(g, '#1f2937', x - 19, y - 46, 38, 1); wr(g, '#1f2937', x - 15, y - 44, 30, 1);
     },
     lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 26, r: 50 }] : [],
   },
@@ -656,38 +733,90 @@ const WORLD_KINDS = {
     },
     lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 24, r: 50 }] : [],
   },
-  // Colégio Estadual de Educação Profissional + Agência de Inovação Vale do Sol
-  ceep: {
-    box: (o) => [o.x - 112, o.y - 46, 224, 46],
+  // Templo Budista Nitirem Chu Jionim (Nichiren): templo de bairro, pequeno, com telhado em curva de duas
+  // camadas (karahafu no centro), portão de madeira, par de lanternas de pedra e o estandarte do Daimoku.
+  // (Sem foto pública confiável: desenho genérico de templo Nichiren — trocar quando houver referência.)
+  nitirem: {
+    box: (o) => [o.x - 40, o.y - 30, 80, 30],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night;
-      wr(g, 'rgba(15,30,15,0.28)', x - 110, y - 2, 226, 4);
-      // telhado cinza visto de cima, com claraboia arqueada central
-      wr(g, '#9ca3af', x - 112, y - 70, 224, 42);
-      for (let r = 0; r < 42; r += 4) wr(g, '#8b929e', x - 112, y - 70 + r, 224, 1);
-      wr(g, '#cfd4dc', x - 26, y - 68, 52, 38);
-      for (let c = 0; c < 52; c += 4) wr(g, '#b4bac4', x - 26 + c, y - 68, 1, 38);
-      wr(g, '#e5e7eb', x - 26, y - 68, 52, 2);
-      wr(g, '#6b7280', x - 112, y - 29, 224, 2);
-      // fachada branca com faixa vermelha na base
-      wr(g, '#f1f5f9', x - 112, y - 27, 224, 27);
-      wr(g, '#c8102e', x - 112, y - 6, 224, 6); wr(g, '#9f0d24', x - 112, y - 1, 224, 1);
-      for (let c = -104; c < 104; c += 14) { if (Math.abs(c) < 22) continue; wr(g, '#cbd5e1', x + c, y - 22, 8, 1); drawWindow(g, x + c, y - 20, 8, 7, n); }
-      // letreiro
-      wr(g, '#ffffff', x - 70, y - 27, 140, 7);
-      drawPixelText(g, 'CEEP ASSAI', x - 60, y - 26, '#c8102e');
-      drawPixelText(g, 'VALE DO SOL', x + 14, y - 26, '#0055a4');
-      // logo do sol do Vale do Sol
-      pxCircle(g, x + 62, y - 23, 3, '#f59e0b'); wr(g, '#fde047', x + 61, y - 24, 2, 2);
-      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; wr(g, '#f59e0b', Math.round(x + 62 + Math.cos(a) * 5), Math.round(y - 23 + Math.sin(a) * 5), 1, 1); }
-      // logo "S" vermelho
-      pxCircle(g, x - 80, y - 22, 5, '#ffffff'); wr(g, '#c8102e', x - 83, y - 25, 6, 2); wr(g, '#c8102e', x - 83, y - 23, 2, 2); wr(g, '#c8102e', x - 83, y - 22, 6, 1); wr(g, '#c8102e', x - 79, y - 21, 2, 2); wr(g, '#c8102e', x - 83, y - 19, 6, 1);
-      // entrada coberta central
-      wr(g, '#e5e7eb', x - 20, y - 20, 40, 20); wr(g, '#1f2937', x - 16, y - 16, 32, 16);
-      wr(g, n ? '#ffe29a' : '#5b6b7e', x - 14, y - 14, 12, 14); wr(g, n ? '#ffe29a' : '#5b6b7e', x + 2, y - 14, 12, 14);
-      wr(g, '#c8102e', x - 22, y - 20, 4, 20); wr(g, '#c8102e', x + 18, y - 20, 4, 20);
+      const roof = '#3f4652', roofL = '#5b6472', roofD = '#262b33', wood = '#8b5a2b', woodD = '#5b3a1f';
+      wr(g, 'rgba(15,30,15,0.28)', x - 42, y - 2, 86, 4);
+      // base de pedra e escada
+      wr(g, '#a8a29e', x - 38, y - 8, 76, 8); wr(g, '#d6d3d1', x - 38, y - 8, 76, 1);
+      for (let st = 0; st < 3; st++) wr(g, st % 2 ? '#b8b2ab' : '#cfcac4', x - 9 - st, y - 6 + st * 2, 18 + st * 2, 2);
+      // corpo de madeira com portas de papel
+      wr(g, '#f3ead7', x - 30, y - 34, 60, 26);
+      for (const bx of [x - 30, x - 15, x + 13, x + 28]) wr(g, wood, bx, y - 34, 2, 26);
+      wr(g, woodD, x - 10, y - 30, 20, 22); wr(g, n ? '#ffe29a' : '#f5ecd7', x - 9, y - 29, 18, 20);
+      for (let c = 3; c < 18; c += 4) wr(g, '#b8a27e', x - 9 + c, y - 29, 1, 20);
+      for (let r = 4; r < 20; r += 5) wr(g, '#b8a27e', x - 9, y - 29 + r, 18, 1);
+      wr(g, woodD, x - 32, y - 36, 64, 2);
+      // telhado em duas camadas com pontas arrebitadas
+      for (let i = 0; i < 9; i++) wr(g, i === 0 ? roofL : (i % 3 === 2 ? roofD : roof), x - 44 + i * 2, y - 45 + i, 88 - i * 4, 1);
+      wr(g, roofD, x - 48, y - 40, 6, 2); wr(g, roofD, x + 42, y - 40, 6, 2); wr(g, roofD, x - 50, y - 42, 3, 2); wr(g, roofD, x + 47, y - 42, 3, 2);
+      wr(g, '#f3ead7', x - 18, y - 56, 36, 11);
+      for (let i = 0; i < 12; i++) wr(g, i < 2 ? roofL : roof, x - 26 + i * 2, y - 66 + i, 52 - i * 4, 1);
+      wr(g, roofD, x - 30, y - 58, 5, 2); wr(g, roofD, x + 25, y - 58, 5, 2);
+      // karahafu (frontão curvo) sobre a entrada
+      for (let i = 0; i < 6; i++) wr(g, i < 1 ? roofL : roof, x - 12 + Math.floor(Math.abs(3 - i)), y - 48 + i, 24 - Math.floor(Math.abs(3 - i)) * 2, 1);
+      wr(g, '#a16207', x - 1, y - 70, 3, 4);
+      // placa e estandarte do Daimoku
+      wr(g, woodD, x - 7, y - 52, 14, 5); wr(g, '#fde68a', x - 6, y - 51, 12, 1); wr(g, '#fde68a', x - 6, y - 49, 12, 1);
+      wr(g, '#5b3a1f', x + 36, y - 40, 1, 40); wr(g, '#f8fafc', x + 37, y - 38, 5, 20); for (let r = 0; r < 5; r++) wr(g, '#111827', x + 39, y - 36 + r * 4, 1, 2);
     },
-    lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 10, r: 60 }, { x: o.x - 70, y: o.y - 12, r: 30 }, { x: o.x + 70, y: o.y - 12, r: 30 }] : [],
+    lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 20, r: 40 }] : [],
+  },
+  // Colégio Estadual de Educação Profissional Profª Maria Lydia Cescatto Bomtempo + Agência Vale do Sol
+  // (fotos de drone): prédio largo de fachada branca com letreiro vermelho e faixa vermelha na base,
+  // entrada de vidro no meio, logo do CEEP à direita; atrás, galpão comprido com teto em arco.
+  ceep: {
+    box: (o) => [o.x - 120, o.y - 52, 240, 52],
+    draw: (g, o, env) => {
+      const x = o.x, y = o.y, n = env.night;
+      const red = '#c8102e', redD = '#9f0d24';
+      wr(g, 'rgba(15,30,15,0.28)', x - 120, y - 2, 244, 4);
+      // galpão de trás com teto em arco (claraboia)
+      wr(g, '#e5e7eb', x - 44, y - 132, 88, 70);
+      for (let r = 0; r < 70; r++) {
+        const k = Math.sin((r / 70) * Math.PI);
+        wr(g, k > 0.92 ? '#f8fafc' : (r % 6 < 3 ? '#cfd4dc' : '#bfc5ce'), x - 40, y - 130 + r, 80, 1);
+      }
+      for (let c = -40; c < 40; c += 8) wr(g, '#aeb4bd', x + c, y - 130, 1, 70);
+      wr(g, '#9ca3af', x - 44, y - 62, 88, 2);
+      // blocos brancos laterais ao fundo
+      for (const bx of [x - 112, x + 56]) {
+        wr(g, '#f1f5f9', bx, y - 92, 56, 30); wr(g, '#cbd5e1', bx, y - 92, 56, 3);
+        for (let c = 6; c < 52; c += 10) drawWindow(g, bx + c, y - 82, 5, 5, n);
+        wr(g, red, bx, y - 64, 56, 2);
+      }
+      // laje do prédio da frente
+      wr(g, '#9ca3af', x - 120, y - 64, 240, 14);
+      for (let r = 0; r < 14; r += 3) wr(g, '#8b929e', x - 120, y - 64 + r, 240, 1);
+      wr(g, '#d1d5db', x - 120, y - 64, 240, 2);
+      // fachada branca
+      wr(g, '#f8fafc', x - 120, y - 50, 240, 50);
+      wr(g, '#e2e8f0', x + 116, y - 50, 4, 50);
+      // letreiro vermelho contínuo
+      wr(g, '#ffffff', x - 112, y - 47, 196, 9);
+      drawPixelText(g, 'CENTRO ESTADUAL DE EDUCACAO PROFISSIONAL', x - 110, y - 45, red);
+      // logo CEEP ASSAI (círculo vermelho com o "S")
+      pxCircle(g, x + 100, y - 40, 9, red); pxCircle(g, x + 100, y - 40, 7, '#ffffff');
+      wr(g, red, x + 96, y - 44, 8, 2); wr(g, red, x + 96, y - 42, 2, 2); wr(g, red, x + 96, y - 41, 8, 2); wr(g, red, x + 102, y - 39, 2, 2); wr(g, red, x + 96, y - 37, 8, 2);
+      drawPixelText(g, 'VALE DO SOL', x + 78, y - 28, '#0055a4');
+      // janelas em fita
+      for (let c = -110; c < 70; c += 14) { if (Math.abs(c) < 26) continue; drawWindow(g, x + c, y - 33, 9, 8, n); }
+      // entrada de vidro central com marquise
+      wr(g, '#e5e7eb', x - 24, y - 26, 48, 4); wr(g, red, x - 24, y - 22, 48, 2);
+      wr(g, '#1f2937', x - 20, y - 20, 40, 20);
+      for (let c = -18; c < 18; c += 9) wr(g, n ? '#ffe29a' : '#6b8aa8', x + c, y - 18, 8, 18);
+      // faixa vermelha na base
+      wr(g, red, x - 120, y - 7, 240, 7); wr(g, redD, x - 120, y - 1, 240, 1);
+      // sol do Vale do Sol no topo
+      pxCircle(g, x + 70, y - 72, 4, '#f59e0b'); wr(g, '#fde047', x + 69, y - 73, 2, 2);
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; wr(g, '#f59e0b', Math.round(x + 70 + Math.cos(a) * 7), Math.round(y - 72 + Math.sin(a) * 7), 1, 1); }
+    },
+    lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 10, r: 64 }, { x: o.x - 80, y: o.y - 20, r: 34 }, { x: o.x + 80, y: o.y - 20, r: 34 }] : [],
   },
   fountain: {
     box: (o) => [o.x - 15, o.y - 14, 30, 14],
@@ -720,6 +849,39 @@ const WORLD_KINDS = {
       wr(g, env.night ? '#fde68a' : '#cbd5e1', o.x + 2, o.y - 24, 4, 3);
     },
     lights: (o, env) => env.night ? [{ x: o.x + 4, y: o.y - 14, r: 34 }] : [],
+  },
+  // Poste da Avenida Rio de Janeiro (vídeo): coluna escura com braço curto e DUAS luminárias redondas
+  // lado a lado, que lembram lanternas japonesas
+  avlamp: {
+    box: (o) => [o.x - 2, o.y - 3, 4, 3],
+    draw: (g, o, env) => {
+      const { x, y } = o, n = env.night;
+      wr(g, '#111827', x - 2, y - 3, 4, 3);
+      wr(g, '#1f2937', x - 1, y - 30, 2, 28);
+      wr(g, '#1f2937', x - 6, y - 31, 12, 2);
+      for (const dx of [-5, 5]) {
+        wr(g, '#1f2937', x + dx - 1, y - 33, 2, 2);
+        pxCircle(g, x + dx, y - 37, 3, n ? '#fff7d6' : '#f1f5f9');
+        wr(g, n ? '#ffffff' : '#cbd5e1', x + dx - 1, y - 39, 2, 2);
+        wr(g, '#374151', x + dx - 2, y - 41, 4, 1);
+      }
+    },
+    lights: (o, env) => env.night ? [{ x: o.x - 5, y: o.y - 37, r: 30 }, { x: o.x + 5, y: o.y - 37, r: 30 }] : [],
+  },
+  // Semáforo de cruzamento (luz muda com o relógio do jogo)
+  semaforo: {
+    box: (o) => [o.x - 2, o.y - 3, 4, 3],
+    draw: (g, o, env) => {
+      const { x, y } = o;
+      const ph = Math.floor((env.frame || 0) / 180 + (o.tx + o.ty)) % 3; // verde, amarelo, vermelho
+      wr(g, '#1f2937', x - 1, y - 28, 2, 26); wr(g, '#111827', x - 2, y - 3, 4, 3);
+      wr(g, '#1f2937', x - 1, y - 29, 9, 2);
+      wr(g, '#0f172a', x + 5, y - 40, 7, 18);
+      wr(g, ph === 2 ? '#ef4444' : '#4b1c1c', x + 6, y - 39, 5, 4);
+      wr(g, ph === 1 ? '#facc15' : '#4a3f12', x + 6, y - 34, 5, 4);
+      wr(g, ph === 0 ? '#22c55e' : '#123d22', x + 6, y - 29, 5, 4);
+    },
+    lights: (o, env) => env.night ? [{ x: o.x + 8, y: o.y - 32, r: 10 }] : [],
   },
   toro: {
     box: (o) => [o.x - 3, o.y - 3, 7, 3],
@@ -928,7 +1090,7 @@ const WORLD_KINDS = {
     },
   },
   car: {
-    box: (o) => [o.x - 9, o.y - 8, 18, 8],
+    box: (o) => (o.parked ? null : [o.x - 9, o.y - 8, 18, 8]),
     draw: (g, o) => {
       const { x, y } = o; const c = o.color || '#dc2626';
       wr(g, 'rgba(15,30,15,0.3)', x - 9, y - 2, 20, 3);

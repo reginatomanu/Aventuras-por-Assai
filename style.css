@@ -629,3 +629,8 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
 .pm-photo.pixel { image-rendering: pixelated; }
 .pm-name { color: #fff; font-size: max(7px, 0.95cqw); padding: 0.6cqw 0.7cqw 0.2cqw; line-height: 1.4; }
 .pm-go { color: var(--amarelo-claro); font-size: max(6px, 0.8cqw); padding: 0 0.7cqw 0.6cqw; }
+
+.pm-label.off { display: none; }
+.pm-marker:hover .pm-label.off, .pm-marker:focus .pm-label.off { display: block; position: absolute; top: 100%; z-index: 2; }
+.pm-marker:hover, .pm-marker:focus { z-index: 3; }
+.pm-target .pm-dot { background: #e11d48; box-shadow: 0 0 0 0.2cqw #fff, 0 0 1.2cqw #e11d48; animation: twinkle 0.5s infinite alternate; }

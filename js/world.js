@@ -34,8 +34,15 @@ const World = (() => {
   const inb = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
   const mget = (x, y) => (inb(x, y) ? map[y * MW + x] : WT.FOREST);
 
+  // Copa das árvores ocupa 3x3 tiles acima do tronco: reserva esse espaço para nada nascer dentro dela
+  const CANOPY = { tree: [1, 2], palm: [1, 2], bush: [0, 1] };
   function addObj(k, tx, ty, props = {}) {
     const kind = WORLD_KINDS[k];
+    if (CANOPY[k] && reserved) {
+      const [rx, ry] = CANOPY[k];
+      for (let y = ty - ry; y <= ty; y++) for (let x = tx - rx; x <= tx + rx; x++) if (inb(x, y) && reserved[y * MW + x]) return null;
+      for (let y = ty - ry; y <= ty; y++) for (let x = tx - rx; x <= tx + rx; x++) if (inb(x, y)) reserved[y * MW + x] = 1;
+    }
     const o = { k, tx, ty, x: tx * TILE + 8, y: (ty + 1) * TILE, ...props };
     if (kind.init) kind.init(o);
     o.kind = kind;
@@ -88,30 +95,32 @@ const World = (() => {
         addObj('lamp', tx, ty);
       },
       houseBlocks(blocks, opts = {}) {
+        // Casas no tamanho dos personagens: 5 a 7 tiles de largura e 4 de fundo, fileiras de 5 em 5 tiles
+        const D = 4;
         let homeDone = false;
         for (const [x0, y0, x1, y1] of blocks) {
           const isHome = opts.home && opts.home[0] === x0 && opts.home[1] === y0;
-          for (let base = y1 - 1; base - 2 >= y0 + 1; base -= 4) {
+          for (let base = y1 - 1; base - (D - 1) >= y0; base -= D + 1) {
             let x = x0 + 1;
-            while (x <= x1 - 3) {
-              const w = Math.min(x1 - x, 3 + Math.floor(rnd() * 3));
-              if (w < 3) break;
+            while (x <= x1 - 4) {
+              const w = Math.min(x1 - x, 5 + Math.floor(rnd() * 3));
+              if (w < 4) break;
               let free = true;
-              for (let yy = base - 2; yy <= base && free; yy++) for (let xx = x; xx < x + w; xx++) {
+              for (let yy = base - (D - 1); yy <= base && free; yy++) for (let xx = x; xx < x + w; xx++) {
                 const t = mget(xx, yy);
                 if (reserved[yy * MW + xx] || t !== WT.GRASS) { free = false; break; }
               }
               if (!free) { x++; continue; }
               const home = isHome && !homeDone;
-              addObj('house', x, base, { w, d: 3, seed: Math.floor(rnd() * 100000), garage: !home && rnd() > 0.7, home, id: home ? 'home' : undefined, roof: home ? '#0055a4' : undefined });
+              addObj('house', x, base, { w, d: D, seed: Math.floor(rnd() * 100000), garage: !home && w >= 6 && rnd() > 0.6, home, id: home ? 'home' : undefined, roof: home ? '#0055a4' : undefined });
               if (home) homeDone = true;
-              x += w;
-              // quintal com árvore de vez em quando
-              if (x <= x1 - 1 && rnd() > 0.45 && !reserved[base * MW + x]) {
+              x += w + 1;
+              // quintal com árvore de vez em quando (a copa precisa caber, senão não planta)
+              if (x <= x1 - 1 && rnd() > 0.5) {
                 const r = rnd();
-                addObj(r > 0.5 ? 'bush' : 'tree', x, base, { type: ['green', 'ipe-amarelo', 'sakura', 'green'][Math.floor(rnd() * 4)], flowers: r > 0.8 ? '#f9a8d4' : null });
+                const o = addObj(r > 0.5 ? 'bush' : 'tree', x, base, { type: ['green', 'ipe-amarelo', 'sakura', 'green'][Math.floor(rnd() * 4)], flowers: r > 0.8 ? '#f9a8d4' : null });
+                if (o) x += 2;
               }
-              x += 1;
             }
           }
         }
@@ -547,6 +556,7 @@ const World = (() => {
         else if (o.id === 'shoshinji') sayPlaque('pl_shoshinji');
         else if (o.id === 'tenrikyo') sayPlaque('pl_tenrikyo');
         else if (o.id === 'ceep') sayPlaque('pl_valedosol');
+        else if (o.id === 'nitirem') sayPlaque('pl_nitirem');
         else if (o.id === 'sino') { Audio8.sfx.secret(); say(t('w_bell'), { speaker: '', portrait: '' }); }
     }
   }
@@ -761,7 +771,7 @@ const World = (() => {
     if (best) return best;
     bd = 9;
     for (const o of objects) {
-      const act = o.act || o.kind.act || o.id === 'home' || o.id === 'memorial' || o.id === 'matriz' || o.id === 'shoshinji' || o.id === 'tenrikyo' || o.id === 'ceep' || o.id === 'sino';
+      const act = o.act || o.kind.act || o.id === 'home' || o.id === 'memorial' || o.id === 'matriz' || o.id === 'shoshinji' || o.id === 'tenrikyo' || o.id === 'ceep' || o.id === 'nitirem' || o.id === 'sino';
       if (!act) continue;
       if (Math.abs(o.x - fx) > 130 || Math.abs(o.y - fy) > 80) continue;
       let b = o.boxC !== undefined ? o.boxC : (o.boxC = o.kind.box ? o.kind.box(o) : null);
@@ -875,7 +885,7 @@ const World = (() => {
   // ================= Mapa do município e Pontos turísticos (janela HTML, clicável) =================
   // Fotos dos pontos (assets/places). Lugares sem foto mostram um recorte do próprio mapa do jogo.
   const PLACE_PHOTOS = { memorial: 'memorial', praca: 'praca', shoshinji: 'shoshinji', tenrikyo: 'tenrikyo', parque: 'parque', esportes: 'esportes', ipes: 'ipes' };
-  const PLACE_ORDER = ['memorial', 'praca', 'shoshinji', 'parque', 'ipes', 'avenida', 'esportes', 'valedosol', 'tenrikyo', 'nitirem', 'kato', 'felix', 'ballarini', 'suculentas', 'kobo', 'mata', 'tibagi'];
+  const PLACE_ORDER = ['memorial', 'praca', 'shoshinji', 'parque', 'ipes', 'avenida', 'esportes', 'valedosol', 'tenrikyo', 'nitirem', 'kato', 'kobo'];
   let placeTab = 'map';
   function placeZones() { return PLACE_ORDER.map((id) => zones.find((z) => z.id === id)).filter(Boolean); }
   function zoneSpot(z) {
@@ -927,6 +937,17 @@ const World = (() => {
       b.addEventListener('click', (e) => { e.stopPropagation(); teleportZone(z); });
       mk.appendChild(b);
     }
+    // nomes sem amontoar: na ordem de importância, um nome só aparece se não encostar em outro já mostrado
+    requestAnimationFrame(() => {
+      const shown = [];
+      for (const b of mk.querySelectorAll('.pm-marker')) {
+        const l = b.querySelector('.pm-label');
+        l.classList.remove('off');
+        const r = l.getBoundingClientRect();
+        if (shown.some((q) => r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom + 1 && r.bottom > q.top - 1)) l.classList.add('off');
+        else shown.push(r);
+      }
+    });
     const me = document.createElement('div');
     me.className = 'pm-me';
     me.style.left = (pl.x / TILE / MW * 100).toFixed(2) + '%';
@@ -1191,8 +1212,8 @@ const World = (() => {
     const g = miniCanvas.getContext('2d');
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { g.fillStyle = WT_MINI[mget(x, y)]; g.fillRect(x, y, 1, 1); }
     for (const o of objects) {
-      if (o.k === 'house' || o.k === 'farmhouse' || o.k === 'shop') { g.fillStyle = o.k === 'shop' ? '#9ca3af' : (o.k === 'house' && o.home ? '#0055a4' : '#c2563a'); const b = o.kind.box(o); g.fillRect(Math.floor(b[0] / TILE), Math.floor(b[1] / TILE), Math.max(1, Math.round(b[2] / TILE)), Math.max(1, Math.round(b[3] / TILE))); }
-      else if (['castle', 'church', 'shoshinji', 'tenrikyo', 'ceep'].includes(o.k)) { g.fillStyle = '#f8fafc'; const b = o.kind.box(o); g.fillRect(Math.floor(b[0] / TILE), Math.floor(b[1] / TILE), Math.round(b[2] / TILE), Math.max(1, Math.round(b[3] / TILE))); }
+      if (o.k === 'house' || o.k === 'farmhouse' || o.k === 'shop' || o.k === 'shopside') { g.fillStyle = (o.k === 'shop' || o.k === 'shopside') ? '#9ca3af' : (o.k === 'house' && o.home ? '#0055a4' : '#c2563a'); const b = o.kind.box(o); g.fillRect(Math.floor(b[0] / TILE), Math.floor(b[1] / TILE), Math.max(1, Math.round(b[2] / TILE)), Math.max(1, Math.round(b[3] / TILE))); }
+      else if (['castle', 'church', 'shoshinji', 'tenrikyo', 'ceep', 'nitirem'].includes(o.k)) { g.fillStyle = '#f8fafc'; const b = o.kind.box(o); g.fillRect(Math.floor(b[0] / TILE), Math.floor(b[1] / TILE), Math.round(b[2] / TILE), Math.max(1, Math.round(b[3] / TILE))); }
     }
   }
 

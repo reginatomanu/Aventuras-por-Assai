@@ -63,7 +63,6 @@ POIS = {
     'nitirem': (-23.36633, -50.85045),
     'tenrikyo': (-23.39061, -50.84644),
     'kato': (-23.37451, -50.81583),
-    'felix': (-23.39388, -50.85335),
     'kobo': (-23.42789, -50.86458),   # fica a ~6 km: vai para a borda sul, na estrada rural
     'integrada': (-23.39753, -50.82076),
 }
@@ -292,6 +291,9 @@ def build(lc):
     for tg, pts in sorted(polys, key=lambda p: layer(p[0])):
         m = poly_mask(pts)
         L = layer(tg)
+        if L == 3 and (tg.get('leisure') == 'swimming_pool' or (m.sum() < 120 and tg.get('name') != 'Lago Ikeda'
+                                                                  and 'Ikeda' not in str(tg.get('name', '')))):
+            continue   # piscina/caixa d'água: no jogo ficava um quadrado de água no meio das casas
         if L == 3:
             tiles[ndi.binary_dilation(m) & ~m & (tiles != T['WATER'])] = T['SAND']
             tiles[m] = T['WATER']
@@ -541,10 +543,15 @@ def build(lc):
         y += 1
 
     # Vale do Sol (Colégio Estadual de Educação Profissional): gramado, pátio e estacionamento
-    fit('valedosol', 14, 5)
+    # CEEP + Vale do Sol (fotos de drone): prédio largo, galpão com teto em arco atrás, pátio cinza na frente
+    # com o grande "S" pintado, estacionamento e gramados dos lados
+    fit('valedosol', 15, 9)
     vx_, vy_ = P['valedosol']
-    stamp(vx_ - 9, vy_ - 4, vx_ + 9, vy_ + 2, T['MEADOW'])
-    stamp(vx_ - 9, vy_ + 1, vx_ + 9, vy_ + 3, T['PLAZA'])
+    stamp(vx_ - 16, vy_ - 10, vx_ + 16, vy_ + 1, T['MEADOW'])
+    # pátio: cobre também o acesso interno (no OSM uma rua de serviço atravessa o terreno)
+    stamp(vx_ - 12, vy_ + 1, vx_ + 12, vy_ + 7, T['PLAZA'], only=~np.isin(tiles, [T['WATER'], T['RIVER']]))
+    tiles[vy_ - 10:vy_ + 1, vx_ - 16:vx_ + 17][np.isin(tiles[vy_ - 10:vy_ + 1, vx_ - 16:vx_ + 17], [T['ROAD'], T['SIDEWALK'], T['CROSS_H'], T['CROSS_V']])] = T['MEADOW']
+    landmark[vy_ - 11:vy_ + 8, vx_ - 17:vx_ + 17] = True
 
     # Templos e igrejas fora do centro
     for k in ('tenrikyo', 'nitirem'):
@@ -561,12 +568,6 @@ def build(lc):
         tiles[e <= 1] = T['WATER']
     landmark[ky - 9:ky + 10, kx - 13:kx + 14] = True
 
-    # Estância Félix (pesqueiro): clareira com tanque
-    fx, fy = P['felix']
-    stamp(fx - 8, fy - 6, fx + 8, fy + 6, T['MEADOW'], only=~np.isin(tiles, [T['ROAD'], T['DIRT']]))
-    e = ((xx - (fx + 4)) / 4.5) ** 2 + ((yy - (fy - 2)) / 3) ** 2
-    tiles[e <= 1] = T['WATER']
-
     # Sítio Kobo fica a ~6 km: vai para a borda sul do mapa, no fim da estrada rural
     kbx, kby = P['kobo']
     kbx, kby = min(MW - 20, max(20, kbx)), min(MH - 14, max(14, kby))
@@ -574,43 +575,7 @@ def build(lc):
     stamp(kbx - 9, kby - 7, kbx + 9, kby + 6, T['MEADOW'], only=~np.isin(tiles, [T['ROAD'], T['DIRT']]))
     stamp(kbx - 8, kby + 2, kbx + 7, kby + 5, T['HORTA'])
 
-    # Sítios do roteiro rural (posição aproximada: zona rural a oeste)
-    P['ballarini'] = (P['nitirem'][0] - 70, P['nitirem'][1] + 30)
-    P['suculentas'] = (P['ikeda'][0] - 75, P['ikeda'][1] + 40)
-    for k, w_, h_ in (('ballarini', 9, 6), ('suculentas', 9, 6)):
-        x, y = P[k]
-        stamp(x - w_, y - h_, x + w_, y + h_, T['MEADOW'], only=~np.isin(tiles, [T['ROAD'], T['DIRT']]))
-    sx2, sy2 = P['suculentas']
-    stamp(sx2 - 7, sy2 + 2, sx2 + 7, sy2 + 5, T['SUCC'])
-
-    # Mata do Tibagi: trilha da estrada mais próxima até um mirante na mata a nordeste
-    forest = tiles == T['FOREST']
-    lab, n = ndi.label(forest)
-    sizes = ndi.sum(forest, lab, range(1, n + 1))
-    big_id = int(np.argmax(sizes)) + 1
-    fys, fxs = np.where(lab == big_id)
-    i = np.argmax(fxs - fys * 0.6)                 # ponto mais a nordeste da maior mata
-    mirx, miry = int(fxs[i]) - 6, int(fys[i]) + 6
-    mirx, miry = min(MW - 10, mirx), max(8, miry)
-    roads_xy = np.argwhere(np.isin(tiles, [T['ROAD'], T['DIRT']]))
-    roads_xy = roads_xy[(roads_xy[:, 0] > 4) & (roads_xy[:, 0] < MH - 5) & (roads_xy[:, 1] > 4) & (roads_xy[:, 1] < MW - 5)]
-    dd = (roads_xy[:, 0] - miry) ** 2 + (roads_xy[:, 1] - mirx) ** 2
-    ry, rx = roads_xy[int(np.argmin(dd))]
-    # trilha em L
-    for x in range(min(rx, mirx), max(rx, mirx) + 1):
-        if tiles[ry, x] not in (T['ROAD'], T['DIRT']):
-            tiles[ry, x] = T['PATH']
-    for y in range(min(ry, miry), max(ry, miry) + 1):
-        if tiles[y, mirx] not in (T['ROAD'], T['DIRT']):
-            tiles[y, mirx] = T['PATH']
-    e = ((xx - mirx) / 6) ** 2 + ((yy - miry) / 4.5) ** 2
-    tiles[(e <= 1) & (tiles != T['PATH'])] = T['MEADOW']
-    P['mirante'] = (mirx, miry)
-    # portão (tronco caído) na entrada da mata, em cima da trilha
-    on_trail = [(x, ry) for x in range(min(rx, mirx), max(rx, mirx) + 1) if forest[ry, x]] + \
-               [(mirx, y) for y in range(min(ry, miry), max(ry, miry) + 1) if forest[y, mirx]]
-    P['gate'] = on_trail[0] if on_trail else (mirx, miry + 5)
-    P['mata'] = P['gate']
+    # (Sítio Ballarini, Rancho Suculentas, Estância Félix e a trilha do mirante do Tibagi saíram do mapa)
 
     # 6) borda do mapa: mata fechada
     tiles[:2, :] = T['FOREST']; tiles[-2:, :] = T['FOREST']; tiles[:, :2] = T['FOREST']; tiles[:, -2:] = T['FOREST']
@@ -622,8 +587,7 @@ def build(lc):
         free = ~np.isin(tiles, solid)
         lab, _ = ndi.label(free)
         return lab == lab[y, x]
-    must = ['memorial', 'praca', 'shoshinji', 'ikeda', 'valedosol', 'eldorado', 'tenrikyo', 'nitirem', 'kato', 'felix',
-            'kobo', 'ballarini', 'suculentas', 'gate', 'mirante']
+    must = ['memorial', 'praca', 'shoshinji', 'ikeda', 'valedosol', 'eldorado', 'tenrikyo', 'nitirem', 'kato', 'kobo']
     for key in must:
         if key not in P:
             continue

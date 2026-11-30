@@ -135,7 +135,11 @@ function buildAssaiMap(m) {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (m.get(x, y) !== T.GRASS || !m.isFree(x, y)) return false;
     return true;
   };
-  let shopSeed = 7;
+  // Cada loja ocupa 4 tiles de largura a partir da calçada e 3 ou 4 tiles ao longo da avenida, com a
+  // fachada (vitrine, porta, toldo e letreiro) voltada para o asfalto. Os tipos seguem uma ordem
+  // embaralhada, então duas lojas iguais nunca ficam lado a lado.
+  const shopOrder = [0, 4, 11, 2, 15, 6, 9, 19, 1, 13, 17, 5, 21, 8, 3, 12, 18, 10, 14, 7, 20, 16];
+  let shopN = 0;
   const rowsBy = new Map(WORLD_AV_ROWS.map(([y, x0, x1]) => [y, [x0, x1]]));
   for (const side of [-1, 1]) {
     let y = WORLD_AV_ROWS.length ? WORLD_AV_ROWS[0][0] : 0;
@@ -143,13 +147,33 @@ function buildAssaiMap(m) {
     while (y <= yEnd) {
       const r = rowsBy.get(y);
       if (!r) { y++; continue; }
-      const w = 4 + (shopSeed % 2);
-      // fachada encostada na calçada: lado oeste termina 2 tiles antes do asfalto, leste começa 2 depois
-      const x0 = side < 0 ? r[0] - 1 - w : r[1] + 2;
-      if (freeRect(x0, y - 2, x0 + w - 1, y)) {
-        m.obj('shop', x0, y, { w, seed: shopSeed++ });
-        y += 3;
+      const h = 3 + (shopN % 2), w = 4;
+      const x0 = side < 0 ? r[0] - 1 - w : r[1] + 2;        // encostada na calçada da avenida
+      if (freeRect(x0, y - h + 1, x0 + w - 1, y)) {
+        m.obj('shopside', x0, y, { w, h, face: side < 0 ? 'e' : 'w', seed: shopOrder[shopN % shopOrder.length] + (side > 0 ? 3 : 0) });
+        shopN++;
+        y += h + 1;
       } else y++;
+    }
+  }
+  // Postes de duas luminárias dos dois lados da avenida, semáforos nos cruzamentos e carros estacionados
+  {
+    const rows = WORLD_AV_ROWS;
+    const carCols = ['#f8fafc', '#dc2626', '#1f2937', '#9ca3af', '#2563eb', '#f8fafc', '#a3a3a3'];
+    let k = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const [y, x0, x1] = rows[i];
+      const crossing = (xx) => isRoadT(m.get(xx, y)) && isRoadT(m.get(xx, y - 1)) && isRoadT(m.get(xx, y + 1));
+      const westSide = x0 - 1, eastSide = x1 + 1;
+      if (y % 6 === 0) {
+        for (const sx of [westSide, eastSide]) if (m.get(sx, y) === T.SIDEWALK && m.isFree(sx, y)) m.obj('avlamp', sx, y);
+      }
+      // cruzamento: rua transversal atravessa a calçada
+      if (isRoadT(m.get(westSide - 1, y)) && !isRoadT(m.get(westSide - 1, y - 3)) && m.get(westSide, y - 2) === T.SIDEWALK && m.isFree(westSide, y - 2)) m.obj('semaforo', westSide, y - 2);
+      if (isRoadT(m.get(eastSide + 1, y)) && !isRoadT(m.get(eastSide + 1, y + 3)) && m.get(eastSide, y + 2) === T.SIDEWALK && m.isFree(eastSide, y + 2)) m.obj('semaforo', eastSide, y + 2);
+      // carros encostados no meio-fio, de vez em quando
+      if (y % 11 === 3 && !crossing(x0) && m.isFree(x0, y)) m.obj('car', x0, y, { color: carCols[k++ % carCols.length], parked: true });
+      if (y % 13 === 7 && !crossing(x1) && m.isFree(x1, y)) m.obj('car', x1, y, { color: carCols[k++ % carCols.length], parked: true });
     }
   }
   // =================== Rua Manoel Ribas: ipês brancos dos dois lados ===================
@@ -170,13 +194,15 @@ function buildAssaiMap(m) {
   // =================== Colégio Estadual de Educação Profissional + Agência Vale do Sol ===================
   const [vx, vy] = P.valedosol;
   m.obj('ceep', vx, vy, { id: 'ceep' });
-  put('flag', vx - 9, vy + 2, { colors: ['#16a34a', '#f5b301'] }, is(T.PLAZA)); put('flag', vx - 8, vy + 2, { colors: ['#0b4ea2', '#16a34a'] }, is(T.PLAZA)); put('flag', vx - 7, vy + 2, { colors: ['#0055a4', '#f5b301'] }, is(T.PLAZA));
-  put('schoolbus', vx + 6, vy + 3, {}, is(T.PLAZA));
-  put('car', vx + 3, vy + 3, { color: '#f8fafc' }, is(T.PLAZA)); put('car', vx + 9, vy + 3, { color: '#dc2626' }, is(T.PLAZA));
-  put('plaque', vx - 5, vy + 3, { id: 'pl_valedosol' }, is(T.PLAZA));
-  const spot = near(vx - 8, vy, is(T.MEADOW));
+  m.decal(vx - 6, vy + 1, vx + 1, vy + 7, 'swoosh');
+  m.decal(vx + 4, vy + 3, vx + 11, vy + 6, 'parking');
+  for (const [cx2, cc] of [[vx + 5, '#f8fafc'], [vx + 7, '#1f2937'], [vx + 9, '#9ca3af'], [vx + 11, '#dc2626']]) put('car', cx2, vy + 6, { color: cc }, is(T.PLAZA));
+  put('schoolbus', vx - 9, vy + 7, {}, is(T.PLAZA));
+  for (const [fx2, cols] of [[vx - 12, ['#16a34a', '#f5b301']], [vx - 13, ['#0b4ea2', '#16a34a']], [vx - 14, ['#0055a4', '#f5b301']]]) put('flag', fx2, vy + 2, { colors: cols }, is(T.PLAZA, T.MEADOW));
+  put('plaque', vx - 4, vy + 2, { id: 'pl_valedosol' }, is(T.PLAZA));
+  const spot = near(vx - 14, vy - 1, is(T.MEADOW));
   m.obj('plantspot', spot[0], spot[1], { id: 'plantspot' }); m.obj('ipe', spot[0], spot[1], { id: 'ipe' });
-  put('busstop', vx, vy + 6, { stop: 'valedosol' }, sidewalk);
+  put('busstop', vx, vy + 9, { stop: 'valedosol' }, sidewalk);
 
   // =================== Igreja Tenrikyo Três Barras ===================
   const [tx, ty] = P.tenrikyo;
@@ -194,23 +220,6 @@ function buildAssaiMap(m) {
   WORLD_SPOTS.chapeu = near(kx - 9, ky + 3);
 
   // =================== Zona rural: sítios do roteiro de turismo ===================
-  const [bx, by] = P.ballarini;
-  put('farmhouse', bx, by - 1, { w: 6, roof: '#a8442f' }, is(T.MEADOW));
-  put('fence', bx + 3, by + 2, { w: 5 }, is(T.MEADOW)); put('hay', bx + 6, by); put('hay', bx + 7, by + 1); put('tractor', bx - 5, by + 2);
-  put('plaque', bx - 2, by + 3, { id: 'pl_ballarini' }); put('busstop', bx + 2, by + 6, { stop: 'ballarini' });
-
-  const [ux, uy] = P.suculentas;
-  put('greenhouse', ux - 5, uy - 1, {}, is(T.MEADOW)); put('farmhouse', ux + 5, uy - 1, { w: 5, roof: '#c9603e' }, is(T.MEADOW));
-  for (const [x, y] of [[ux - 6, uy + 3], [ux - 2, uy + 4], [ux + 2, uy + 3], [ux + 6, uy + 4]]) put('pots', x, y, {}, is(T.SUCC, T.MEADOW));
-  for (const [x, y] of [[ux - 4, uy + 3], [ux + 4, uy + 3], [ux - 8, uy + 4]]) put('cactus', x, y, {}, is(T.SUCC, T.MEADOW));
-  put('plaque', ux, uy - 3, { id: 'pl_suculentas' }); put('busstop', ux, uy + 7, { stop: 'suculentas' });
-
-  const [fx, fy] = P.felix;
-  put('farmhouse', fx - 4, fy - 1, { w: 6, roof: '#b5502f' }, is(T.MEADOW));
-  put('hammock', fx + 1, fy + 2, {}, is(T.MEADOW)); put('hammock', fx + 2, fy + 5, {}, is(T.MEADOW));
-  for (const [x, y] of [[fx - 7, fy - 5], [fx + 7, fy - 5], [fx - 7, fy + 5], [fx + 7, fy + 5]]) tree(x, y, 'green');
-  put('plaque', fx, fy - 4, { id: 'pl_felix' }); put('busstop', fx, fy + 8, { stop: 'felix' });
-
   const [kbx, kby] = P.kobo;
   put('farmhouse', kbx, kby - 3, { w: 6, roof: '#7b8794', japanese: true }, is(T.MEADOW));
   put('fence', kbx - 8, kby + 6, { w: 16 }, is(T.MEADOW, T.HORTA)); put('hay', kbx + 7, kby - 4); put('tractor', kbx - 6, kby - 4);
@@ -222,18 +231,10 @@ function buildAssaiMap(m) {
   if (F.cafe) { const [qx, qy] = F.cafe.at; put('farmhouse', qx + 3, qy + 9, { w: 4, roof: '#c2563a' }); }
   if (F.soja) { const [ox, oy] = F.soja.at; put('hay', ox, oy - 8); }
 
-  // Mata a nordeste: trilha com tronco caído até o mirante, rumo ao vale do Tibagi
-  const [gx, gy] = P.gate;
-  m.obj('gate', gx, gy, { id: 'gate' });
-  // a trilha chega pelo leste: placa, ponto de ônibus e a guarda Ana ficam do lado de fora da mata
-  put('plaque', gx + 3, gy - 1, { id: 'pl_gate' });
-  put('busstop', gx + 5, gy + 1, { stop: 'mata' });
-  const [rx, ry] = P.mirante;
-  put('plaque', rx + 2, ry - 1, { id: 'pl_tibagi' }, is(T.MEADOW)); put('bench', rx - 2, ry + 1, {}, is(T.MEADOW));
-
   // Templo Budista Nitirem Chu Jionim (borda noroeste)
   const [nx, ny] = P.nitirem;
-  m.obj('tenrikyo', nx, ny, { id: 'nitirem', roof: '#b4533a' });
+  m.obj('nitirem', nx, ny, { id: 'nitirem' });
+  put('toro', nx - 6, ny + 2, {}, is(T.PLAZA, T.GARDEN)); put('toro', nx + 6, ny + 2, {}, is(T.PLAZA, T.GARDEN));
   put('plaque', nx - 4, ny + 3, { id: 'pl_nitirem' }, is(T.PLAZA, T.GARDEN));
 
   // =================== Cidade: casas nos quarteirões reais e postes nas calçadas ===================
@@ -256,16 +257,11 @@ function buildAssaiMap(m) {
     else zone('parque', 'Parque Mitsuo Ikeda', ix, iy, 13, 13, { main: true, short: 'IKEDA', bus: 'parque' });
   }
   zone('esportes', 'Parque do Bairro Eldorado', ex, ey, 8, 7, { main: true, short: 'ELDORADO' });
-  zone('valedosol', 'Colégio e Agência Vale do Sol', vx, vy, 11, 6, { main: true, short: 'VALE DO SOL', bus: 'valedosol' });
+  zone('valedosol', 'Colégio e Agência Vale do Sol', vx, vy - 2, 16, 9, { main: true, short: 'VALE DO SOL', bus: 'valedosol' });
   zone('tenrikyo', 'Igreja Tenrikyo Três Barras', tx, ty, 8, 6, { main: true, short: 'TENRIKYO', bus: 'tenrikyo' });
   zone('nitirem', 'Templo Budista Nitirem', nx, ny, 8, 6, { short: 'NITIREM' });
   zone('kato', 'Lagoa Kato', kx, ky, 15, 13, { main: true, short: 'L. KATO', bus: 'kato' });
-  zone('ballarini', 'Sítio Ballarini', bx, by, 10, 8, { main: true, short: 'BALLARINI', bus: 'ballarini' });
-  zone('suculentas', 'Rancho Suculentas', ux, uy, 10, 8, { main: true, short: 'SUCULENTAS', bus: 'suculentas' });
-  zone('felix', 'Estância Félix', fx, fy, 10, 9, { main: true, short: 'FELIX', bus: 'felix' });
   zone('kobo', 'Sítio Kobo', kbx, kby, 11, 9, { main: true, short: 'KOBO', bus: 'kobo' });
-  zone('mata', 'Mata do Tibagi', gx, gy, 7, 7, { short: 'MATA', bus: 'mata' });
-  zone('tibagi', 'Mirante do vale do Tibagi', rx, ry, 8, 6, { main: true, short: 'TIBAGI' });
   if (F.algodao) m.zone('algodao', 'Lavouras de Algodão', ...F.algodao.box, { short: 'ALGODAO' });
   if (F.cafe) m.zone('cafe', 'Cafezais', ...F.cafe.box, { short: 'CAFE' });
   if (F.soja) m.zone('soja', 'Plantações de Soja', ...F.soja.box, { short: 'SOJA' });
@@ -290,9 +286,9 @@ function buildAssaiMap(m) {
     kiyoko: near(px + 1, py + 6), yumi: near(px - 3, py + 3), akemi: near(mx - 2, my + 3),
     hideo: near(sx - 2, sy + 5), leo: near(ex + 1, ey + 2), bia: near(ex - 2, ey + 2),
     rosa: near(ix + 1, iy + 3), julio: near(vx - 3, vy + 3), mariko: near(tx + 2, ty + 3),
-    joaquim: F.cafe ? near(F.cafe.at[0], F.cafe.at[1] + 8) : near(px, py), zeca: near(bx, by + 3),
-    neide: near(ux, uy + 2), lurdes: near(fx - 2, fy + 3), severino: F.algodao ? near(F.algodao.at[0] - 2, F.algodao.at[1] + 2) : near(px, py),
-    tadashi: near(kbx - 2, kby + 1), ana: near(gx + 2, gy, is(T.PATH)),
+    joaquim: F.cafe ? near(F.cafe.at[0], F.cafe.at[1] + 8) : near(px, py),
+    severino: F.algodao ? near(F.algodao.at[0] - 2, F.algodao.at[1] + 2) : near(px, py),
+    tadashi: near(kbx - 2, kby + 1),
   };
   for (const n of WORLD_NPCS) if (where[n.id]) [n.x, n.y] = where[n.id];
 }
@@ -300,8 +296,8 @@ function buildAssaiMap(m) {
 // Pontos do ônibus circular (viagem rápida entre lugares já descobertos)
 const WORLD_BUS = {
   praca: 'Praça da Matriz', memorial: 'Memorial (Castelo)', parque: 'Parque Mitsuo Ikeda', valedosol: 'Vale do Sol',
-  tenrikyo: 'Tenrikyo Três Barras', kato: 'Lagoa Kato', ballarini: 'Sítio Ballarini', suculentas: 'Rancho Suculentas',
-  felix: 'Estância Félix', kobo: 'Sítio Kobo', mata: 'Mata do Tibagi',
+  tenrikyo: 'Tenrikyo Três Barras', kato: 'Lagoa Kato',
+  kobo: 'Sítio Kobo',
 };
 
 // Aparência dos moradores (a sheet do José/Sakura recolorida)
@@ -373,12 +369,7 @@ const WORLD_PLAQUES = {
   pl_nitirem: ['TEMPLO BUDISTA NITIREM CHU JIONIM', 'Templo budista na saída noroeste da cidade, com telhado em curva da arquitetura japonesa.', 'Mais um sinal da forte presença da comunidade nipo-brasileira em Assaí.'],
   pl_tenrikyo: ['IGREJA TENRIKYO TRÊS BARRAS', 'Fundada em 26 de janeiro de 1950, às margens da PR-090.', 'Prédio de alvenaria com as linhas de telhado da arquitetura japonesa. Visitas internas com agendamento.'],
   pl_kato: ['LAGOA KATO', 'Lagoa tranquila que reflete o pôr do sol. Ótima para fotos!', 'Não é permitido nadar. No fim da tarde, leve repelente. Aberta das 6h às 19h.'],
-  pl_ballarini: ['SÍTIO BALLARINI', 'Sítio de família com paisagem do campo e a tradição campeira.', 'Refeições e visitas nos fins de semana, com reserva.'],
-  pl_suculentas: ['RANCHO SUCULENTAS', 'Jardim rústico com muitas suculentas e cactos.', 'Tem plantio guiado e venda de mudas. De sexta a domingo, com agendamento.'],
-  pl_felix: ['ESTÂNCIA FÉLIX', 'Lazer completo: redes, trilhas ecológicas e comida caipira.', 'Boa para grupos grandes. Fins de semana e feriados, com reserva.'],
   pl_kobo: ['SÍTIO KOBO', 'Estrada rural, km 5. Une a cultura rural brasileira com as tradições agrícolas japonesas.', 'Degustação de produtos da roça, conversa sobre a agricultura japonesa e histórias dos pioneiros. De sexta a domingo, com agendamento.'],
-  pl_gate: ['TRILHA DA MATA DO TIBAGI', 'Uma árvore caiu na trilha. A guarda florestal Ana só libera a passagem para quem já ajudou a comunidade.'],
-  pl_tibagi: ['MIRANTE DO RIO TIBAGI', 'Daqui se avista o caminho para o vale do Rio Tibagi, por onde os pioneiros chegaram em 1932, na antiga Fazenda Três Barras.', 'Daqui começa o Capítulo 1 do Modo História: "A entrada na mata".'],
 };
 
 // Missões de cuidado: cada uma dá 1 Coração da Comunidade
@@ -577,10 +568,6 @@ const TUTI_ZONE_TIPS = {
   esportes: 'Parque do Bairro Eldorado: esporte, lazer e saúde para toda a comunidade!',
   tenrikyo: 'Igreja Tenrikyo Três Barras: fundada em 1950, guarda o nome da fazenda onde Assaí nasceu!',
   kato: 'Lagoa Kato: um pôr do sol inesquecível! Olhe bem pelas margens se estiver procurando o chapéu.',
-  ballarini: 'Sítio Ballarini: tradição campeira e hospitalidade do nosso turismo rural!',
-  suculentas: 'Rancho Suculentas: jardim cheio de cactos, suculentas e mudas especiais!',
-  felix: 'Estância Félix: redes na sombra, trilhas ecológicas e comida caipira!',
   kobo: 'Sítio Kobo: encontro da agricultura japonesa com a roça brasileira!',
-  tibagi: 'Mirante do Rio Tibagi: foi por esse vale que os pioneiros chegaram em 1932!',
   avenida: 'Avenida Rio de Janeiro: eixo central da nossa cidade, arborizada de ipês!',
 };
