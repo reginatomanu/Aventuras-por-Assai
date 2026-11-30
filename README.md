@@ -12,13 +12,16 @@ Um jogo de aventura em mundo aberto e plataforma 2D em **Pixel Art** com densida
 O jogo começa num mapa de cima (vista 3/4, estilo RPG 16-bit) com a **geografia real de Assaí**: a grade de ruas, as quadras, praças, o Lago Ikeda, o Ribeirão Peroba, as rodovias, as matas e as lavouras saem do OpenStreetMap e de imagem de satélite. O mapa é girado 24° para a grade de ruas da cidade ficar reta na tela; o miolo da cidade usa 6 m por tile e a zona rural 13 m por tile.
 
 - **Centro (nas posições reais):** Memorial da Imigração Japonesa (castelo) no morro, Praça e Igreja Matriz São José (duas torres), Templo Budista Shoshinji, Parque Mitsuo Ikeda ("Zerinho", lago com torii e passarela), Parque do Bairro Eldorado, Avenida Rio de Janeiro com ipês e o Colégio Estadual de Educação Profissional com a Agência de Inovação Vale do Sol.
-- **Arredores:** Igreja Tenrikyo Três Barras, Templo Budista Nitirem, Lagoa Kato, Estância Félix, Sítio Kobo, sítios do roteiro rural, cafezais, soja, algodão e terra roxa, e a trilha na mata até o mirante do vale do Tibagi.
+- **Arredores:** Igreja Tenrikyo Três Barras, Templo Budista Nitirem, Lagoa Kato, Sítio Kobo, cafezais, soja, algodão e terra roxa.
 - **Relógio e dias:** 10 minutos do jogo a cada 7 segundos, de 6h às 2h; pôr do sol, noite com luzes acesas e música que muda com a hora. Dormir em casa salva o jogo.
 - **Guia da cidade (NPC Tuti):** recebe o jogador na chegada a Assaí, pode caminhar junto comentando cada ponto turístico, levar direto aos principais locais da cidade ou dar dicas contextuais do que fazer a seguir.
-- **Moradores e missões de cuidado:** moradores com falas baseadas na história oficial da cidade e 5 missões que dão **Corações da Comunidade** (lago limpo, travessia segura, jardim do templo, achados e perdidos, plantar um ipê). Com 3 corações a trilha do Tibagi abre.
-- **Ajuda em dupla:** José puxa prosa com os mais velhos da lavoura e Sakura lê os painéis em japonês, cada um com bônus próprio.
-- **Ônibus circular** entre os lugares já descobertos e **mapa do município** (tecla M) com névoa nos lugares não visitados.
-- **Fases de plataforma** viram desafios dentro dos locais, por portais dourados: 1-1 na Avenida dos Ipês, 1-2 no Parque Ikeda e 1-3 na subida do Memorial.
+- **Missões "Cuidar de Pessoas":** rota principal com 7 capítulos (boas-vindas, travessia segura com a Dona Kiyoko, os gatinhos da Dona Cida, o lago limpo com a Mari, a memória da cidade com o Prof. Kenji, o sensor do Vale do Sol para o Seu Tonho e o encerramento) e missões secundárias que vão sendo desbloqueadas. O roteiro fica em `js/quests.js`.
+- **Quadro de missões** (botão de pergaminho ou na praça): mostra todas as missões e deixa escolher qual seguir. A missão escolhida aparece no HUD, com uma estrela dourada em cima do objetivo, uma seta na borda da tela com a distância e um losango no mapa.
+- **Tuti, o guia:** já chega junto no começo e acompanha o jogador, comentando cada passo da missão.
+- **Fase bônus:** ao concluir algumas missões, uma fase de plataforma curta, cheia de flores, para ganhar pontos extras.
+- **Moradores:** Yumi (floricultura), Davi (estudante do CEEP), Seu Tonho (agricultor), Dona Cida (protetora dos animais), Prof. Kenji (guia do Memorial), Seu Severino (sanfoneiro), Dona Kiyoko e Mari (fotógrafa), com sprites de 4 direções (`assets/npc-sheet.png`, gerada por `tools/build_npc_atlas.py`).
+- **Ônibus circular** entre os lugares já descobertos, **mapa do município** (tecla M) clicável para viajar e aba de **pontos turísticos** com fotos.
+- **Fases de plataforma** viram desafios dentro dos locais, por portais dourados: 1-1 na Avenida Rio de Janeiro, 1-2 no Parque Ikeda e 1-3 na subida do Memorial.
 
 Arquivos: `js/world-map.js` (terreno gerado por `python tools/build_world_map.py` a partir de `assets/src/osm-assai.json` e `assets/src/landcover.png`; ruas © colaboradores do OpenStreetMap, ODbL), `js/world-data.js` (prédios, moradores, falas e placas, posicionados pelos pontos reais), `js/world-art.js` (pixel art dos tiles e prédios) e `js/world.js` (motor do mapa). Os textos ainda precisam de revisão da Secretaria de Cultura e Turismo.
 
@@ -64,7 +67,7 @@ window.AventurasAssai.onAchievement = (id) => { console.log('Conquista:', id); }
 
 ## Controles
 
-- **Mapa aberto (PC):** Setas ou WASD para andar · Shift para correr · Espaço, E ou Enter para conversar e interagir · M para o mapa · P ou Esc para pausar.
+- **Mapa aberto (PC):** Setas ou WASD para andar · Shift para correr · E (ou Espaço/Enter) para conversar e interagir · M para o mapa · P ou Esc para pausar.
 - **Mapa aberto (celular):** cruz de 4 direções, botão de correr (liga/desliga) e botão de conversar.
 - **PC:** Setas ou `A` / `D` para mover · `Espaço`, `Seta para cima` ou `W` para pular · `P` ou `Esc` para pausar.
 - **Celular / Tablet:** botões virtuais de esquerda, direita e pulo (tamanho, opacidade e modo canhoto ajustáveis nas Configurações).

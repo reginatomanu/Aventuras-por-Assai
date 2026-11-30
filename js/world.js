@@ -8,7 +8,7 @@ const World = (() => {
   const MIN_PER_FRAME = 10 / (7 * 60); // 10 minutos do jogo a cada 7 segundos
   const DAY_START = 6 * 60, DAY_END = 26 * 60; // 6:00 até 2:00
   const WEEK = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
-  const SAVE_KEY = 'assai_world_v2'; // v2: mapa real de Assaí (posições mudaram)
+  const SAVE_KEY = 'assai_world_v3'; // v3: missões novas (js/quests.js) e moradores novos
 
   let map = null, reserved = null, built = false;
   const objects = [], decals = [], zones = [], chunks = new Map();
@@ -137,6 +137,7 @@ const World = (() => {
     return {
       v: 1, x: home ? home.x + home.pw / 2 : 92 * TILE, y: home ? home.y + 10 : 64 * TILE, dir: 0, day: 1, min: DAY_START + 30,
       hearts: 0, score: 0, missions: {}, inv: {}, flags: {}, found: {}, bonus: {}, trash: [], watered: {}, ipeDay: null, stages: {},
+      q: {}, track: null, got: {},
     };
   }
   function hasSave() { return !!loadJSON(SAVE_KEY, null); }
@@ -176,6 +177,18 @@ const World = (() => {
     music();
     curZoneId = null;
     fade = 1; fadeTarget = 0;
+    // Primeira vez: o Tuti já chega junto (como guia) e apresenta a rota "Cuidar de Pessoas"
+    const tuti = npcById('tuti');
+    if (tuti && !S.flags.tutiMet) {
+      S.flags.tutiMet = true; S.flags.tutiGuiding = true;
+      tuti.guiding = true; tuti.x = pl.x + 16; tuti.y = pl.y; tuti.dir = 1; tuti.lastH = -1;
+      trail = [];
+      setTimeout(() => {
+        if (state !== 'world') return;
+        const q = qById('q1');
+        if (q && !S.q.q1) { talkNpc = tuti; startQuest(q); say(q.steps[0].lines, { then: () => advanceQuest(q) }); }
+      }, 900);
+    }
   }
 
   function applyFlags() {
@@ -183,8 +196,13 @@ const World = (() => {
     if (gate) { gate.open = !!S.flags.gateOpen; gate.boxC = undefined; }
     for (const o of objects) if (o.k === 'item') o.gone = true;
     objects.splice(0, objects.length, ...objects.filter((o) => o.k !== 'item'));
-    if (S.missions.lixo === 1) spawnTrash(true);
-    if (S.missions.chapeu === 1 && !S.inv.chapeu) addObj('item', WORLD_SPOTS.chapeu[0], WORLD_SPOTS.chapeu[1], { item: 'chapeu', id: 'chapeu' });
+    S.q = S.q || {}; S.got = S.got || {};
+    for (const q of QUESTS) { const st = S.q[q.id]; if (st && !st.done) spawnStepItems(q, st.step); }
+    if (!S.track) S.track = nextMainId();
+    const kiy = npcById('kiyoko');
+    if (kiy && S.q.q2 && (S.q.q2.done || S.q.q2.step >= 2) && WORLD_SPOTS.kiyokoTemple) {
+      const [kx, ky] = WORLD_SPOTS.kiyokoTemple; kiy.x = kiy.hx = kx * TILE + 8; kiy.y = kiy.hy = (ky + 1) * TILE - 2;
+    }
     const tuti = npcs.find((x) => x.id === 'tuti');
     if (tuti) {
       tuti.guiding = !!S.flags.tutiGuiding;
@@ -210,6 +228,209 @@ const World = (() => {
   function isViewing() { return viewing; }
   function isActive() { return state === 'world' || state === 'talk' || state === 'worldmap'; }
   function pending() { return pendingStart; }
+
+
+  // ================= Missões (dados em js/quests.js) =================
+  const qById = (id) => QUESTS.find((q) => q.id === id);
+  const npcById = (id) => npcs.find((n) => n.id === id);
+  function qState(id) { return S.q[id] || null; }
+  function qAvailable(q) {
+    if (S.q[q.id]) return false;
+    if (q.main) {
+      const prev = QUESTS.filter((x) => x.main && x.chapter < q.chapter);
+      return prev.every((x) => S.q[x.id] && S.q[x.id].done);
+    }
+    return !q.unlock || (S.q[q.unlock] && S.q[q.unlock].done);
+  }
+  function nextMainId() {
+    const q = QUESTS.find((x) => x.main && !(S.q[x.id] && S.q[x.id].done));
+    return q ? q.id : null;
+  }
+  function curStep(q) { const st = S.q[q.id]; return st && !st.done ? q.steps[st.step] : (!st ? q.steps[0] : null); }
+  function startQuest(q) {
+    S.q[q.id] = { step: 0, done: false };
+    S.track = q.id;
+    toast(`${lucideSvg('star')} <b>${q.main ? t('w_q_main') : t('w_q_side')}</b> ${q.title}`);
+    save(); updateHud(true);
+  }
+  function spawnStepItems(q, stepIdx) {
+    const st = q.steps[stepIdx];
+    if (!st || !st.collect) return;
+    const key = q.id + ':' + stepIdx;
+    const got = S.got[key] || [];
+    const pts = questItemSpots(q, stepIdx);
+    pts.forEach(([x, y], i) => {
+      if (got.includes(i) || objects.some((o) => o.qkey === key && o.idx === i)) return;
+      if (st.collect === 'planta') return;   // plantas do templo já existem no mapa
+      addObj('item', x, y, { item: st.collect, qkey: key, idx: i, id: key + ':' + i, var: i % 3 });
+    });
+  }
+  function questItemSpots(q, stepIdx) {
+    const st = q.steps[stepIdx];
+    if (st.collect === 'lixo') return WORLD_TRASH.slice(0, st.n);
+    if (st.collect === 'planta') return objects.filter((o) => o.k === 'plant').slice(0, st.n).map((o) => [o.tx, o.ty]);
+    const z = zones.find((zz) => zz.id === st.near);
+    if (!z) return [];
+    // pontos livres espalhados pela zona (determinísticos)
+    const out = [];
+    const cx = (z.x0 + z.x1) / 2, cy = (z.y0 + z.y1) / 2;
+    for (let i = 0; out.length < st.n && i < 400; i++) {
+      const a = i * 2.399, r = 3 + (i % 7) * 1.4;
+      const x = Math.round(cx + Math.cos(a) * r * 1.4), y = Math.round(cy + Math.sin(a) * r);
+      const tt = mget(x, y);
+      if (WT_SOLID.has(tt) || isRoadT(tt) || reserved[y * MW + x]) continue;
+      if (out.some(([px, py]) => Math.abs(px - x) + Math.abs(py - y) < 4)) continue;
+      out.push([x, y]);
+    }
+    return out;
+  }
+  function tutiSays(text) {
+    const tuti = npcById('tuti');
+    if (tuti && tuti.guiding && text) toast(`${lucideSvg('landmark')} <b>Tuti:</b> ${text}`);
+  }
+  function advanceQuest(q) {
+    const st = S.q[q.id];
+    st.step++;
+    if (st.step >= q.steps.length) { finishQuest(q); return; }
+    if (S.track === q.id) setTimeout(() => tutiSays(questStepText(q)), 400);
+    spawnStepItems(q, st.step);
+    const nx = q.steps[st.step];
+    if (nx.follow) { const n = npcById(nx.follow); if (n) { n.follow = true; trail = []; } }
+    save(); updateHud(true);
+  }
+  function finishQuest(q) {
+    const st = S.q[q.id];
+    st.done = true;
+    const rw = q.reward || {};
+    for (let i = 0; i < (rw.hearts || 0); i++) heart(q.id);
+    if (rw.score) { score += rw.score; popW(pl.x, pl.y - 40, '+' + rw.score); }
+    Audio8.sfx.achievement();
+    toast(`${lucideSvg('heart')} <b>${t('w_q_done')}</b> ${q.title}`);
+    if (S.track === q.id) S.track = nextMainId();
+    save(); updateHud(true);
+    const nx = qById(S.track);
+    if (nx && !q.bonus) setTimeout(() => tutiSays(t('w_tuti_next', { q: nx.title })), 1400);
+    if (q.bonus) setTimeout(() => offerBonus(q), 600);
+  }
+  // Ao fim de algumas missões: fase de plataforma bônus (pontos extras)
+  function offerBonus(q) {
+    if (state !== 'world') { setTimeout(() => offerBonus(q), 400); return; }
+    talkNpc = null;
+    say([t('w_bonus_offer')], { speaker: t('w_bonus_title'), portrait: '', choices: [[t('w_bonus_go'), () => enterStage('B')], [t('w_portal_no'), null]] });
+  }
+  // Conversa com um morador: avança missão ativa, oferece missão nova ou bate papo
+  function talkTo(n) {
+    // 1) passo "talk" de uma missão ativa com este morador
+    for (const q of QUESTS) {
+      const st = S.q[q.id];
+      if (!st || st.done) continue;
+      const step = q.steps[st.step];
+      if (step && step.talk === n.id) {
+        say(step.lines, { then: () => advanceQuest(q) });
+        return true;
+      }
+    }
+    // 2) missão disponível que começa com este morador
+    const avail = QUESTS.filter((q) => qAvailable(q) && q.steps[0].talk === n.id);
+    if (avail.length) {
+      const q = avail.find((x) => x.main) || avail[0];
+      say([...q.steps[0].lines], {
+        choices: [[t('w_q_accept'), () => { startQuest(q); advanceQuest(q); }], [t('w_q_later'), null]],
+      });
+      return true;
+    }
+    // 3) bate-papo
+    const lines = NPC_CHAT[n.id];
+    if (lines) { say(lines[(S.day + n.id.length + Math.floor(S.min / 60)) % lines.length]); return true; }
+    return false;
+  }
+  // Onde fica o objetivo atual (em pixels) para a seta-guia e o mapa
+  function questTarget(qid) {
+    const q = qById(qid);
+    if (!q) return null;
+    const st = S.q[q.id];
+    const step = st ? q.steps[st.step] : q.steps[0];
+    if (!step) return null;
+    if (step.talk) {
+      const n = npcById(step.talk);
+      if (n) return { x: n.x, y: n.y - 12, label: n.name };
+    }
+    if (step.follow) { const z = zones.find((zz) => zz.id === step.to); if (z) return zoneCenter(z); }
+    if (step.goto) { const z = zones.find((zz) => zz.id === step.goto); if (z) return zoneCenter(z); }
+    if (step.use) {
+      const o = objects.find((oo) => oo.k === step.use || oo.id === step.use);
+      if (o) return { x: o.x, y: o.y - 10, label: step.text };
+    }
+    if (step.collect && st) {
+      const key = q.id + ':' + st.step;
+      const it = step.collect === 'planta'
+        ? objects.find((o) => o.k === 'plant' && !S.watered[o.id])
+        : objects.find((o) => o.qkey === key);
+      if (it) return { x: it.x, y: it.y - 6, label: step.text };
+    }
+    return null;
+  }
+  function zoneCenter(z) { return { x: ((z.x0 + z.x1) / 2) * TILE + 8, y: ((z.y0 + z.y1) / 2) * TILE + 8, label: z.name }; }
+  function questStepText(q) {
+    const st = S.q[q.id];
+    if (!st) return q.desc;
+    const step = q.steps[st.step];
+    if (!step) return '';
+    if (step.text) {
+      if (step.collect) {
+        const key = q.id + ':' + st.step;
+        const n = step.collect === 'planta' ? Object.keys(S.watered).length : (S.got[key] || []).length;
+        return `${step.text} ${n}/${step.n}`;
+      }
+      return step.text;
+    }
+    const n = step.talk && npcById(step.talk);
+    return n ? t('w_q_talk', { n: n.name.split(',')[0] }) : '';
+  }
+  // Passos automáticos (chegar num lugar, acompanhar alguém)
+  function checkQuestSteps() {
+    for (const q of QUESTS) {
+      const st = S.q[q.id];
+      if (!st || st.done) continue;
+      const step = q.steps[st.step];
+      if (!step) continue;
+      if (step.goto) {
+        const z = zones.find((zz) => zz.id === step.goto);
+        const h = Math.floor(S.min / 60) % 24;
+        if (z && inZone(z, pl.x, pl.y) && (!step.after || h >= step.after)) { burstW(pl.x, pl.y - 20, 12, ['#ffd84d', '#ffffff']); advanceQuest(q); }
+      } else if (step.follow) {
+        const n = npcById(step.follow);
+        const z = zones.find((zz) => zz.id === step.to);
+        if (n && !n.follow) { n.follow = true; trail = []; }
+        if (n && z && inZone(z, n.x, n.y)) { n.follow = false; n.hx = n.x; n.hy = n.y; advanceQuest(q); }
+      }
+    }
+  }
+  function inZone(z, x, y) { const tx = x / TILE, ty = y / TILE; return tx >= z.x0 && tx <= z.x1 + 1 && ty >= z.y0 && ty <= z.y1 + 1; }
+  // Passo "use": interagir com um objeto
+  function questUse(o) {
+    for (const q of QUESTS) {
+      const st = S.q[q.id];
+      if (!st || st.done) continue;
+      const step = q.steps[st.step];
+      if (step && step.use && (o.k === step.use || o.id === step.use)) {
+        Audio8.sfx.coin(); burstW(o.x, o.y - 14, 10, ['#93c5fd', '#e0f2fe', '#fde047']);
+        say(step.text + ' ✔', { speaker: '', portrait: '', then: () => advanceQuest(q) });
+        return true;
+      }
+    }
+    return false;
+  }
+  function questCollect(o) {
+    const q = QUESTS.find((qq) => o.qkey && o.qkey.startsWith(qq.id + ':'));
+    if (!q) return;
+    const st = S.q[q.id];
+    S.got[o.qkey] = S.got[o.qkey] || [];
+    S.got[o.qkey].push(o.idx);
+    const step = q.steps[st.step];
+    popW(o.x, o.y - 14, '+50'); score += 50;
+    if (S.got[o.qkey].length >= step.n) { toast(`${lucideSvg('star')} ${step.text} ✔`); advanceQuest(q); }
+  }
 
   // ================= Utilidades da API para os diálogos =================
   const dayIdx = () => (S.day + 1) % 7; // dia 1 = terça-feira
@@ -291,6 +512,12 @@ const World = (() => {
     },
     openGate: () => { S.flags.gateOpen = true; const g = objects.find((o) => o.id === 'gate'); if (g) { g.open = true; g.boxC = undefined; } Audio8.sfx.secret(); save(); },
     chapters: () => showChapters(),
+    questTip: () => {
+      const q = qById(S.track) || qById(nextMainId());
+      if (!q) return null;
+      const st = S.q[q.id];
+      return [`${q.main ? t('w_q_main') : t('w_q_side')}: ${q.title}`, st ? questStepText(q) : q.desc, t('w_q_follow_arrow')];
+    },
   };
 
   // ================= Diálogo =================
@@ -479,8 +706,7 @@ const World = (() => {
     S.day++;
     S.min = DAY_START;
     for (const n of npcs) { n.follow = false; if (!n.guiding) { n.x = n.hx; n.y = n.hy; } n.at = null; }
-    if (S.missions.travessia === 1) S.missions.travessia = 0;
-    if (S.missions.jardim !== 3) S.watered = S.missions.jardim === 1 ? S.watered : {};
+
     music();
   }
 
@@ -492,6 +718,13 @@ const World = (() => {
       n.dir = [3, 2, 1, 0][pl.dir];
       if (n.dir === 1) n.lastH = -1; else if (n.dir === 2) n.lastH = 1;
       const fn = WORLD_TALK[n.id];
+      if (n.id !== 'tuti' && talkTo(n)) return;
+      if (n.id === 'tuti') {
+        // o Tuti também avança missões em que ele é o interlocutor
+        const q = QUESTS.find((qq) => { const st = S.q[qq.id]; return st && !st.done && qq.steps[st.step] && qq.steps[st.step].talk === 'tuti'; })
+          || QUESTS.find((qq) => qAvailable(qq) && qq.steps[0].talk === 'tuti');
+        if (q) { talkTo(n); return; }
+      }
       if (fn) fn(api); else say('...');
       return;
     }
@@ -499,6 +732,7 @@ const World = (() => {
     talkNpc = null;
     const act = o.act || o.kind.act;
     if (o.id === 'home') { sleepAsk(); return; }
+    if (o.id !== 'memorial' && questUse(o)) return;
     if (o.id === 'memorial') {
       const closed = dayIdx() === 1 || S.min < 9 * 60 || S.min >= 17 * 60;
       if (closed) { say(t('w_memorial_closed'), { speaker: 'Memorial', portrait: '' }); return; }
@@ -507,23 +741,23 @@ const World = (() => {
     switch (act) {
       case 'read': sayPlaque(o.id); break;
       case 'fountain':
-        if (S.missions.jardim === 1 && 'regador' in S.inv) { S.inv.regador = 3; Audio8.sfx.coin(); burstW(o.x, o.y - 14, 10, ['#93c5fd', '#e0f2fe']); say(t('w_fill_can'), { speaker: '', portrait: '' }); updateHud(true); }
+        if (questUse(o)) break;
+        if (false) { S.inv.regador = 3; Audio8.sfx.coin(); burstW(o.x, o.y - 14, 10, ['#93c5fd', '#e0f2fe']); say(t('w_fill_can'), { speaker: '', portrait: '' }); updateHud(true); }
         else say(t('w_fountain'), { speaker: t('w_fountain_title'), portrait: '' });
         break;
-      case 'plant':
+      case 'plant': {
         if (S.watered[o.id]) { say(t('w_plant_ok'), { speaker: '', portrait: '' }); break; }
-        if (S.missions.jardim === 1 && (S.inv.regador || 0) > 0) {
-          S.inv.regador--; S.watered[o.id] = 1; Audio8.sfx.coin(); burstW(o.x, o.y - 8, 10, ['#60a5fa', '#bfdbfe', '#86efac']);
-          updateHud(true);
-          if (Object.keys(S.watered).length >= 3) say(t('w_garden_done'), { speaker: '', portrait: '' });
-        } else say(S.missions.jardim === 1 ? t('w_can_empty') : t('w_plant_dry'), { speaker: '', portrait: '' });
+        const qq = QUESTS.find((q) => { const st = S.q[q.id]; return st && !st.done && q.steps[st.step] && q.steps[st.step].collect === 'planta'; });
+        if (qq) {
+          S.watered[o.id] = 1; Audio8.sfx.coin(); burstW(o.x, o.y - 8, 10, ['#60a5fa', '#bfdbfe', '#86efac']);
+          const step = qq.steps[S.q[qq.id].step];
+          if (Object.keys(S.watered).length >= step.n) { say(t('w_garden_done'), { speaker: '', portrait: '' }); advanceQuest(qq); }
+          updateHud(true); save();
+        } else say(t('w_plant_dry'), { speaker: '', portrait: '' });
         break;
+      }
       case 'bin':
-        if (S.missions.lixo === 1 && S.trash.length >= WORLD_TRASH.length) {
-          S.missions.lixo = 3; S.inv.lixo = 0; delete S.inv.lixo; Audio8.sfx.coin(); heart('lixo');
-          say(t('w_trash_done'), { speaker: '', portrait: '' });
-        } else if (S.missions.lixo === 1) say(t('w_trash_more', { n: WORLD_TRASH.length - S.trash.length }), { speaker: '', portrait: '' });
-        else say(t('w_bin'), { speaker: '', portrait: '' });
+        say(t('w_bin'), { speaker: '', portrait: '' });
         break;
       case 'board': showBoard(); break;
       case 'totem':
@@ -538,7 +772,7 @@ const World = (() => {
       }
       case 'plantspot':
         if (S.flags.ipePlanted) { say(t('w_ipe_growing', { d: Math.max(0, 3 - (S.day - S.ipeDay)) }), { speaker: '', portrait: '' }); break; }
-        if (S.missions.ipe === 1 && S.inv.muda) {
+        if (false) {
           delete S.inv.muda; S.flags.ipePlanted = true; S.ipeDay = S.day; S.missions.ipe = 3; Audio8.sfx.coin(); burstW(o.x, o.y - 6, 14, ['#86efac', '#fde047']);
           heart('ipe'); say(t('w_ipe_planted'), { speaker: '', portrait: '' });
         } else say(t('w_plantspot'), { speaker: '', portrait: '' });
@@ -552,6 +786,7 @@ const World = (() => {
         say(t('w_gate'), { speaker: '', portrait: '' });
         break;
       default:
+        if (questUse(o)) break;
         if (o.id === 'matriz') sayPlaque('pl_matriz');
         else if (o.id === 'shoshinji') sayPlaque('pl_shoshinji');
         else if (o.id === 'tenrikyo') sayPlaque('pl_tenrikyo');
@@ -562,13 +797,40 @@ const World = (() => {
   }
 
   function showBoard() {
-    const lines = WORLD_MISSIONS.map((ms) => {
-      const st = S.missions[ms.id] || 0;
-      const mark = st === 3 ? '✔' : st > 0 ? '…' : '○';
-      return `${mark} ${ms.title} — ${ms.desc} (${ms.giver})`;
-    });
-    say([t('w_board', { n: S.hearts || 0 }), ...lines], { speaker: t('w_board_title'), portrait: '' });
+    renderQuestBoard();
+    $('quest-modal').classList.remove('hidden');
+    state = 'worldmap';
+    Audio8.sfx.select();
   }
+  function renderQuestBoard() {
+    const ul = $('qb-list');
+    ul.innerHTML = '';
+    const groups = [[t('w_q_main_route'), QUESTS.filter((q) => q.main)], [t('w_q_side_plural'), QUESTS.filter((q) => !q.main)]];
+    for (const [title, list] of groups) {
+      const h = document.createElement('h3'); h.className = 'qb-group'; h.textContent = title; ul.appendChild(h);
+      for (const q of list) {
+        const st = S.q[q.id];
+        const avail = qAvailable(q);
+        const locked = !st && !avail;
+        const card = document.createElement('div');
+        card.className = 'qb-card' + (st && st.done ? ' done' : '') + (locked ? ' locked' : '') + (S.track === q.id ? ' tracked' : '');
+        const giver = q.giver === 'tuti' ? 'Tuti' : (NPC_CAST[q.giver] ? NPC_CAST[q.giver].name : '');
+        const status = st && st.done ? t('w_q_status_done') : st ? questStepText(q) : locked ? t('w_q_status_locked') : t('w_q_status_new', { n: giver.split(',')[0] });
+        const rw = q.reward || {};
+        card.innerHTML = `<div class="qb-top"><span class="qb-title">${q.main ? q.chapter + '. ' : ''}${locked ? '???' : q.title}</span>${rw.hearts ? `<span class="qb-rw">${'♥'.repeat(rw.hearts)}</span>` : ''}${q.bonus ? '<span class="qb-rw qb-bonus">★ BÔNUS</span>' : ''}</div>`
+          + `<p class="qb-desc">${locked ? t('w_q_locked_desc') : q.desc}</p><p class="qb-status">${status}</p>`;
+        if (!locked && !(st && st.done)) {
+          const b = document.createElement('button');
+          b.className = 'chip-btn qb-track';
+          b.textContent = S.track === q.id ? t('w_q_tracking') : t('w_q_track');
+          b.addEventListener('click', () => { S.track = q.id; save(); updateHud(true); renderQuestBoard(); });
+          card.appendChild(b);
+        }
+        ul.appendChild(card);
+      }
+    }
+  }
+  function closeBoard() { $('quest-modal').classList.add('hidden'); if (state === 'worldmap') state = 'world'; }
 
   function openRankingFromWorld() {
     renderRanking($('ranking-list'), 10);
@@ -662,6 +924,11 @@ const World = (() => {
   }
 
   function animWalk(e, speed, key) {
+    if (e.look && e.look.npc) {   // moradores novos: 2 quadros de passo, ritmo fixo
+      if (e.moving) { e.walkT += speed; if (e.walkT >= 9) { e.walkT = 0; e.walkIdx = (e.walkIdx + 1) % 2; } }
+      else { e.walkIdx = 0; e.walkT = 0; }
+      return;
+    }
     if (e.moving) {
       const list = CHAR_ANIMS[key].walk;
       e.walkT += speed / 1.35;
@@ -714,6 +981,8 @@ const World = (() => {
         continue;
       }
       if (n.follow) {
+        // ficou muito longe (ônibus, teletransporte): reaparece logo atrás do jogador
+        if (Math.hypot(n.x - pl.x, n.y - pl.y) > 90) { n.x = pl.x - 12; n.y = pl.y; trail = []; }
         const idx = trail.length - 18;
         if (idx >= 0) {
           const [tx, ty, d, lh] = trail[idx];
@@ -721,14 +990,6 @@ const World = (() => {
           n.x = tx; n.y = ty; n.dir = d; n.lastH = lh;
         } else n.moving = false;
         animWalk(n, n.moving ? 1.4 : 0, n.look.base);
-        // chegou no templo?
-        const z = zones.find((zz) => zz.id === 'shoshinji');
-        if (n.id === 'kiyoko' && z && n.x / TILE >= z.x0 && n.x / TILE <= z.x1 && n.y / TILE >= z.y0 && n.y / TILE <= z.y1) {
-          n.follow = false; n.hx = n.x; n.hy = n.y; S.missions.travessia = 3;
-          talkNpc = n;
-          heart('travessia');
-          say(['Chegamos! Obrigada por me acompanhar pela faixa de pedestres.', 'Vou ficar aqui um pouco, rezando pela cidade.']);
-        }
         continue;
       }
       if (talkNpc === n && state === 'talk') { n.moving = false; animWalk(n, 0, n.look.base); continue; }
@@ -762,14 +1023,14 @@ const World = (() => {
 
   function findTarget() {
     const [fx, fy] = frontPoint();
-    let best = null, bd = 13;
+    let best = null, bd = 24;
     for (const n of npcs) {
       if (!n.vis || n.follow) continue;
-      const d = Math.hypot(n.x - fx, n.y - 4 - fy);
+      const d = Math.min(Math.hypot(n.x - fx, n.y - 4 - fy), Math.hypot(n.x - pl.x, n.y - pl.y) + 4);
       if (d < bd) { bd = d; best = { npc: n, x: n.x, y: n.y - 30 }; }
     }
     if (best) return best;
-    bd = 9;
+    bd = 18;
     for (const o of objects) {
       const act = o.act || o.kind.act || o.id === 'home' || o.id === 'memorial' || o.id === 'matriz' || o.id === 'shoshinji' || o.id === 'tenrikyo' || o.id === 'ceep' || o.id === 'nitirem' || o.id === 'sino';
       if (!act) continue;
@@ -791,11 +1052,7 @@ const World = (() => {
         objects.splice(i, 1);
         Audio8.sfx.coin();
         burstW(o.x, o.y - 6, 8, ['#ffffff', '#fde047']);
-        if (o.item === 'lixo') {
-          S.trash.push(o.idx); S.inv.lixo = (S.inv.lixo || 0) + 1; score += 50;
-          popW(o.x, o.y - 14, '+50');
-          if (S.trash.length >= WORLD_TRASH.length) toast(`${lucideSvg('heart')} ${t('w_trash_all')}`);
-        } else if (o.item === 'chapeu') { S.inv.chapeu = 1; toast(t('w_got_hat')); }
+        if (o.qkey) questCollect(o);
         updateHud(true);
         save();
       }
@@ -832,7 +1089,7 @@ const World = (() => {
       const now = Date.now();
       if (!tutiZoneCooldown[z.id] || now - tutiZoneCooldown[z.id] > 45000) {
         tutiZoneCooldown[z.id] = now;
-        toast(`${lucideSvg('landmark')} <b>Tuti:</b> ${TUTI_ZONE_TIPS[z.id]}`);
+        if (!qById(S.track)) toast(`${lucideSvg('landmark')} <b>Tuti:</b> ${TUTI_ZONE_TIPS[z.id]}`);
       }
     }
     updateHud(true);
@@ -857,7 +1114,7 @@ const World = (() => {
     }
     if (state === 'worldmap') {
       const m = keys.KeyM || keys.Escape;
-      if (m && !mapHeld) closeMap();
+      if (m && !mapHeld) { closeMap(); closeBoard(); }
       mapHeld = !!m;
       return;
     }
@@ -869,6 +1126,7 @@ const World = (() => {
     updateNpcs();
     checkPickups();
     checkZone();
+    checkQuestSteps();
     prompt = findTarget();
     const act = keys.Space || keys.KeyE || keys.Enter;
     if (act && !actHeld && prompt) interact(prompt);
@@ -940,14 +1198,26 @@ const World = (() => {
     // nomes sem amontoar: na ordem de importância, um nome só aparece se não encostar em outro já mostrado
     requestAnimationFrame(() => {
       const shown = [];
+      // os pontos (bolinhas) também contam como ocupados, para nenhum nome cobrir outro marcador
+      for (const b of mk.querySelectorAll('.pm-dot')) shown.push(b.getBoundingClientRect());
       for (const b of mk.querySelectorAll('.pm-marker')) {
         const l = b.querySelector('.pm-label');
         l.classList.remove('off');
         const r = l.getBoundingClientRect();
-        if (shown.some((q) => r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom + 1 && r.bottom > q.top - 1)) l.classList.add('off');
+        const own = b.querySelector('.pm-dot').getBoundingClientRect();
+        if (shown.some((q) => q !== own && !(q.left === own.left && q.top === own.top) && r.left < q.right + 3 && r.right > q.left - 3 && r.top < q.bottom + 2 && r.bottom > q.top - 2)) l.classList.add('off');
         else shown.push(r);
       }
     });
+    const qt = questTarget(S.track);
+    if (qt) {
+      const qm = document.createElement('div');
+      qm.className = 'pm-quest';
+      qm.title = qt.label || '';
+      qm.style.left = (qt.x / TILE / MW * 100).toFixed(2) + '%';
+      qm.style.top = (qt.y / TILE / MH * 100).toFixed(2) + '%';
+      mk.appendChild(qm);
+    }
     const me = document.createElement('div');
     me.className = 'pm-me';
     me.style.left = (pl.x / TILE / MW * 100).toFixed(2) + '%';
@@ -1032,12 +1302,10 @@ const World = (() => {
     return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
   }
   function taskText() {
-    if (S.missions.lixo === 1) return `${t('w_task_trash')} ${S.trash.length}/${WORLD_TRASH.length}`;
-    if (S.missions.travessia === 1) return t('w_task_cross');
-    if (S.missions.jardim === 1) return `${t('w_task_garden')} ${Object.keys(S.watered).length}/3`;
-    if (S.missions.chapeu === 1) return S.inv.chapeu ? t('w_task_hat_back') : t('w_task_hat');
-    if (S.missions.ipe === 1) return S.inv.muda ? t('w_task_plant') : t('w_task_seed');
-    return t('w_task_free');
+    const q = qById(S.track);
+    if (!q) return t('w_task_free');
+    if (!S.q[q.id]) { const g = q.giver === 'tuti' ? 'Tuti' : (NPC_CAST[q.giver] ? NPC_CAST[q.giver].name.split(',')[0] : ''); return t('w_q_talk', { n: g }); }
+    return questStepText(q);
   }
   function updateHud(force) {
     if (!S) return;
@@ -1142,17 +1410,43 @@ const World = (() => {
     }
     ctx.globalAlpha = 1;
 
-    // balão de interação
+    // balão de interação com a tecla: "E" no PC, mãozinha no celular
     if (prompt && state === 'world') {
-      const bx = Math.round(prompt.x), by = Math.round(prompt.y - 4 + Math.sin(frame * 0.15) * 1.5);
-      ctx.fillStyle = '#002a5c'; ctx.fillRect(bx - 5, by - 9, 11, 10);
-      ctx.fillStyle = '#f5b301'; ctx.fillRect(bx - 5, by - 9, 11, 1); ctx.fillRect(bx - 5, by, 11, 1);
+      const touch = document.body.classList.contains('touch') || matchMedia('(pointer: coarse)').matches;
+      const label = touch ? t('w_tap') : 'E';
+      const verb = prompt.npc ? t('w_talk_verb') : t('w_use_verb');
+      const txt = `${label} ${verb}`;
+      const w = pixelTextWidth(txt) + 8;
+      const bx = Math.round(prompt.x), by = Math.round(prompt.y - 6 + Math.sin(frame * 0.15) * 1.5);
+      ctx.fillStyle = '#002a5c'; ctx.fillRect(bx - w / 2, by - 10, w, 11);
+      ctx.fillStyle = '#f5b301'; ctx.fillRect(bx - w / 2, by - 10, w, 1); ctx.fillRect(bx - w / 2, by, w, 1);
       ctx.fillStyle = '#002a5c'; ctx.fillRect(bx - 1, by + 1, 3, 2);
-      drawPixelText(ctx, prompt.npc ? '...' : '!', bx - (prompt.npc ? 5 : 1), by - 7, '#ffd84d');
+      ctx.fillStyle = '#f5b301'; ctx.fillRect(bx - w / 2 + 2, by - 8, pixelTextWidth(label) + 3, 7);
+      drawPixelText(ctx, label, bx - w / 2 + 3, by - 7, '#002a5c');
+      drawPixelText(ctx, verb, bx - w / 2 + 6 + pixelTextWidth(label), by - 7, '#ffffff');
+    }
+    // marcador da missão acompanhada (estrela dourada pulando em cima do objetivo)
+    const qt = questTarget(S.track);
+    if (qt && state !== 'talk') {
+      const yy = Math.round(qt.y - 22 + Math.sin(frame * 0.12) * 2.5);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(Math.round(qt.x) - 4, Math.round(qt.y) - 1, 9, 2);
+      drawQuestStar(ctx, Math.round(qt.x), yy);
     }
     ctx.restore();
 
     drawLighting(cx, cy, e);
+
+    // seta-guia: quando o objetivo está fora da tela, aponta para ele na borda, com a distância
+    if (qt && state === 'world') {
+      const sx = qt.x - cx, sy = qt.y - cy;
+      const off = sx < 10 || sx > W - 10 || sy < 20 || sy > H - 10;
+      if (off) {
+        const ang = Math.atan2(sy - H / 2, sx - W / 2);
+        const ex = Math.max(16, Math.min(W - 16, W / 2 + Math.cos(ang) * (W / 2 - 18)));
+        const ey = Math.max(46, Math.min(H - 16, H / 2 + Math.sin(ang) * (H / 2 - 18)));
+        drawGuideArrow(ctx, ex, ey, ang, Math.round(Math.hypot(qt.x - pl.x, qt.y - pl.y) / TILE * WORLD_SCALE_M));
+      }
+    }
 
     // nome do lugar
     if (zoneTimer > 0 && zoneLabel) {
@@ -1170,6 +1464,30 @@ const World = (() => {
     if (fade > 0) { ctx.fillStyle = `rgba(0,8,24,${Math.min(1, fade).toFixed(2)})`; ctx.fillRect(0, 0, W, H); }
   }
 
+
+  function drawQuestStar(g, x, y) {
+    const c = ['#7a4a00', '#f5b301', '#ffe066'];
+    for (let r = 0; r < 3; r++) {
+      const k = 4 - r;
+      g.fillStyle = c[r];
+      g.fillRect(x - k, y - 1, k * 2 + 1, 3); g.fillRect(x - 1, y - k, 3, k * 2 + 1);
+      g.fillRect(x - k + 2, y - k + 2, (k - 2) * 2 + 1, (k - 2) * 2 + 1);
+    }
+    g.fillStyle = '#ffffff'; g.fillRect(x - 1, y - 2, 1, 1);
+  }
+  function drawGuideArrow(g, x, y, ang, meters) {
+    g.save();
+    g.translate(Math.round(x), Math.round(y));
+    g.rotate(ang);
+    g.fillStyle = '#002a5c'; g.beginPath(); g.moveTo(9, 0); g.lineTo(-6, -7); g.lineTo(-3, 0); g.lineTo(-6, 7); g.closePath(); g.fill();
+    g.fillStyle = '#f5b301'; g.beginPath(); g.moveTo(7, 0); g.lineTo(-4, -5); g.lineTo(-2, 0); g.lineTo(-4, 5); g.closePath(); g.fill();
+    g.restore();
+    const txt = meters >= 1000 ? (meters / 1000).toFixed(1) + 'KM' : meters + 'M';
+    const w = pixelTextWidth(txt) + 4;
+    const tx = Math.round(Math.max(2, Math.min(W - w - 2, x - w / 2))), ty = Math.round(y + (y > H / 2 ? -18 : 11));
+    g.fillStyle = 'rgba(0,42,92,0.85)'; g.fillRect(tx, ty, w, 7);
+    drawPixelText(g, txt, tx + 2, ty + 1, '#ffd84d');
+  }
   function drawLighting(cx, cy, e) {
     const dk = darkness(), tint = sunsetTint();
     if (tint > 0) { ctx.fillStyle = `rgba(255,120,50,${tint.toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
@@ -1272,6 +1590,8 @@ const World = (() => {
   $('pm-tab-map').addEventListener('click', () => { placeTab = 'map'; renderPlaces(); });
   $('pm-tab-list').addEventListener('click', () => { placeTab = 'list'; renderPlaces(); });
   $('pm-close').addEventListener('click', () => closeMap());
+  $('qb-close').addEventListener('click', () => closeBoard());
+  $('btn-quests').addEventListener('click', () => { if (state === 'world') showBoard(); else if (!$('quest-modal').classList.contains('hidden')) closeBoard(); });
   $('btn-wpause').addEventListener('click', () => togglePause());
   bindTouch($('wbtn-up'), 'ArrowUp');
   bindTouch($('wbtn-down'), 'ArrowDown');
@@ -1287,6 +1607,7 @@ const World = (() => {
     teleport(tx, ty, hour) { if (!pl) return; pl.x = tx * TILE + 8; pl.y = (ty + 1) * TILE - 2; if (hour != null) S.min = hour * 60; snapCam(); music(); },
     // Coloca o jogador logo acima de um morador, virado para ele (teste)
     pos() { return pl ? { x: pl.x / TILE, y: pl.y / TILE } : null; },
+    target() { return S ? questTarget(S.track) : null; },
     meet(id) { const n = npcs.find((x) => x.id === id); if (!n || !pl) return false; pl.x = n.x; pl.y = n.y - 12; pl.dir = 0; n.wait = 600; n.target = null; snapCam(); return true; },
   };
 })();

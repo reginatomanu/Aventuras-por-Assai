@@ -97,6 +97,26 @@ const STAGES = {
     trees: treesEvery(40, 1240, 95, 2),
     decor: [{ t: 'toro', x: 300 }, { t: 'toro', x: 680 }, { t: 'toro', x: 980 }, { t: 'toro', x: 1290 }],
   },
+  // Fase bônus (aberta ao concluir uma missão): curta, de dia, com flores em fileira como moedas,
+  // escadinhas de plataformas e lanternas douradas no alto. Vale pontos extras e volta ao mapa.
+  B: {
+    code: 'BÔNUS', key: 'stageB', theme: 'day', width: 980, goalX: 920, par: 40, next: 'map', golden: true, bonus: true,
+    platforms: [P(150, 150, 50), P(230, 126, 50), P(310, 102, 50), P(420, 102, 60, 30, 0, 0.03), P(560, 126, 50), P(640, 150, 50),
+      P(720, 110, 60, 0, 20, 0.035), P(820, 140, 50)],
+    lanterns: XY([[167, 98], [247, 74], [327, 50], [580, 74], [740, 58], [840, 88]]),
+    enemies: EN([[380, 340, 460, 0.55], [600, 560, 700, -0.6]]),
+    flowers: (() => {
+      const f = [];
+      for (let x = 60; x < 900; x += 16) f.push([x, 172]);
+      [[150, 150, 50], [230, 126, 50], [310, 102, 50], [420, 102, 60], [560, 126, 50], [640, 150, 50], [720, 110, 60], [820, 140, 50]]
+        .forEach(([px, py, pw]) => { for (let i = 6; i < pw; i += 12) f.push([px + i, py - 12]); });
+      for (let i = 0; i < 8; i++) f.push([360 + i * 14, 60 + Math.round(Math.sin(i / 7 * Math.PI) * -18)]);
+      return XY(f);
+    })(),
+    toriis: [60],
+    trees: [{ x: 120, type: 'ipe-branco' }, { x: 300, type: 'ipe-amarelo' }, { x: 520, type: 'ipe-branco' }, { x: 700, type: 'sakura' }, { x: 880, type: 'ipe-branco' }],
+    decor: [],
+  },
   S: {
     code: '★', key: 'stageS', theme: 'secret', width: 900, goalX: 840, par: 45, next: 3, golden: true,
     platforms: [P(120, 150, 60), P(220, 124, 60, 20, 0, 0.03), P(340, 100, 60), P(460, 124, 60, 0, 16, 0.03), P(580, 100, 60), P(700, 140, 60)],
@@ -526,6 +546,7 @@ function completeStage(viaSecret) {
   if (stars === 3) unlock('stars');
   World.stageCleared(stageId, stars);
   nextStageId = stageId === 2 && viaSecret ? 'S' : 'map';
+  if (cfg.bonus) { const ws = World.state; if (ws) { ws.bonusPlays = (ws.bonusPlays || 0) + 1; } }
 
   $('result-title').textContent = viaSecret ? t('secret_found') : t('result_title');
   $('result-stage').textContent = `${t('stage_word')} ${cfg.code} · ${t(cfg.key)}`;

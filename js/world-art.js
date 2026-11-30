@@ -1183,6 +1183,21 @@ const WORLD_KINDS = {
         else { pxCircle(g, x, y - 4, 3, '#f1f5f9'); wr(g, '#cbd5e1', x - 1, y - 4, 3, 1); }
       } else if (o.item === 'chapeu') {
         pxEllipse(g, x, y - 3, 7, 2, '#e2b84a'); pxEllipse(g, x, y - 5, 4, 2, '#f0cf6a'); wr(g, '#b91c1c', x - 4, y - 4, 8, 1);
+      } else if (o.item === 'gato') {
+        // gatinho sentado, com o rabo balançando (4 cores diferentes)
+        const fur = ['#f59e0b', '#9ca3af', '#f8fafc', '#44403c'][o.var % 4 || (o.idx || 0) % 4];
+        const dark = shadeHex(fur, -0.3);
+        wr(g, fur, x - 4, y - 6, 8, 6); wr(g, dark, x - 4, y - 1, 8, 1);
+        wr(g, fur, x - 3, y - 11, 7, 5);
+        wr(g, fur, x - 3, y - 13, 2, 2); wr(g, fur, x + 2, y - 13, 2, 2);
+        wr(g, '#f9a8d4', x - 2, y - 12, 1, 1); wr(g, '#f9a8d4', x + 3, y - 12, 1, 1);
+        wr(g, '#111827', x - 2, y - 9, 1, 1); wr(g, '#111827', x + 2, y - 9, 1, 1); wr(g, '#f472b6', x, y - 8, 1, 1);
+        const tail = Math.floor(env.frame / 12) % 2;
+        wr(g, fur, x + 4, y - 3 - tail, 3, 2); wr(g, fur, x + 6, y - 6 - tail, 2, 3);
+      } else if (o.item === 'peca') {
+        // engrenagem dourada
+        pxCircle(g, x, y - 5, 4, '#ca8a04'); pxCircle(g, x, y - 5, 3, '#facc15'); pxCircle(g, x, y - 5, 1, '#78350f');
+        for (const [dx, dy] of [[0, -5], [0, 5], [-5, 0], [5, 0]]) wr(g, '#ca8a04', x + dx - 1, y - 5 + dy - 1, 2, 2);
       } else if (o.item === 'muda') {
         wr(g, '#b45309', x - 3, y - 5, 6, 5); wr(g, '#4caf50', x, y - 11, 1, 6); wr(g, '#7cd35a', x - 2, y - 12, 2, 2); wr(g, '#7cd35a', x + 1, y - 13, 2, 2);
       }
@@ -1342,7 +1357,36 @@ function wcPortrait(id, look) {
 }
 
 // Desenha um personagem (jogador ou morador) em pé no ponto (cx, by)
+// Moradores da sheet assets/npc-sheet.png (4 direções: frente, costas e lado)
+const npcSheetImg = new Image();
+npcSheetImg.src = 'assets/npc-sheet.png?v=37';
+function drawNpcChar(g, look, dir, lastH, moving, walkIdx, cx, by, frameNo) {
+  if (!npcSheetImg.complete || !npcSheetImg.naturalWidth || typeof NPC_ANIMS === 'undefined') return;
+  const A = NPC_ANIMS[look.npc];
+  if (!A) return;
+  let list, flip = false;
+  // dir: 0 = baixo (frente), 1 = esquerda, 2 = direita, 3 = cima (costas)
+  if (dir === 3) list = moving ? A.walkUp : A.up;
+  else if (dir === 0) list = moving ? A.walkDown : A.down;
+  else { list = A.side; flip = dir === 2; }      // o quadro de lado da sheet olha para a esquerda
+  if (!list || !list.length) list = A.down;
+  let f;
+  if (moving) f = list[Math.floor(walkIdx) % list.length];
+  else if (dir === 0 && A.wave && A.wave.length && Math.floor(frameNo / 90) % 5 === 0) f = A.wave[0];
+  else f = list[0];
+  const dw = f.w / 4, dh = f.h / 4;
+  g.fillStyle = 'rgba(10,20,15,0.3)';
+  g.fillRect(Math.round(cx - 6), Math.round(by - 2), 12, 3);
+  g.save();
+  g.imageSmoothingEnabled = false;
+  g.translate(Math.round(cx * 4) / 4, Math.round((by - (moving && walkIdx % 2 ? 0.5 : 0)) * 4) / 4);
+  if (flip) g.scale(-1, 1);
+  g.drawImage(npcSheetImg, f.x, f.y, f.w, f.h, -f.ax / 4, -dh, dw, dh);
+  g.restore();
+}
+
 function drawWorldChar(g, id, look, dir, lastH, moving, walkIdx, cx, by, frameNo, scale = 1) {
+  if (look && look.npc) { drawNpcChar(g, look, dir, lastH, moving, walkIdx, cx, by, frameNo); return; }
   // Não há sprite de costas desenhado: subindo, o personagem continua de lado (com o rosto à mostra),
   // em vez de uma "nuca" improvisada que apagava o rosto.
   const back = false;

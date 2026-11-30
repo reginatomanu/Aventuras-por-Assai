@@ -242,8 +242,10 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
   box-shadow: 0 0.4cqw 0 rgba(0, 0, 0, 0.5);
   padding: 0.9cqw 1.6cqw;
   font-size: max(8px, 1cqw);
-  white-space: nowrap;
-  animation: toastIn 0.3s ease-out, toastOut 0.4s ease-in 2.6s forwards;
+  max-width: 80cqw;
+  text-align: center;
+  line-height: 1.5;
+  animation: toastIn 0.3s ease-out, toastOut 0.4s ease-in 3.6s forwards;
 }
 .toast b { color: var(--amarelo-claro); }
 @keyframes toastIn { from { transform: translateY(-1.5cqw); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -634,3 +636,20 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
 .pm-marker:hover .pm-label.off, .pm-marker:focus .pm-label.off { display: block; position: absolute; top: 100%; z-index: 2; }
 .pm-marker:hover, .pm-marker:focus { z-index: 3; }
 .pm-target .pm-dot { background: #e11d48; box-shadow: 0 0 0 0.2cqw #fff, 0 0 1.2cqw #e11d48; animation: twinkle 0.5s infinite alternate; }
+
+/* ---------- Quadro de missões ---------- */
+.qb-title-main { font-size: max(14px, 2.2cqw); margin: 0; }
+.qb-list { width: 100%; max-height: 46cqw; overflow-y: auto; display: flex; flex-direction: column; gap: 0.8cqw; text-align: left; padding: 0.3cqw; }
+.qb-group { color: var(--amarelo-claro); font-size: max(8px, 1.1cqw); margin: 0.6cqw 0 0; border-bottom: 0.15cqw solid var(--amarelo); padding-bottom: 0.3cqw; }
+.qb-card { background: #0f2042; border: 0.22cqw solid #36508a; padding: 0.8cqw 1cqw; display: flex; flex-direction: column; gap: 0.3cqw; }
+.qb-card.tracked { border-color: var(--amarelo); box-shadow: 0 0 1cqw rgba(245, 179, 1, 0.45); }
+.qb-card.done { opacity: 0.55; }
+.qb-card.locked { opacity: 0.4; }
+.qb-top { display: flex; gap: 0.8cqw; align-items: center; }
+.qb-title { color: #fff; font-size: max(8px, 1.05cqw); flex: 1; }
+.qb-rw { color: #fb7185; font-size: max(8px, 1cqw); }
+.qb-bonus { color: var(--amarelo-claro); }
+.qb-desc { color: #cbd5e1; font-size: max(7px, 0.9cqw); margin: 0; line-height: 1.6; }
+.qb-status { color: var(--amarelo-claro); font-size: max(7px, 0.85cqw); margin: 0; }
+.qb-track { align-self: flex-end; }
+.pm-quest { position: absolute; width: 1.6cqw; height: 1.6cqw; min-width: 9px; min-height: 9px; transform: translate(-50%, -50%) rotate(45deg); background: #f5b301; border: 0.25cqw solid #fff; box-shadow: 0 0 1cqw #f5b301; animation: twinkle 0.5s infinite alternate; pointer-events: none; z-index: 4; }
