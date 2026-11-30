@@ -278,7 +278,15 @@ function buildAssaiMap(m) {
   m.zone('rural', 'Zona Rural de Assaí', 0, 0, WORLD_MW - 1, WORLD_MH - 1, {});
 
   // =================== Moradores: cada um no seu lugar real ===================
+  WORLD_SPOTS.praca = near(px, py + 3, is(T.PLAZA, T.SIDEWALK));
+  WORLD_SPOTS.entrada = near(P.entrada[0] + 1, P.entrada[1] + 1, sidewalk);
+  WORLD_SPOTS.ikeda = near(ix - 2, iy + 4, is(T.MEADOW, T.PATH));
+  WORLD_SPOTS.memorial = near(mx, my + 4, is(T.PLAZA));
+  WORLD_SPOTS.valedosol = near(vx - 2, vy + 4, is(T.PLAZA, T.SIDEWALK));
+  WORLD_SPOTS.shoshinji = near(sx, sy + 4, is(T.GARDEN, T.PATH));
+  WORLD_SPOTS.kato = near(kx, ky + 8);
   const where = {
+    tuti: near(px, py + 3, is(T.PLAZA, T.SIDEWALK)),
     kiyoko: near(px + 1, py + 6), yumi: near(px - 3, py + 3), akemi: near(mx - 2, my + 3),
     hideo: near(sx - 2, sy + 5), leo: near(ex + 1, ey + 2), bia: near(ex - 2, ey + 2),
     rosa: near(ix + 1, iy + 3), julio: near(vx - 3, vy + 3), mariko: near(tx + 2, ty + 3),
@@ -298,6 +306,7 @@ const WORLD_BUS = {
 
 // Aparência dos moradores (a sheet do José/Sakura recolorida)
 const WORLD_LOOKS = {
+  tuti: { base: 'tuti', custom: 'tuti', portrait: 'assets/portrait-tuti.png?v=36' },
   kiyoko: { base: 'female', cloth: '#c4b5fd', hue: 210, hair: '#c9c9cf', skin: 0.98, bg: '#ede9fe' },
   rosa: { base: 'female', cloth: '#86efac', hue: 120, hair: '#5b3a1f', skin: 0.78, bg: '#dcfce7' },
   hideo: { base: 'male', cloth: '#fdba74', hue: 25, hair: '#3f3f46', skin: 0.95, bg: '#ffedd5' },
@@ -318,6 +327,7 @@ const WORLD_LOOKS = {
 
 // Moradores: posição (tile), raio de passeio e horário em que ficam na rua.
 const WORLD_NPCS = [
+  { id: 'tuti', name: 'Tuti, guia de Assaí', x: 92, y: 62, wander: 2, hours: [6, 24] },
   { id: 'kiyoko', name: 'Dona Kiyoko', x: 93, y: 63, wander: 2, hours: [7, 20] },
   { id: 'yumi', name: 'Yumi', x: 89, y: 59, wander: 3, hours: [8, 21] },
   { id: 'akemi', name: 'Akemi, guia do Memorial', x: 110, y: 39, wander: 3, hours: [9, 17], closed: [1] },
@@ -499,4 +509,78 @@ const WORLD_TALK = {
       w.say(['Você já ajudou muita gente na cidade. Merece conhecer a mata!', 'Pronto, tirei o tronco da trilha. Siga até o mirante do Rio Tibagi.']);
     } else w.say([`Uma árvore caiu na trilha. Só levo até o Rio Tibagi quem já ajudou a comunidade: você tem ${w.hearts} de 3 corações.`, 'O quadro de missões da Praça da Matriz mostra quem precisa de ajuda.']);
   },
+  tuti(w) {
+    const hero = w.isJose ? 'José' : 'Sakura';
+    const guiding = w.isGuiding();
+    const openTourMenu = () => {
+      w.say(['Para qual ponto de Assaí você quer ir agora? Eu te levo até lá e vou te contando a história pelo caminho!'], {
+        choices: [
+          ['Praça da Matriz (Centro)', () => w.guideTo('praca', 'Chegamos à Praça da Matriz São José, o coração de Assaí! Aqui você confere o quadro de missões e o totem de ranking.')],
+          ['Av. dos Ipês (Fase 1-1)', () => w.guideTo('entrada', 'Esta é a entrada da Avenida Rio de Janeiro! Entre no portal brilhante ali do lado para jogar a Fase 1-1.')],
+          ['Parque Ikeda (Fase 1-2)', () => w.guideTo('ikeda', 'Olha que lindo o Parque Mitsuo Ikeda e o torii no lago! A Rosa precisa de ajuda aqui, e o portal leva à Fase 1-2.')],
+          ['Castelo Japonês (Fase 1-3)', () => w.guideTo('memorial', 'Chegamos ao Memorial da Imigração Japonesa, nosso Castelo de 25 metros! Fale com a Akemi ou entre na Fase 1-3.')],
+          ['Agência Vale do Sol', () => w.guideTo('valedosol', 'Aqui funciona a Agência de Inovação Vale do Sol! Fale com o Prof. Júlio para ajudar a deixar Assaí ainda mais verde.')],
+          ['Templo Shoshinji', () => w.guideTo('shoshinji', 'Este é o Templo Budista Shoshinji, de 1948, o mais antigo em atividade no Paraná! Veja se o Sr. Hideo precisa de ajuda.')],
+          ['Lagoa Kato e Zona Rural', () => w.guideTo('kato', 'Bem-vindo à Lagoa Kato! Aqui perto ficam os cafezais, o algodoal do Seu Severino e os sítios do turismo rural.')],
+          ['Ficar por aqui', null],
+        ],
+      });
+    };
+    const giveSmartTip = () => {
+      if (!w.stageStars(1)) {
+        w.say(['Boa pedida! Para começar com o pé direito, que tal encarar o desafio da Avenida dos Ipês (Fase 1-1)?', 'Posso te levar direto até o portal se escolher "Me leve a um ponto da cidade"!']);
+      } else if (w.m('travessia') < 3) {
+        w.say(['A Dona Kiyoko está ali na Praça da Matriz querendo atravessar com segurança até o Templo Shoshinji.', 'Ajudar os moradores rende Corações da Comunidade!']);
+      } else if (w.m('lixo') < 3) {
+        w.say(['Lá no Parque Mitsuo Ikeda, a guarda Rosa precisa de ajuda para recolher 6 pedacinhos de lixo na beira do lago.', 'E aproveite para jogar a Fase 1-2 no portal do parque — dica de ouro: acenda todas as lanternas!']);
+      } else if (w.m('jardim') < 3) {
+        w.say(['O Sr. Hideo, no Templo Budista Shoshinji, precisa regar 3 plantas do jardim usando água da fonte da Praça da Matriz.']);
+      } else if (w.m('ipe') < 3) {
+        w.say(['Passa lá na Agência Vale do Sol para falar com o Prof. Júlio! Ele quer plantar uma muda de ipê-amarelo que está no Rancho Suculentas.']);
+      } else if (w.m('chapeu') < 3) {
+        w.say(['O Seu Severino, lá nas lavouras de algodão ao sul, perdeu o chapéu de palha perto da Lagoa Kato!']);
+      } else if (!w.flag('gateOpen')) {
+        w.say([`Você já conquistou ${w.hearts} Corações da Comunidade!`, 'Fale com a guarda florestal Ana na entrada da Mata do Tibagi, a nordeste, para liberar a trilha até o Mirante!']);
+      } else if (!w.stageStars(3)) {
+        w.say(['Agora falta o grande desafio rumo ao Castelo Japonês (Fase 1-3), lá no alto do Memorial da Imigração Japonesa!']);
+      } else {
+        w.say(['Você já conhece Assaí de ponta a ponta! Continue passeando pelos sítios rurais, batendo seus recordes nas fases e salvando sua pontuação no totem da praça!']);
+      }
+    };
+
+    const intro = guiding
+      ? [`E aí, ${hero}! Estou caminhando logo atrás de você. A cada lugar novo que visitarmos, te conto os segredos da nossa Assaí!`, `Você já tem ${w.hearts}/5 Corações da Comunidade. Como posso ajudar agora?`]
+      : [`Olá, ${hero}! Eu sou o Tuti! Seja muito bem-vindo a Assaí — a Terra do Sol Nascente, onde cuidar das pessoas é a nossa maior alegria!`, 'Posso caminhar com você para te guiar pelas ruas, te levar direto aos pontos turísticos ou dar dicas do que fazer. Vamos juntos?'];
+
+    w.say(intro, {
+      choices: [
+        [guiding ? 'Pode descansar aqui um pouco' : 'Me acompanhe pela cidade!', () => {
+          const on = w.guideToggle();
+          if (on) w.say(['Combinado! Vou caminhando juntinho com você por Assaí.', 'Sempre que quiser uma dica ou viajar para algum ponto turístico, é só virar pra mim e apertar para conversar!']);
+          else w.say('Combinado! Vou ficar por aqui admirando a cidade. Quando precisar de guia, é só chamar!');
+        }],
+        ['Me leve a um ponto da cidade', openTourMenu],
+        ['Dica: o que fazer agora?', giveSmartTip],
+        ['Até logo!', null],
+      ],
+    });
+  },
+};
+
+// Comentários automáticos do Tuti quando acompanha o jogador por cada ponto de Assaí
+const TUTI_ZONE_TIPS = {
+  praca: 'Praça da Matriz: aqui ficam a Igreja São José, o quadro de missões e o totem de ranking!',
+  memorial: 'Memorial da Imigração Japonesa: nosso Castelo de 25m inspirado em Himeji e o portal da Fase 1-3!',
+  parque: 'Parque Mitsuo Ikeda: cartão-postal com o torii no lago, missão da Rosa e a Fase 1-2!',
+  shoshinji: 'Templo Shoshinji (1948): o templo budista em atividade mais antigo do Paraná!',
+  valedosol: 'Vale do Sol: inovação e educação lado a lado para transformar Assaí em Comunidade Inteligente!',
+  esportes: 'Parque do Bairro Eldorado: esporte, lazer e saúde para toda a comunidade!',
+  tenrikyo: 'Igreja Tenrikyo Três Barras: fundada em 1950, guarda o nome da fazenda onde Assaí nasceu!',
+  kato: 'Lagoa Kato: um pôr do sol inesquecível! Olhe bem pelas margens se estiver procurando o chapéu.',
+  ballarini: 'Sítio Ballarini: tradição campeira e hospitalidade do nosso turismo rural!',
+  suculentas: 'Rancho Suculentas: jardim cheio de cactos, suculentas e mudas especiais!',
+  felix: 'Estância Félix: redes na sombra, trilhas ecológicas e comida caipira!',
+  kobo: 'Sítio Kobo: encontro da agricultura japonesa com a roça brasileira!',
+  tibagi: 'Mirante do Rio Tibagi: foi por esse vale que os pioneiros chegaram em 1932!',
+  avenida: 'Avenida Rio de Janeiro: eixo central da nossa cidade, arborizada de ipês!',
 };

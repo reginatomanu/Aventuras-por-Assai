@@ -28,6 +28,7 @@ const World = (() => {
   let autosave = 0;
   let pendingStart = false;
   let viewing = false;
+  const tutiZoneCooldown = {};
 
   // ================= Construção do mapa =================
   const inb = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
@@ -175,6 +176,16 @@ const World = (() => {
     objects.splice(0, objects.length, ...objects.filter((o) => o.k !== 'item'));
     if (S.missions.lixo === 1) spawnTrash(true);
     if (S.missions.chapeu === 1 && !S.inv.chapeu) addObj('item', WORLD_SPOTS.chapeu[0], WORLD_SPOTS.chapeu[1], { item: 'chapeu', id: 'chapeu' });
+    const tuti = npcs.find((x) => x.id === 'tuti');
+    if (tuti) {
+      tuti.guiding = !!S.flags.tutiGuiding;
+      if (tuti.guiding) {
+        tuti.x = pl.x - 14; tuti.y = pl.y + 1; tuti.dir = 2; tuti.lastH = 1;
+      } else if (!S.flags.tutiMet) {
+        // Na primeira chegada à cidade, Tuti espera logo em frente à casa para dar as boas-vindas e guiar o jogador
+        tuti.x = pl.x + 18; tuti.y = pl.y + 1; tuti.hx = tuti.x; tuti.hy = tuti.y; tuti.dir = 1; tuti.lastH = -1;
+      }
+    }
   }
 
   function leave() {
@@ -237,6 +248,38 @@ const World = (() => {
     trashLeft: () => WORLD_TRASH.length - S.trash.length,
     wateredCount: () => Object.keys(S.watered).length,
     follow: (id) => { const n = npcs.find((x) => x.id === id); if (n) { n.follow = true; trail = []; } },
+    stageStars: (id) => S.stages[id] || 0,
+    isGuiding: () => { const n = npcs.find((x) => x.id === 'tuti'); return !!(n && n.guiding); },
+    guideToggle: () => {
+      const n = npcs.find((x) => x.id === 'tuti');
+      if (!n) return false;
+      n.guiding = !n.guiding;
+      S.flags.tutiGuiding = n.guiding;
+      S.flags.tutiMet = true;
+      if (n.guiding) trail = [];
+      else { n.hx = n.x; n.hy = n.y; n.target = null; }
+      save();
+      return n.guiding;
+    },
+    guideTo: (spotKey, arrivalLine) => {
+      const pt = WORLD_SPOTS[spotKey];
+      if (!pt) return;
+      const tuti = npcs.find((x) => x.id === 'tuti');
+      S.flags.tutiMet = true;
+      S.flags.tutiGuiding = true;
+      Audio8.sfx.select();
+      fadeTo(() => {
+        pl.x = pt[0] * TILE + 8; pl.y = (pt[1] + 1) * TILE - 2; pl.dir = 0;
+        if (tuti) { tuti.guiding = true; tuti.x = pl.x + 14; tuti.y = pl.y; tuti.dir = 1; tuti.lastH = -1; }
+        for (const n of npcs) if (n.follow) { n.x = pl.x - 12; n.y = pl.y; }
+        trail = [];
+        snapCam();
+        checkZone();
+        save();
+      }, () => {
+        if (arrivalLine && tuti) { talkNpc = tuti; say(arrivalLine); }
+      });
+    },
     openGate: () => { S.flags.gateOpen = true; const g = objects.find((o) => o.id === 'gate'); if (g) { g.open = true; g.boxC = undefined; } Audio8.sfx.secret(); save(); },
     chapters: () => showChapters(),
   };
@@ -399,7 +442,7 @@ const World = (() => {
     fadeTo(() => {
       pl.x = o.x; pl.y = o.y + 12; pl.dir = 0;
       S.min = Math.min(DAY_END - 10, S.min + 30);
-      for (const n of npcs) if (n.follow) { n.x = pl.x - 10; n.y = pl.y; }
+      for (const n of npcs) if (n.follow || n.guiding) { n.x = pl.x - (n.guiding ? -14 : 10); n.y = pl.y; }
       trail = [];
       snapCam();
       save();
@@ -426,7 +469,7 @@ const World = (() => {
   function newDay() {
     S.day++;
     S.min = DAY_START;
-    for (const n of npcs) { n.follow = false; n.x = n.hx; n.y = n.hy; n.at = null; }
+    for (const n of npcs) { n.follow = false; if (!n.guiding) { n.x = n.hx; n.y = n.hy; } n.at = null; }
     if (S.missions.travessia === 1) S.missions.travessia = 0;
     if (S.missions.jardim !== 3) S.watered = S.missions.jardim === 1 ? S.watered : {};
     music();
@@ -549,6 +592,8 @@ const World = (() => {
     ['result-screen', 'end-screen', 'hud', 'pause-modal', 'stage-banner'].forEach((id) => $(id).classList.add('hidden'));
     if (S.ret) { pl.x = S.ret.x; pl.y = S.ret.y + 4; delete S.ret; }
     pl.dir = 0;
+    for (const n of npcs) if (n.guiding) { n.x = pl.x + 14; n.y = pl.y; n.dir = 1; n.lastH = -1; }
+    trail = [];
     snapCam();
     begin();
     save();
@@ -574,7 +619,7 @@ const World = (() => {
     }
     if (self !== 'npc') {
       for (const n of npcs) {
-        if (!n.vis || n.follow) continue;
+        if (!n.vis || n.follow || n.guiding) continue;
         if (bx < n.x + 5 && bx + bw > n.x - 5 && by < n.y && by + bh > n.y - 5) return true;
       }
     } else if (pl) {
@@ -637,7 +682,7 @@ const World = (() => {
   }
 
   function npcVisible(n) {
-    if (n.follow) return true;
+    if (n.follow || n.guiding) return true;
     const h = S.min / 60;
     if (n.closed && n.closed.includes(dayIdx())) return false;
     return h >= n.hours[0] && h < n.hours[1];
@@ -647,13 +692,23 @@ const World = (() => {
     for (const n of npcs) {
       n.vis = npcVisible(n);
       if (!n.vis) continue;
-      if (n.follow) {
-        const idx = trail.length - 22;
+      if (n.guiding) {
+        if (talkNpc === n && state === 'talk') { n.moving = false; animWalk(n, 0, n.look.base); continue; }
+        const idx = trail.length - 30;
         if (idx >= 0) {
           const [tx, ty, d, lh] = trail[idx];
           n.moving = Math.hypot(tx - n.x, ty - n.y) > 0.3;
           n.x = tx; n.y = ty; n.dir = d; n.lastH = lh;
-          trail.splice(0, Math.max(0, idx - 2));
+        } else n.moving = false;
+        animWalk(n, n.moving ? 1.4 : 0, n.look.base);
+        continue;
+      }
+      if (n.follow) {
+        const idx = trail.length - 18;
+        if (idx >= 0) {
+          const [tx, ty, d, lh] = trail[idx];
+          n.moving = Math.hypot(tx - n.x, ty - n.y) > 0.3;
+          n.x = tx; n.y = ty; n.dir = d; n.lastH = lh;
         } else n.moving = false;
         animWalk(n, n.moving ? 1.4 : 0, n.look.base);
         // chegou no templo?
@@ -762,6 +817,14 @@ const World = (() => {
       if (mains.every((zz) => S.found[zz.id])) unlock('explorer');
       save();
     }
+    const tuti = npcs.find((x) => x.id === 'tuti');
+    if (tuti && tuti.guiding && typeof TUTI_ZONE_TIPS !== 'undefined' && TUTI_ZONE_TIPS[z.id]) {
+      const now = Date.now();
+      if (!tutiZoneCooldown[z.id] || now - tutiZoneCooldown[z.id] > 45000) {
+        tutiZoneCooldown[z.id] = now;
+        toast(`${lucideSvg('landmark')} <b>Tuti:</b> ${TUTI_ZONE_TIPS[z.id]}`);
+      }
+    }
     updateHud(true);
   }
 
@@ -831,7 +894,7 @@ const World = (() => {
     Audio8.sfx.select();
     fadeTo(() => {
       [pl.x, pl.y] = zoneSpot(z); pl.dir = 0;
-      for (const n of npcs) if (n.follow) { n.x = pl.x - 10; n.y = pl.y; }
+      for (const n of npcs) if (n.follow || n.guiding) { n.x = pl.x - (n.guiding ? -14 : 10); n.y = pl.y; }
       trail = [];
       snapCam();
       save();
@@ -1158,6 +1221,12 @@ const World = (() => {
       drawPixelText(ctx, lbl, Math.round(lx - w / 2), ly - 2, z.main ? '#ffffff' : '#c7d2fe');
     }
     for (const o of objects) if (o.k === 'busstop') { const z = zones.find((zz) => zz.bus === o.stop); if (z && S.found[z.id]) { ctx.fillStyle = '#f5b301'; ctx.fillRect(ox + Math.floor(o.x / TILE) - 1, oy + Math.floor(o.y / TILE) - 1, 3, 3); ctx.fillStyle = '#0055a4'; ctx.fillRect(ox + Math.floor(o.x / TILE), oy + Math.floor(o.y / TILE), 1, 1); } }
+    const tuti = npcs.find((x) => x.id === 'tuti');
+    if (tuti && tuti.vis) {
+      const tx = ox + Math.floor(tuti.x / TILE), ty = oy + Math.floor(tuti.y / TILE);
+      ctx.fillStyle = '#ffd84d'; ctx.fillRect(tx - 2, ty - 2, 5, 5);
+      ctx.fillStyle = '#0055a4'; ctx.fillRect(tx - 1, ty - 1, 3, 3);
+    }
     if (Math.floor(frame / 15) % 2 === 0) {
       const px = ox + Math.floor(pl.x / TILE), py = oy + Math.floor(pl.y / TILE);
       ctx.fillStyle = '#ffffff'; ctx.fillRect(px - 2, py - 2, 5, 5);

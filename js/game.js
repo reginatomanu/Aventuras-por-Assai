@@ -1159,12 +1159,19 @@ function drawWorld() {
 
   for (const tr of cfg.trees) if (tr.x > cam - 30 && tr.x < cam + W + 30) drawTree(ctx, tr.x, GY, tr.type);
   for (const d of cfg.decor) if (d.t === 'toro') drawPixelMatrix(ctx, TORO, d.x, GY - 12, false, cfg.theme === 'night' ? null : TORO_OFF);
-  if (cfg.sign) drawSign();
+  if (cfg.sign) {
+    drawSign();
+    const tutiAnim = Math.floor(frame / 65) % 3 === 0 ? 'wave' : 'idle';
+    drawChibiFrame(ctx, 'tuti', tutiAnim, Math.floor(frame / 42), 54, GY + 1, false, Math.floor(frame / 34) % 2 === 0 ? 0 : 0.6);
+  }
   for (const tx of cfg.toriis) drawToriiBack(ctx, tx, GY);
 
   drawGround(cam);
 
-  if (cfg.castle) drawCastle(ctx, cfg.goalX - 50, GY, true, frame);
+  if (cfg.castle) {
+    drawCastle(ctx, cfg.goalX - 50, GY, true, frame);
+    drawChibiFrame(ctx, 'tuti', Math.floor(frame / 60) % 2 === 0 ? 'mic' : 'wave', 0, cfg.goalX - 64, GY + 1, true, Math.floor(frame / 34) % 2 === 0 ? 0 : 0.6);
+  }
   else drawGoalPortal(cfg.goalX);
   if (isSecretUnlocked()) drawSecretTorii(cfg.secret);
 

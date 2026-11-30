@@ -1152,6 +1152,7 @@ function wcBuildVariant(look, src) {
 }
 
 function wcGetSheet(id, look, back) {
+  if (look && look.custom === 'tuti') return tutiSheetImg.complete && tutiSheetImg.naturalWidth ? tutiSheetImg : null;
   if (!wcReady()) return null;
   if (!WCHAR.back) WCHAR.back = wcBuildBack();
   if (!look) return back ? WCHAR.back : charSheetImg;
@@ -1161,6 +1162,7 @@ function wcGetSheet(id, look, back) {
 }
 
 function wcPortrait(id, look) {
+  if (look && look.portrait) return look.portrait;
   if (WCHAR.portraits[id]) return WCHAR.portraits[id];
   const src = wcGetSheet(id, look, false);
   if (!src) return '';
@@ -1184,21 +1186,31 @@ function drawWorldChar(g, id, look, dir, lastH, moving, walkIdx, cx, by, frameNo
   const back = false;
   const src = wcGetSheet(id, look, back);
   if (!src) return;
+  const isTuti = !!(look && look.custom === 'tuti');
   const key = look ? look.base : id;
   const set = CHAR_ANIMS[key];
   let f, bob = 0;
   if (moving) { f = set.walk[walkIdx % set.walk.length]; bob = f.bob || 0; }
+  else if (isTuti && Math.floor(frameNo / 75) % 4 === 0) { f = set.wave[0]; }
   else { const list = set.idle; f = list[Math.floor(frameNo / 42) % list.length]; }
   const flip = dir === 1 || ((dir === 0 || dir === 3) && lastH < 0);
-  const dw = (f.w / 4) * scale, dh = (f.h / 4) * scale;
+  const effScale = isTuti ? 1 : scale;
+  const dw = (f.w / 4) * effScale, dh = (f.h / 4) * effScale;
   // sombra
   g.fillStyle = 'rgba(10,20,15,0.3)';
-  g.fillRect(Math.round(cx - 6 * scale), Math.round(by - 2), Math.round(12 * scale), 3);
+  g.fillRect(Math.round(cx - 6 * effScale), Math.round(by - 2), Math.round(12 * effScale), 3);
   g.save();
   g.imageSmoothingEnabled = false;
   g.translate(Math.round(cx * 4) / 4, Math.round((by + bob * 0.25) * 4) / 4);
   if (flip) g.scale(-1, 1);
-  const ax = (f.ax != null ? f.ax : f.w / 2) / 4 * scale;
+  const ax = (f.ax != null ? f.ax : f.w / 2) / 4 * effScale;
   g.drawImage(src, f.x, f.y, f.w, f.h, -ax, -dh, dw, dh);
   g.restore();
+  // Selo dourado "GUIA" acima do Tuti quando parado
+  if (isTuti && !moving) {
+    const gy = Math.round(by - dh - 7 + Math.sin(frameNo * 0.1) * 1);
+    g.fillStyle = '#002a5c'; g.fillRect(Math.round(cx - 10), gy, 20, 7);
+    g.fillStyle = '#f5b301'; g.fillRect(Math.round(cx - 10), gy, 20, 1); g.fillRect(Math.round(cx - 10), gy + 6, 20, 1);
+    drawPixelText(g, 'GUIA', Math.round(cx - 7), gy + 1, '#ffd84d');
+  }
 }

@@ -16,8 +16,23 @@ charSheetImg.src = 'assets/char-sheet.png?v=35';
 // Conjunto separado do pulo: subida (jump), queda (fall) e aterrissagem (land).
 const charJumpImg = new Image();
 charJumpImg.src = 'assets/char-jump.png?v=35';
+// Atlas dedicado do NPC guia Tuti.
+const tutiSheetImg = new Image();
+tutiSheetImg.src = 'assets/tuti-sheet.png?v=36';
 
 const CHAR_ANIMS = {
+  // Tuti (NPC guia da cidade)
+  tuti: {
+    idle: [{ x: 8, y: 8, w: 50, h: 110, ax: 25, img: 'tuti' }, { x: 104, y: 8, w: 50, h: 111, ax: 25, img: 'tuti' }],
+    walk: [
+      { x: 200, y: 8, w: 45, h: 107, ax: 22, dur: 1.20, bob: 0, step: true, img: 'tuti' },
+      { x: 296, y: 8, w: 49, h: 104, ax: 24, dur: 0.85, bob: -1, step: false, img: 'tuti' },
+      { x: 392, y: 8, w: 48, h: 104, ax: 24, dur: 1.20, bob: 0, step: true, img: 'tuti' },
+      { x: 296, y: 8, w: 49, h: 104, ax: 24, dur: 0.85, bob: -1, step: false, img: 'tuti' },
+    ],
+    wave: [{ x: 488, y: 8, w: 75, h: 110, ax: 37, img: 'tuti' }],
+    mic: [{ x: 584, y: 8, w: 62, h: 110, ax: 31, img: 'tuti' }],
+  },
   // José
   male: {
     idle: [{ x: 448, y: 8, w: 70, h: 118, ax: 36 }],
@@ -42,7 +57,7 @@ function drawChibiFrame(ctx, charKey, animName, frameIdx, centerX, bottomY, flip
   const set = CHAR_ANIMS[charKey] || CHAR_ANIMS.male;
   const list = set[animName] || set.idle;
   const f = list[frameIdx % list.length];
-  const img = f.img === 'jump' ? charJumpImg : charSheetImg;
+  const img = f.img === 'jump' ? charJumpImg : (f.img === 'tuti' || charKey === 'tuti') ? tutiSheetImg : charSheetImg;
   if (!img.complete || !img.naturalWidth) return;
   // ctx esta em escala 4x (mundo 384x216 -> canvas 1536x864): w/4 desenha o quadro 1:1, sem reamostrar.
   const dw = f.w / 4;
