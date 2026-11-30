@@ -12,29 +12,29 @@ const PALETTE = {
 // Atlas gerado por tools/build_char_atlas.py a partir de assets/src/char-sheet-original.png:
 // recorte limpo, alfa binario e quadros ja no tamanho final (1 px do atlas = 1 px do canvas 1536x864).
 const charSheetImg = new Image();
-charSheetImg.src = 'assets/char-sheet.png?v=28';
+charSheetImg.src = 'assets/char-sheet.png?v=35';
 // Conjunto separado do pulo: subida (jump), queda (fall) e aterrissagem (land).
 const charJumpImg = new Image();
-charJumpImg.src = 'assets/char-jump.png?v=28';
+charJumpImg.src = 'assets/char-jump.png?v=35';
 
 const CHAR_ANIMS = {
   // José
   male: {
-    idle: [{ x: 448, y: 8, w: 70, h: 118 }],
-    walk: [{ x: 526, y: 8, w: 68, h: 118, dur: 1.25, bob: 0, step: true }, { x: 602, y: 8, w: 65, h: 119, dur: 0.80, bob: -1, step: false }, { x: 675, y: 8, w: 65, h: 117, dur: 1.25, bob: 0, step: true }, { x: 602, y: 8, w: 65, h: 119, dur: 0.80, bob: -1, step: false }],
-    hurt: [{ x: 748, y: 8, w: 80, h: 122 }],
-    jump: [{ x: 253, y: 8, w: 80, h: 115, img: 'jump' }],
-    fall: [{ x: 341, y: 8, w: 75, h: 105, img: 'jump' }],
-    land: [{ x: 424, y: 8, w: 70, h: 81, img: 'jump' }],
+    idle: [{ x: 448, y: 8, w: 70, h: 118, ax: 36 }],
+    walk: [{ x: 526, y: 8, w: 65, h: 119, ax: 33, dur: 1.00, bob: 0, step: true }, { x: 599, y: 8, w: 65, h: 117, ax: 34, dur: 1.00, bob: -1, step: true }, { x: 526, y: 8, w: 65, h: 119, ax: 33, dur: 1.00, bob: 0, step: true }, { x: 599, y: 8, w: 65, h: 117, ax: 34, dur: 1.00, bob: -1, step: true }],
+    hurt: [{ x: 672, y: 8, w: 80, h: 122, ax: 39 }],
+    jump: [{ x: 253, y: 8, w: 80, h: 115, ax: 38, img: 'jump' }],
+    fall: [{ x: 341, y: 8, w: 75, h: 105, ax: 40, img: 'jump' }],
+    land: [{ x: 424, y: 8, w: 70, h: 81, ax: 37, img: 'jump' }],
   },
   // Sakura
   female: {
-    idle: [{ x: 8, y: 8, w: 61, h: 109 }, { x: 77, y: 8, w: 61, h: 110 }],
-    walk: [{ x: 146, y: 8, w: 63, h: 110, dur: 1.25, bob: 0, step: true }, { x: 217, y: 8, w: 64, h: 111, dur: 0.80, bob: -1, step: false }, { x: 289, y: 8, w: 65, h: 109, dur: 1.25, bob: 0, step: true }, { x: 217, y: 8, w: 64, h: 111, dur: 0.80, bob: -1, step: false }],
-    hurt: [{ x: 362, y: 8, w: 78, h: 117 }],
-    jump: [{ x: 8, y: 8, w: 79, h: 109, img: 'jump' }],
-    fall: [{ x: 95, y: 8, w: 67, h: 106, img: 'jump' }],
-    land: [{ x: 170, y: 8, w: 75, h: 72, img: 'jump' }],
+    idle: [{ x: 8, y: 8, w: 61, h: 109, ax: 31 }, { x: 77, y: 8, w: 61, h: 110, ax: 31 }],
+    walk: [{ x: 146, y: 8, w: 63, h: 110, ax: 32, dur: 1.25, bob: 0, step: true }, { x: 217, y: 8, w: 64, h: 111, ax: 33, dur: 0.80, bob: -1, step: false }, { x: 289, y: 8, w: 65, h: 109, ax: 34, dur: 1.25, bob: 0, step: true }, { x: 217, y: 8, w: 64, h: 111, ax: 33, dur: 0.80, bob: -1, step: false }],
+    hurt: [{ x: 362, y: 8, w: 78, h: 117, ax: 41 }],
+    jump: [{ x: 8, y: 8, w: 79, h: 109, ax: 40, img: 'jump' }],
+    fall: [{ x: 95, y: 8, w: 67, h: 106, ax: 34, img: 'jump' }],
+    land: [{ x: 170, y: 8, w: 75, h: 72, ax: 44, img: 'jump' }],
   },
 };
 
@@ -49,7 +49,7 @@ function drawChibiFrame(ctx, charKey, animName, frameIdx, centerX, bottomY, flip
   const dh = f.h / 4;
   const px = Math.round(centerX * 4) / 4;
   const py = Math.round((bottomY + yOffset) * 4) / 4;
-  const ox = -Math.floor(f.w / 2) / 4;
+  const ox = -(f.ax != null ? f.ax : Math.floor(f.w / 2)) / 4; // centrado pela cabeça
   const squash = Math.abs(sx - 1) > 0.03 || Math.abs(sy - 1) > 0.03;
 
   ctx.save();

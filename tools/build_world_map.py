@@ -212,6 +212,20 @@ def line_mask(pts, w):
     return np.asarray(im).astype(bool)
 
 
+def stair_mask(a, b, w):
+    """Rua diagonal como escadinha limpa: pincel w x w seguindo a linha (cada passo encosta no anterior)."""
+    m = np.zeros((MH, MW), bool)
+    x0, y0, x1, y1 = a[0], a[1], b[0], b[1]
+    n = int(max(abs(x1 - x0), abs(y1 - y0)) * 2) + 1
+    off = w // 2
+    for i in range(n + 1):
+        t = i / n
+        x = int(round(x0 + (x1 - x0) * t)) - off
+        y = int(round(y0 + (y1 - y0) * t)) - off
+        m[max(0, y):max(0, y + w), max(0, x):max(0, x + w)] = True
+    return m
+
+
 def cluster(vals, tol=1.6):
     """Agrupa coordenadas próximas (pedaços da mesma rua) num valor só: a grade fica reta."""
     if not vals:
@@ -308,6 +322,8 @@ def build(lc):
         hw = tg.get('highway')
         if hw not in URBAN_ROADS and hw not in ('track', 'footway', 'path', 'pedestrian'):
             continue
+        if hw.endswith('_link'):
+            continue   # alças de acesso duplicadas viravam manchas de asfalto
         for a, b in zip(pts, pts[1:]):
             dx, dy = b[0] - a[0], b[1] - a[1]
             L = math.hypot(dx, dy)
@@ -325,17 +341,16 @@ def build(lc):
     def width(hw, a):
         if hw in ('footway', 'path', 'pedestrian'):
             return 1
-        if hw in ('primary', 'primary_link'):
-            return 3
-        if hw == 'secondary' and urban[min(MH - 1, max(0, int(a[1]))), min(MW - 1, max(0, int(a[0])))]:
-            return 3
         return 2
 
     road = np.zeros((MH, MW), np.uint8)   # 0 nada, 1 asfalto, 2 terra, 3 caminho
-    avenida = np.zeros((MH, MW), bool)    # Avenida Rio de Janeiro (ipês nas calçadas)
+    avenida = np.zeros((MH, MW), bool)    # Avenida Rio de Janeiro (comercial)
+    ipe_rua = np.zeros((MH, MW), bool)    # Rua Manoel Ribas (a "rua de cima" da avenida, cheia de ipês brancos)
+    IPE_STREET = 'Rua Manoel Ribas'
     for hw, name, kind, a, b in segs:
         w = width(hw, a)
-        before = road.copy() if name == 'Avenida Rio de Janeiro' else None
+        before = road.copy() if name in ('Avenida Rio de Janeiro', IPE_STREET) else None
+        target = avenida if name == 'Avenida Rio de Janeiro' else ipe_rua
         inside = urban[min(MH - 1, max(0, int(a[1]))), min(MW - 1, max(0, int(a[0])))]
         val = 3 if w == 1 else (1 if (hw in PAVED or inside) else 2)
         if kind == 'H':
@@ -351,15 +366,30 @@ def build(lc):
             ys0, ys1 = int(math.floor(y0 - w / 2)), int(math.ceil(y1 + w / 2))
             sl = road[max(0, ys0):max(0, ys1), max(0, c0):max(0, c0 + w)]
         else:
-            lm = line_mask([a, b], w + 1)
+            lm = stair_mask(a, b, w)
             sel = lm & ((road == 0) | (road > val))
             road[sel] = val
             if before is not None:
-                avenida |= lm
+                target |= lm
             continue
         np.copyto(sl, np.where((sl == 0) | (sl > val), val, sl))
         if before is not None:
-            avenida |= road != before
+            target |= road != before
+    # limpeza: buraquinhos entre ruas viram rua; pontas soltas e pedacinhos isolados somem
+    for val in (1, 2):
+        r = road == val
+        nb = sum(np.roll(np.roll(r, dy, 0), dx, 1).astype(int) for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        road[(road == 0) & (nb >= 3)] = val
+        for _ in range(2):
+            r = road == val
+            nb = sum(np.roll(np.roll(r, dy, 0), dx, 1).astype(int) for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+            road[r & (nb <= 1)] = 0
+        lab, n = ndi.label(road == val)
+        if n:
+            sizes = ndi.sum(road == val, lab, range(1, n + 1))
+            for i, sz in enumerate(sizes, start=1):
+                if sz < 8:
+                    road[lab == i] = 0
     tiles[road == 1] = T['ROAD']
     tiles[road == 2] = T['DIRT']
     tiles[(road == 3) & ~np.isin(tiles, [T['WATER'], T['RIVER']])] = T['PATH']
@@ -369,6 +399,13 @@ def build(lc):
     near = ndi.binary_dilation(isroad, structure=np.ones((3, 3)))
     side = near & ~isroad & urban & np.isin(tiles, [T['GRASS'], T['MEADOW']])
     tiles[side] = T['SIDEWALK']
+    sw = tiles == T['SIDEWALK']
+    lab, n = ndi.label(sw)
+    if n:
+        sizes = ndi.sum(sw, lab, range(1, n + 1))
+        for i, sz in enumerate(sizes, start=1):
+            if sz <= 4:
+                tiles[lab == i] = T['ROAD']
 
     P = {k: tile_of(*v) for k, v in POIS.items()}
 
@@ -447,6 +484,25 @@ def build(lc):
         upper = wys < midy - 1
         P['torii'] = (int(round(wxs[upper].mean())), int(round(wys[upper].mean()))) if upper.any() else (lix, liy)
         landmark |= ndi.binary_dilation(lab_w == wid, iterations=2)
+        lake = lab_w == wid
+        P['lake_box'] = (int(wxs.min()), int(wys.min()), int(wxs.max()), int(wys.max()))
+        P['bridge_y'] = (midy, midy)
+        # calçadão em volta do lago (no lugar da areia), como nas fotos 24 e 27
+        ring = ndi.binary_dilation(lake, iterations=1) & ~lake & (tiles == T['SAND'])
+        tiles[ring] = T['PATH']
+    # área do parque (contorno do OSM, sem ruas e sem o lago): o norte do lago recebe os equipamentos
+    for tg, pts in ways:
+        if tg.get('name') == 'Parque Ikeda' and len(pts) > 2:
+            pk = poly_mask(pts) & ~np.isin(tiles, [T['ROAD'], T['WATER'], T['RIVER']])
+            pys, pxs = np.where(pk)
+            if len(pxs):
+                top = P.get('lake_box', (0, MH, 0, MH))[1]
+                north = pk & (yy < top - 2)
+                nys, nxs = np.where(north)
+                if len(nxs):
+                    P['park_north'] = (int(nxs.min()), int(nys.min()), int(nxs.max()), int(nys.max()))
+                    tiles[north] = T['MEADOW']
+                landmark |= pk
 
     def fit(key, hw, depth, r=14):
         """Move o ponto para o lugar mais próximo onde o prédio (2*hw+1 tiles de largura, depth de fundo
@@ -642,9 +698,16 @@ def build(lc):
             cyy, cxx = ndi.center_of_mass(lab[sl] == i)
             farms.append([int(sl[1].start + cxx), int(sl[0].start + cyy)])
 
-    # ipês nas calçadas da Avenida Rio de Janeiro
-    av_side = ndi.binary_dilation(avenida, structure=np.ones((3, 3))) & (tiles == T['SIDEWALK'])
-    ipes = [[int(x), int(y)] for y, x in np.argwhere(av_side) if (x + y) % 4 == 0]
+    # ipês brancos nas calçadas da Rua Manoel Ribas (fotos: rua toda branca na florada)
+    ipe_side = ndi.binary_dilation(ipe_rua & (tiles == T['ROAD']), structure=np.ones((3, 3))) & (tiles == T['SIDEWALK'])
+    ipes = [[int(x), int(y)] for y, x in np.argwhere(ipe_side) if y % 2 == 0]
+    # faixa da avenida, linha a linha, para as lojas
+    av_rows = []
+    avr = avenida & (tiles == T['ROAD']) & urban
+    for y in range(MH):
+        xs_ = np.nonzero(avr[y])[0]
+        if len(xs_):
+            av_rows.append([int(y), int(xs_.min()), int(xs_.max())])
     ays, axs = np.where(avenida & urban)
     av_box = [int(axs.min()), int(ays.min()), int(axs.max()), int(ays.max())] if len(axs) else None
     # entrada da cidade: ponta sul da avenida
@@ -670,11 +733,11 @@ def build(lc):
         if best:
             fields[name] = {'at': best[1], 'box': [int(v) for v in best[2]]}
 
-    write_js(tiles, P, blocks, home, lamps, farms, urban, ipes, av_box, fields)
+    write_js(tiles, P, blocks, home, lamps, farms, urban, ipes, av_box, fields, av_rows)
     preview(tiles, P)
 
 
-def write_js(tiles, P, blocks, home, lamps, farms, urban, ipes, av_box, fields):
+def write_js(tiles, P, blocks, home, lamps, farms, urban, ipes, av_box, fields, av_rows):
     flat = tiles.ravel()
     rle = bytearray()
     i = 0
@@ -686,7 +749,7 @@ def write_js(tiles, P, blocks, home, lamps, farms, urban, ipes, av_box, fields):
         i = j
     b64 = base64.b64encode(bytes(rle)).decode()
     ys, xs = np.where(urban)
-    poi = {k: [int(v[0]), int(v[1])] for k, v in P.items() if k != 'praca_box'}
+    poi = {k: [int(c) for c in v] for k, v in P.items() if k != 'praca_box'}
     with open(OUT, 'w', encoding='utf8') as f:
         f.write("'use strict';\n")
         f.write('// GERADO por tools/build_world_map.py a partir da geografia real de Assaí (não edite à mão).\n')
@@ -700,7 +763,8 @@ def write_js(tiles, P, blocks, home, lamps, farms, urban, ipes, av_box, fields):
         f.write(f'const WORLD_BLOCKS = {json.dumps(blocks)};\n')
         f.write(f'const WORLD_LAMPS = {json.dumps(lamps)};\n')
         f.write(f'const WORLD_FARMS = {json.dumps(farms)};\n')
-        f.write(f'const WORLD_IPES = {json.dumps(ipes)};\n')
+        f.write(f'const WORLD_IPES = {json.dumps(ipes)}; // ipês brancos da Rua Manoel Ribas\n')
+        f.write(f'const WORLD_AV_ROWS = {json.dumps(av_rows)}; // [y, x0, x1] do asfalto da Av. Rio de Janeiro\n')
         f.write(f'const WORLD_AVENIDA = {json.dumps(av_box)};\n')
         f.write(f'const WORLD_FIELDS = {json.dumps(fields)};\n')
         f.write(f"const WORLD_MAP_RLE = '{b64}';\n")
@@ -719,7 +783,7 @@ def preview(tiles, P):
     from PIL import ImageDraw
     d = ImageDraw.Draw(im)
     for k, v in P.items():
-        if k == 'praca_box':
+        if len(v) != 2:
             continue
         x, y = v
         d.rectangle([x * 2 - 3, y * 2 - 3, x * 2 + 3, y * 2 + 3], outline='#ff00ff')

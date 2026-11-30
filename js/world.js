@@ -181,6 +181,7 @@ const World = (() => {
     if (talk) closeTalk(false);
     talkNpc = null;
     showMap = false;
+    $('place-modal').classList.add('hidden');
     save();
     viewing = false;
     pendingStart = false;
@@ -783,7 +784,7 @@ const World = (() => {
     }
     if (state === 'worldmap') {
       const m = keys.KeyM || keys.Escape;
-      if (m && !mapHeld) { state = 'world'; showMap = false; }
+      if (m && !mapHeld) closeMap();
       mapHeld = !!m;
       return;
     }
@@ -808,10 +809,94 @@ const World = (() => {
     if (++autosave > 60 * 30) { autosave = 0; save(); }
   }
 
-  function openMap() {
-    if (state !== 'world') return;
-    state = 'worldmap'; showMap = true; mapHeld = true;
+  // ================= Mapa do município e Pontos turísticos (janela HTML, clicável) =================
+  // Fotos dos pontos (assets/places). Lugares sem foto mostram um recorte do próprio mapa do jogo.
+  const PLACE_PHOTOS = { memorial: 'memorial', praca: 'praca', shoshinji: 'shoshinji', tenrikyo: 'tenrikyo', parque: 'parque', esportes: 'esportes', ipes: 'ipes' };
+  const PLACE_ORDER = ['memorial', 'praca', 'shoshinji', 'parque', 'ipes', 'avenida', 'esportes', 'valedosol', 'tenrikyo', 'nitirem', 'kato', 'felix', 'ballarini', 'suculentas', 'kobo', 'mata', 'tibagi'];
+  let placeTab = 'map';
+  function placeZones() { return PLACE_ORDER.map((id) => zones.find((z) => z.id === id)).filter(Boolean); }
+  function zoneSpot(z) {
+    const stop = z.bus && objects.find((o) => o.k === 'busstop' && o.stop === z.bus);
+    if (stop) return [stop.x, stop.y + 12];
+    const cx = Math.round((z.x0 + z.x1) / 2), cy = Math.round((z.y0 + z.y1) / 2);
+    for (let d = 0; d < 20; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
+      const x = cx + dx, y = cy + dy, tt = mget(x, y);
+      if (!WT_SOLID.has(tt) && !reserved[y * MW + x]) return [x * TILE + 8, (y + 1) * TILE - 2];
+    }
+    return [cx * TILE + 8, (cy + 1) * TILE - 2];
+  }
+  function teleportZone(z) {
+    closeMap();
     Audio8.sfx.select();
+    fadeTo(() => {
+      [pl.x, pl.y] = zoneSpot(z); pl.dir = 0;
+      for (const n of npcs) if (n.follow) { n.x = pl.x - 10; n.y = pl.y; }
+      trail = [];
+      snapCam();
+      save();
+    });
+  }
+  function zoneThumb(z) {
+    if (!miniCanvas) buildMini();
+    const c = document.createElement('canvas');
+    const w = Math.max(24, z.x1 - z.x0 + 8), h = Math.max(15, Math.round(w * 0.62));
+    c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    g.drawImage(miniCanvas, Math.round((z.x0 + z.x1) / 2 - w / 2), Math.round((z.y0 + z.y1) / 2 - h / 2), w, h, 0, 0, w, h);
+    return c.toDataURL();
+  }
+  function renderPlaces() {
+    if (!miniCanvas) buildMini();
+    const list = placeZones();
+    // mapa
+    const img = $('pm-map-img');
+    if (!img.dataset.ready) { img.src = miniCanvas.toDataURL(); img.dataset.ready = '1'; $('pm-map').style.setProperty('--map-ratio', (MW / MH).toFixed(4)); }
+    const mk = $('pm-markers');
+    mk.innerHTML = '';
+    for (const z of list) {
+      const b = document.createElement('button');
+      b.className = 'pm-marker' + (S.found[z.id] ? '' : ' unknown');
+      b.style.left = (((z.x0 + z.x1) / 2) / MW * 100).toFixed(2) + '%';
+      b.style.top = (((z.y0 + z.y1) / 2) / MH * 100).toFixed(2) + '%';
+      b.innerHTML = `<span class="pm-dot"></span><span class="pm-label">${z.short || z.name}</span>`;
+      b.title = z.name;
+      b.addEventListener('click', (e) => { e.stopPropagation(); teleportZone(z); });
+      mk.appendChild(b);
+    }
+    const me = document.createElement('div');
+    me.className = 'pm-me';
+    me.style.left = (pl.x / TILE / MW * 100).toFixed(2) + '%';
+    me.style.top = (pl.y / TILE / MH * 100).toFixed(2) + '%';
+    mk.appendChild(me);
+    // cartões
+    const ul = $('pm-list');
+    ul.innerHTML = '';
+    for (const z of list) {
+      const card = document.createElement('button');
+      card.className = 'pm-card';
+      const photo = PLACE_PHOTOS[z.id] ? `assets/places/${PLACE_PHOTOS[z.id]}.jpg?v=35` : zoneThumb(z);
+      card.innerHTML = `<img class="pm-photo${PLACE_PHOTOS[z.id] ? '' : ' pixel'}" src="${photo}" alt="" loading="lazy"><span class="pm-name">${z.name}</span><span class="pm-go">${t('w_go_there')}</span>`;
+      card.addEventListener('click', () => teleportZone(z));
+      ul.appendChild(card);
+    }
+    $('pm-tab-map').classList.toggle('active', placeTab === 'map');
+    $('pm-tab-list').classList.toggle('active', placeTab === 'list');
+    $('pm-map').classList.toggle('hidden', placeTab !== 'map');
+    ul.classList.toggle('hidden', placeTab !== 'list');
+  }
+  function openMap(tab) {
+    if (state !== 'world') return;
+    placeTab = tab || 'map';
+    state = 'worldmap'; showMap = false; mapHeld = true;
+    renderPlaces();
+    $('place-modal').classList.remove('hidden');
+    Audio8.sfx.select();
+  }
+  function closeMap() {
+    $('place-modal').classList.add('hidden');
+    if (state === 'worldmap') state = 'world';
+    showMap = false;
   }
 
   function follow() {
@@ -1043,7 +1128,7 @@ const World = (() => {
     const g = miniCanvas.getContext('2d');
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { g.fillStyle = WT_MINI[mget(x, y)]; g.fillRect(x, y, 1, 1); }
     for (const o of objects) {
-      if (o.k === 'house' || o.k === 'farmhouse') { g.fillStyle = o.k === 'house' && o.home ? '#0055a4' : '#c2563a'; const b = o.kind.box(o); g.fillRect(Math.floor(b[0] / TILE), Math.floor(b[1] / TILE), Math.max(1, Math.round(b[2] / TILE)), Math.max(1, Math.round(b[3] / TILE))); }
+      if (o.k === 'house' || o.k === 'farmhouse' || o.k === 'shop') { g.fillStyle = o.k === 'shop' ? '#9ca3af' : (o.k === 'house' && o.home ? '#0055a4' : '#c2563a'); const b = o.kind.box(o); g.fillRect(Math.floor(b[0] / TILE), Math.floor(b[1] / TILE), Math.max(1, Math.round(b[2] / TILE)), Math.max(1, Math.round(b[3] / TILE))); }
       else if (['castle', 'church', 'shoshinji', 'tenrikyo', 'ceep'].includes(o.k)) { g.fillStyle = '#f8fafc'; const b = o.kind.box(o); g.fillRect(Math.floor(b[0] / TILE), Math.floor(b[1] / TILE), Math.round(b[2] / TILE), Math.max(1, Math.round(b[3] / TILE))); }
     }
   }
@@ -1092,9 +1177,12 @@ const World = (() => {
     }
   });
   $('btn-dialogue-ok').addEventListener('click', () => { if (state === 'talk') advance(); });
-  $('btn-map').addEventListener('click', () => { if (state === 'world') openMap(); else if (state === 'worldmap') { state = 'world'; showMap = false; } });
+  $('btn-map').addEventListener('click', () => { if (state === 'world') openMap('map'); else if (state === 'worldmap') closeMap(); });
+  $('btn-places').addEventListener('click', () => { if (state === 'world') openMap('list'); else if (state === 'worldmap') closeMap(); });
+  $('pm-tab-map').addEventListener('click', () => { placeTab = 'map'; renderPlaces(); });
+  $('pm-tab-list').addEventListener('click', () => { placeTab = 'list'; renderPlaces(); });
+  $('pm-close').addEventListener('click', () => closeMap());
   $('btn-wpause').addEventListener('click', () => togglePause());
-  canvas.addEventListener('pointerdown', () => { if (state === 'worldmap') { state = 'world'; showMap = false; } });
   bindTouch($('wbtn-up'), 'ArrowUp');
   bindTouch($('wbtn-down'), 'ArrowDown');
   bindTouch($('wbtn-left'), 'ArrowLeft');

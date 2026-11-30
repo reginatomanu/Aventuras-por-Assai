@@ -59,11 +59,18 @@ WALK_META = [
 ]
 # Regra: so usar quadros que NAO encostam em nenhum vizinho na sheet original.
 # (Os idle 1 e 2 do José se sobrepoem na aba do chapeu: a parte de baixo nao existe na imagem.)
+# José alterna só dois quadros de passada: ritmo igual nos dois, senão parece mancar
+WALK_META_TWO = [
+    dict(dur=1.0, bob=0, step=True),
+    dict(dur=1.0, bob=-1, step=True),
+    dict(dur=1.0, bob=0, step=True),
+    dict(dur=1.0, bob=-1, step=True),
+]
 USE = {
     # anim: (arquivo, trecho da sheet original, quadros)
     'male': {
         'idle': ('main', 'idle', [0]),
-        'walk': ('main', 'walk', [0, 1, 2, 1]),
+        'walk': ('main', 'walk', [1, 2, 1, 2]),  # só os quadros de lado (o 1º está de frente e fazia ele "rebolar")
         'hurt': ('main', 'hurt', [0]),
         'jump': ('jump', 'jump', [0]),   # subindo
         'fall': ('jump', 'fall', [0]),   # descendo
@@ -328,9 +335,15 @@ def main():
             items = []
             for j, (sheet, pid) in enumerate(ids):
                 x, y, w, h = rects[sheet][pid]
-                extra = f", img: '{sheet}'" if sheet != 'main' else ''
+                # âncora horizontal = centro da cabeça (40% de cima). Centralizar pela cabeça, e não pela caixa
+                # do quadro, evita que o personagem "rebole" quando braços e pernas mudam a largura do quadro.
+                arr = packed[sheet][pid]
+                top = arr[:max(1, int(h * 0.4)), :, 3] > 0
+                ax = int(round(np.nonzero(top)[1].mean())) if top.any() else w // 2
+                extra = f", ax: {ax}"
+                extra += f", img: '{sheet}'" if sheet != 'main' else ''
                 if name == 'walk':
-                    m = WALK_META[j]
+                    m = (WALK_META_TWO if ch == 'male' else WALK_META)[j]
                     extra += f", dur: {m['dur']:.2f}, bob: {m['bob']}, step: {json.dumps(m['step'])}"
                 items.append(f'{{ x: {x}, y: {y}, w: {w}, h: {h}{extra} }}')
             lines.append(f'    {name}: [' + ', '.join(items) + '],')

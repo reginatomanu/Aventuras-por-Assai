@@ -78,25 +78,82 @@ function buildAssaiMap(m) {
   put('plant', sx - 5, sy + 2, { id: 'p1' }, is(T.GARDEN)); put('plant', sx - 4, sy + 4, { id: 'p2' }, is(T.GARDEN)); put('plant', sx + 5, sy + 4, { id: 'p3' }, is(T.GARDEN));
   tree(sx - 5, sy - 2, 'sakura', is(T.GARDEN)); tree(sx + 5, sy - 2, 'green', is(T.GARDEN));
 
-  // =================== Parque Mitsuo Ikeda ("Zerinho"): lago com torii na água ===================
+  // =================== Parque Mitsuo Ikeda ("Zerinho") — fotos 24 a 31 ===================
+  // Lago com o torii vermelho dentro d'água e a ponte de concreto atravessando, calçadão em volta com
+  // postes vermelhos e pequenos toriis, e ao norte do lago: campinho, meia quadra de basquete,
+  // campo de malha, pista de skate e parquinho.
   const [lx, ly] = P.lagoikeda;
-  const shore = ring(lx, ly, 11, (x, y) => land(m.get(x, y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => isWaterT(m.get(x + a, y + b))));
   m.obj('torii', P.torii[0], P.torii[1], {});
-  for (const [x, y] of spread(shore, 5)) put('toro', x, y);
+  if (P.lake_box) {
+    const [lx0, ly0, lx1, ly1] = P.lake_box, by = P.bridge_y[0];
+    m.decal(lx0 - 1, by, lx1 + 1, by, 'bridge');
+    // calçadão: pequenos toriis e postes vermelhos
+    const walk = ring(Math.round((lx0 + lx1) / 2), Math.round((ly0 + ly1) / 2), Math.max(lx1 - lx0, ly1 - ly0), (x, y) => m.get(x, y) === T.PATH);
+    spread(walk.filter(([x, y]) => y !== by), 4).forEach(([x, y]) => { if (m.isFree(x, y)) m.obj('minitorii', x, y); });
+    spread(walk.filter(([x, y]) => y !== by), 14).forEach(([x, y]) => { if (m.isFree(x, y)) m.obj('redpost', x, y); });
+  }
+  const shore = ring(lx, ly, 14, (x, y) => land(m.get(x, y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isWaterT(m.get(x + dx, y + dy))));
   WORLD_TRASH.length = 0;
   for (const [x, y] of spread(shore.slice(2), 6)) WORLD_TRASH.push(near(x, y));
   const [ix, iy] = P.ikeda;
-  const parkLawn = ring(ix, iy, 12, (x, y) => m.get(x, y) === T.MEADOW);
-  const ipeTypes = ['ipe-amarelo', 'ipe-branco', 'ipe-rosa', 'sakura', 'green'];
-  spread(parkLawn, 9).forEach(([x, y], i) => tree(x, y, ipeTypes[i % ipeTypes.length], is(T.MEADOW)));
+  if (P.park_north) {
+    // área livre (gramado) ao norte do lago
+    const [nx0, ny0, nx1, ny1] = P.park_north;
+    let gx0 = 1e9, gy0 = 1e9, gx1 = -1, gy1 = -1;
+    for (let y = ny0; y <= ny1; y++) for (let x = nx0; x <= nx1; x++) {
+      if (m.get(x, y) !== T.MEADOW && m.get(x, y) !== T.GRASS && m.get(x, y) !== T.COURT && m.get(x, y) !== T.PITCH) continue;
+      gx0 = Math.min(gx0, x); gx1 = Math.max(gx1, x); gy0 = Math.min(gy0, y); gy1 = Math.max(gy1, y);
+    }
+    const W = gx1 - gx0 + 1, H = gy1 - gy0 + 1;
+    if (W >= 8 && H >= 12) {
+      m.rect(gx0, gy0, gx1, gy1, T.MEADOW);
+      // campinho de futebol (grama sintética)
+      m.rect(gx0, gy0, gx1, gy0 + 5, T.PITCH); m.decal(gx0, gy0, gx1, gy0 + 5, 'pitch');
+      m.obj('goal', gx0, gy0 + 3, { flip: false }); m.obj('goal', gx1, gy0 + 3, { flip: true });
+      // meia quadra de basquete e campo de malha
+      const half = Math.floor(W / 2);
+      m.rect(gx0, gy0 + 7, gx0 + half - 2, gy0 + 9, T.COURT); m.decal(gx0, gy0 + 7, gx0 + half - 2, gy0 + 9, 'halfcourt');
+      m.obj('hoop', gx0, gy0 + 9);
+      m.decal(gx0 + half, gy0 + 7, gx1, gy0 + 9, 'malhablue');
+      // pista de skate e parquinho
+      m.rect(gx0, gy0 + 11, gx0 + half, Math.min(gy1, gy0 + 15), T.PLAZA); m.decal(gx0, gy0 + 11, gx0 + half, Math.min(gy1, gy0 + 15), 'skate');
+      m.obj('playground', gx0 + half + Math.floor((W - half) / 2) + 1, Math.min(gy1, gy0 + 15));
+    }
+  }
+  const parkLawn = ring(ix, iy, 14, (x, y) => m.get(x, y) === T.MEADOW);
+  const ipeTypes = ['ipe-branco', 'ipe-branco', 'green', 'ipe-amarelo', 'green'];
+  spread(parkLawn, 10).forEach(([x, y], i) => tree(x, y, ipeTypes[i % ipeTypes.length], is(T.MEADOW)));
   put('bench', ix - 2, iy + 3, {}, is(T.MEADOW, T.PATH)); put('bench', ix + 3, iy + 2, {}, is(T.MEADOW, T.PATH));
   put('bin', ix, iy + 4, { id: 'bin_parque' }, is(T.MEADOW, T.PATH, T.SAND));
   put('plaque', ix + 2, iy + 4, { id: 'pl_ikeda' }, is(T.MEADOW, T.PATH, T.SAND));
   put('portal', ix - 4, iy + 5, { stage: 2, label: 'FASE 1-2' }, is(T.MEADOW));
   put('busstop', P.rodoviaria[0], P.rodoviaria[1], { stop: 'parque' }, sidewalk);
 
-  // =================== Avenida Rio de Janeiro: ipês nas calçadas ===================
-  WORLD_IPES.forEach(([x, y], i) => { if (m.isFree(x, y) && m.get(x, y) === T.SIDEWALK) m.obj('tree', x, y, { type: ipeTypes[i % 4] }); });
+  // =================== Avenida Rio de Janeiro: comércio dos dois lados ===================
+  // As lojas ocupam a primeira faixa de cada quarteirão encostada na calçada da avenida (antes das casas).
+  const freeRect = (x0, y0, x1, y1) => {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (m.get(x, y) !== T.GRASS || !m.isFree(x, y)) return false;
+    return true;
+  };
+  let shopSeed = 7;
+  const rowsBy = new Map(WORLD_AV_ROWS.map(([y, x0, x1]) => [y, [x0, x1]]));
+  for (const side of [-1, 1]) {
+    let y = WORLD_AV_ROWS.length ? WORLD_AV_ROWS[0][0] : 0;
+    const yEnd = WORLD_AV_ROWS.length ? WORLD_AV_ROWS[WORLD_AV_ROWS.length - 1][0] : -1;
+    while (y <= yEnd) {
+      const r = rowsBy.get(y);
+      if (!r) { y++; continue; }
+      const w = 4 + (shopSeed % 2);
+      // fachada encostada na calçada: lado oeste termina 2 tiles antes do asfalto, leste começa 2 depois
+      const x0 = side < 0 ? r[0] - 1 - w : r[1] + 2;
+      if (freeRect(x0, y - 2, x0 + w - 1, y)) {
+        m.obj('shop', x0, y, { w, seed: shopSeed++ });
+        y += 3;
+      } else y++;
+    }
+  }
+  // =================== Rua Manoel Ribas: ipês brancos dos dois lados ===================
+  WORLD_IPES.forEach(([x, y]) => { if (m.isFree(x, y) && m.get(x, y) === T.SIDEWALK) m.obj('tree', x, y, { type: 'ipe-branco' }); });
   put('portal', P.entrada[0], P.entrada[1], { stage: 1, label: 'FASE 1-1' }, sidewalk);
   put('plaque', P.entrada[0] + 2, P.entrada[1], { id: 'pl_bemvindo' }, sidewalk);
 
@@ -193,8 +250,12 @@ function buildAssaiMap(m) {
   zone('memorial', 'Memorial da Imigração Japonesa', mx, my, 10, 9, { main: true, short: 'CASTELO', bus: 'memorial' });
   zone('praca', 'Praça da Matriz', px, py, 9, 8, { main: true, short: 'MATRIZ', bus: 'praca' });
   zone('shoshinji', 'Templo Budista Shoshinji', sx, sy, 6, 5, { main: true, short: 'TEMPLO' });
-  zone('parque', 'Parque Mitsuo Ikeda', ix, iy, 13, 13, { main: true, short: 'IKEDA', bus: 'parque' });
-  zone('esportes', 'Parque do Bairro Eldorado', ex, ey, 8, 7, { main: true });
+  {
+    const bx = [P.lake_box, P.park_north].filter(Boolean);
+    if (bx.length) m.zone('parque', 'Parque Mitsuo Ikeda', Math.min(...bx.map((b) => b[0])) - 2, Math.min(...bx.map((b) => b[1])) - 1, Math.max(...bx.map((b) => b[2])) + 2, Math.max(...bx.map((b) => b[3])) + 2, { main: true, short: 'IKEDA', bus: 'parque' });
+    else zone('parque', 'Parque Mitsuo Ikeda', ix, iy, 13, 13, { main: true, short: 'IKEDA', bus: 'parque' });
+  }
+  zone('esportes', 'Parque do Bairro Eldorado', ex, ey, 8, 7, { main: true, short: 'ELDORADO' });
   zone('valedosol', 'Colégio e Agência Vale do Sol', vx, vy, 11, 6, { main: true, short: 'VALE DO SOL', bus: 'valedosol' });
   zone('tenrikyo', 'Igreja Tenrikyo Três Barras', tx, ty, 8, 6, { main: true, short: 'TENRIKYO', bus: 'tenrikyo' });
   zone('nitirem', 'Templo Budista Nitirem', nx, ny, 8, 6, { short: 'NITIREM' });
@@ -208,7 +269,11 @@ function buildAssaiMap(m) {
   if (F.algodao) m.zone('algodao', 'Lavouras de Algodão', ...F.algodao.box, { short: 'ALGODAO' });
   if (F.cafe) m.zone('cafe', 'Cafezais', ...F.cafe.box, { short: 'CAFE' });
   if (F.soja) m.zone('soja', 'Plantações de Soja', ...F.soja.box, { short: 'SOJA' });
-  if (WORLD_AVENIDA) m.zone('avenida', 'Avenida Rio de Janeiro', ...WORLD_AVENIDA, {});
+  if (WORLD_IPES.length) {
+    const xs = WORLD_IPES.map((p) => p[0]), ys = WORLD_IPES.map((p) => p[1]);
+    m.zone('ipes', 'Rua Manoel Ribas (ipês brancos)', Math.min(...xs) - 1, Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys), { short: 'IPES BRANCOS' });
+  }
+  if (WORLD_AVENIDA) m.zone('avenida', 'Avenida Rio de Janeiro', ...WORLD_AVENIDA, { short: 'AV. RIO DE JANEIRO' });
   m.zone('centro', 'Centro de Assaí', ...WORLD_CITY, {});
   m.zone('rural', 'Zona Rural de Assaí', 0, 0, WORLD_MW - 1, WORLD_MH - 1, {});
 
@@ -292,7 +357,7 @@ const WORLD_PLAQUES = {
   pl_memorial: ['MEMORIAL DA IMIGRAÇÃO JAPONESA', 'Inaugurado em maio de 2018, no ponto mais alto do município. Quatro andares inspirados no castelo de Himeji, no Japão, com vista de 360° da cidade.', 'Abre de terça a domingo, das 9h às 17h. Aqui também fica a Secretaria de Cultura e Turismo.'],
   pl_matriz: ['IGREJA MATRIZ SÃO JOSÉ', 'O coração da cidade, na praça arborizada. Repare nos vitrais bem cuidados!', 'Aberta todos os dias, das 7h às 19h. Tem as festividades do padroeiro São José.'],
   pl_shoshinji: ['TEMPLO BUDISTA SHOSHINJI', 'Inaugurado em 13 de outubro de 1948, todo em madeira, construído com a ajuda dos fiéis.', 'É o templo budista em atividade mais antigo do Paraná. Visitas aos sábados e domingos, das 9h às 16h, com agendamento.'],
-  pl_ikeda: ['PARQUE MITSUO IKEDA', 'A principal área verde da cidade: lago, pistas de caminhada, quadras e as tradicionais canchas de malha.', 'Aberto todos os dias, das 6h às 21h.'],
+  pl_ikeda: ['PARQUE MITSUO IKEDA (ZERINHO)', 'Lago com o torii vermelho e a ponte, calçadão de caminhada, parquinho, pista de skate, meia quadra de basquete, campinho de futebol e o campo de malha.', 'Aberto todos os dias, das 6h às 21h.'],
   pl_bemvindo: ['BEM-VINDO A ASSAÍ!', 'Assaí foi fundada em 1932 por imigrantes japoneses, com a colonizadora BRATAC. O município foi instalado em 28 de janeiro de 1944.', 'Censo 2022: 13.797 habitantes. Cuidar de pessoas é o nosso lema!'],
   pl_valedosol: ['AGÊNCIA DE INOVAÇÃO VALE DO SOL', 'Agência de Inovação e Transformação Digital de Assaí, no Colégio Estadual de Educação Profissional.', 'Assaí é reconhecida como Comunidade Inteligente: tecnologia para cuidar das pessoas.'],
   pl_nitirem: ['TEMPLO BUDISTA NITIREM CHU JIONIM', 'Templo budista na saída noroeste da cidade, com telhado em curva da arquitetura japonesa.', 'Mais um sinal da forte presença da comunidade nipo-brasileira em Assaí.'],

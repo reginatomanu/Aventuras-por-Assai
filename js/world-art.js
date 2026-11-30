@@ -104,8 +104,12 @@ function drawWorldTile(g, get, tx, ty, px, py) {
       if (!roadLf) { wr(g, '#d6d3cd', px, py, 1, 16); wr(g, '#3f454e', px + 1, py, 1, 16); }
       if (!roadRt) { wr(g, '#3f454e', px + 14, py, 1, 16); wr(g, '#d6d3cd', px + 15, py, 1, 16); }
       if (t === WT.ROAD) {
-        if (roadLf && roadRt && (roadUp !== roadDn) && roadUp && tx % 2 === 0) wr(g, '#f1f5f9', px + 4, py, 8, 1);
-        if (roadUp && roadDn && (roadLf !== roadRt) && roadLf && ty % 2 === 0) wr(g, '#f1f5f9', px, py + 4, 1, 8);
+        // faixa central só onde a rua é reta e tem exatamente 2 tiles de largura (nunca em diagonal ou cruzamento)
+        const R = (x, y) => isRoadT(get(x, y));
+        const hMid = (x) => R(x, ty) && R(x, ty - 1) && !R(x, ty - 2) && !R(x, ty + 1);
+        const vMid = (y) => R(tx, y) && R(tx - 1, y) && !R(tx - 2, y) && !R(tx + 1, y);
+        if (tx % 2 === 0 && hMid(tx - 1) && hMid(tx) && hMid(tx + 1)) wr(g, '#f1f5f9', px + 4, py, 8, 1);
+        if (ty % 2 === 0 && vMid(ty - 1) && vMid(ty) && vMid(ty + 1)) wr(g, '#f1f5f9', px, py + 4, 1, 8);
       } else if (t === WT.CROSS_H) {
         for (let i = 0; i < 4; i++) wr(g, '#eef2f6', px + 1 + i * 4, py + 1, 2, 14);
       } else {
@@ -290,6 +294,50 @@ const DECAL_DRAW = {
     g.fillStyle = '#f1f5f9';
     for (let i = 0; i <= d.w; i += 20) g.fillRect(d.x + i, d.y, 1, d.h);
   },
+  halfcourt(g, d) { // meia quadra de basquete (piso verde e vermelho, como na foto 31)
+    const { x, y, w, h } = d;
+    g.fillStyle = '#2f8a5b'; g.fillRect(x + 1, y + 1, w - 2, h - 2);
+    g.fillStyle = '#b4433a'; g.fillRect(x + 2, y + Math.floor(h / 2) - 6, w - 18, 12);
+    g.fillStyle = '#f8fafc';
+    g.fillRect(x + 1, y + 1, w - 2, 1); g.fillRect(x + 1, y + h - 2, w - 2, 1); g.fillRect(x + 1, y + 1, 1, h - 2); g.fillRect(x + w - 2, y + 1, 1, h - 2);
+    g.fillRect(x + w - 20, y + Math.floor(h / 2) - 7, 1, 14);
+    pxCircle(g, x + w - 20, y + Math.floor(h / 2), 7, '#f8fafc'); pxCircle(g, x + w - 20, y + Math.floor(h / 2), 6, '#2f8a5b');
+    g.fillStyle = '#b4433a'; g.fillRect(x + 2, y + Math.floor(h / 2) - 6, w - 22, 12);
+    g.fillStyle = '#1d4ed8'; g.fillRect(x, y, w, 1); g.fillRect(x, y + h - 1, w, 1);
+  },
+  malhablue(g, d) { // campo de malha com mureta azul (foto 31)
+    const { x, y, w, h } = d;
+    g.fillStyle = '#1d4ed8'; g.fillRect(x, y + 2, w, h - 4);
+    g.fillStyle = '#e9d6a8'; g.fillRect(x + 2, y + 4, w - 4, h - 8);
+    for (let i = x + 6; i < x + w - 4; i += 5) { g.fillStyle = '#d4bd8a'; g.fillRect(i, y + 6, 2, h - 12); }
+    g.fillStyle = '#7c5a32'; g.fillRect(x + 5, y + Math.floor(h / 2) - 1, 2, 3); g.fillRect(x + w - 7, y + Math.floor(h / 2) - 1, 2, 3);
+    g.fillStyle = '#f8fafc'; g.fillRect(x + 4, y + Math.floor(h / 2), 1, 1); g.fillRect(x + w - 5, y + Math.floor(h / 2), 1, 1);
+  },
+  skate(g, d) { // pista de skate de concreto com rampas, caixotes laranja e corrimãos (foto 30)
+    const { x, y, w, h } = d;
+    g.fillStyle = '#8b9098'; g.fillRect(x, y, w, h);
+    g.fillStyle = '#9ca1a9'; g.fillRect(x + 2, y + 2, w - 4, h - 4);
+    for (let r = y + 6; r < y + h; r += 12) { g.fillStyle = '#7f858d'; g.fillRect(x + 2, r, w - 4, 1); }
+    // rampa (quarter) no fundo
+    for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#b2b7be' : '#a7acb4'; g.fillRect(x + 3, y + 3 + i, w - 6, 1); }
+    g.fillStyle = '#d06a2c'; g.fillRect(x + 3, y + 11, w - 6, 2);
+    // caixotes laranja e corrimão
+    g.fillStyle = '#d06a2c'; g.fillRect(x + 6, y + h - 16, 14, 5); g.fillRect(x + w - 22, y + h - 26, 12, 5);
+    g.fillStyle = '#707780'; g.fillRect(x + 6, y + h - 17, 14, 1); g.fillRect(x + w - 22, y + h - 27, 12, 1);
+    g.fillStyle = '#1f2937'; g.fillRect(x + 8, y + h - 30, 22, 1); g.fillRect(x + 9, y + h - 30, 1, 4); g.fillRect(x + 28, y + h - 30, 1, 4);
+    // pirâmide central
+    for (let i = 0; i < 6; i++) { g.fillStyle = '#b8bcc3'; g.fillRect(x + Math.floor(w / 2) - 10 + i, y + Math.floor(h / 2) - 3 + i, 20 - i * 2, 1); }
+    g.fillStyle = '#c0c6cd'; g.fillRect(x, y, w, 1); g.fillRect(x, y, 1, h);
+  },
+  bridge(g, d) { // ponte de concreto que atravessa o lago (fotos 25 e 26)
+    const { x, y, w, h } = d;
+    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x, y + h - 2, w, 3);
+    for (let i = x + 4; i < x + w - 2; i += 14) { g.fillStyle = '#9aa0a6'; g.fillRect(i, y + h - 2, 3, 4); }
+    g.fillStyle = '#c9ccc6'; g.fillRect(x, y + 3, w, h - 6);
+    g.fillStyle = '#b5b8b2'; for (let i = x + 3; i < x + w; i += 6) g.fillRect(i, y + 3, 1, h - 6);
+    g.fillStyle = '#e5e7e2'; g.fillRect(x, y + 1, w, 2); g.fillRect(x, y + h - 3, w, 2);
+    g.fillStyle = '#8f948e'; g.fillRect(x, y + 3, w, 1); g.fillRect(x, y + h - 3, w, 1);
+  },
   malha(g, d) { // cancha de malha: raia de areia com pinos
     g.fillStyle = '#b08a55'; g.fillRect(d.x, d.y + 2, d.w, d.h - 4);
     g.fillStyle = '#e9d6a8'; g.fillRect(d.x + 1, d.y + 3, d.w - 2, d.h - 6);
@@ -309,6 +357,19 @@ const DECAL_DRAW = {
 // Cada tipo: box(o) -> [x,y,w,h] de colisão em px · draw(g,o,env) · lights(o,env) -> [{x,y,r}]
 // o.x = centro (px), o.y = base (px) — exceto casas, onde o.x é a borda esquerda.
 const WALLS = ['#f1e9da', '#f4d6a0', '#cfe3f0', '#e8c7c0', '#d7ead0', '#f7f1e3', '#e9d8b4', '#f3e1c7', '#dfe7ef'];
+// Comércios da Avenida Rio de Janeiro
+const SHOPS = [
+  { name: 'MERCADO', wall: '#f4f1ea', sign: '#c8102e', text: '#ffffff', awn: '#c8102e', goods: ['#ef4444', '#f59e0b', '#22c55e'] },
+  { name: 'FARMACIA', wall: '#eef6ef', sign: '#16a34a', text: '#ffffff', awn: '#16a34a', goods: ['#f8fafc', '#38bdf8', '#f472b6'] },
+  { name: 'PADARIA', wall: '#fbeed7', sign: '#92400e', text: '#fde68a', awn: '#b45309', goods: ['#d97706', '#fbbf24', '#78350f'] },
+  { name: 'LOJA', wall: '#eaf1fb', sign: '#0055a4', text: '#ffd84d', awn: '#0055a4', goods: ['#f472b6', '#a78bfa', '#38bdf8'] },
+  { name: 'LANCHES', wall: '#fff4e0', sign: '#ea580c', text: '#ffffff', awn: '#f97316', goods: ['#facc15', '#ef4444', '#a16207'] },
+  { name: 'BAZAR', wall: '#f3e8ff', sign: '#7c3aed', text: '#ffffff', awn: '#8b5cf6', goods: ['#f59e0b', '#ec4899', '#22d3ee'] },
+  { name: 'CALCADOS', wall: '#f5f5f4', sign: '#1f2937', text: '#f5b301', awn: '#374151', goods: ['#7c2d12', '#111827', '#f8fafc'] },
+  { name: 'SORVETES', wall: '#fdf2f8', sign: '#db2777', text: '#ffffff', awn: '#f472b6', goods: ['#fbcfe8', '#a7f3d0', '#fde68a'] },
+  { name: 'BANCO', wall: '#e5e7eb', sign: '#f5b301', text: '#0b4ea2', awn: '#0b4ea2', goods: ['#94a3b8', '#94a3b8', '#94a3b8'] },
+  { name: 'ACOUGUE', wall: '#fff1f2', sign: '#991b1b', text: '#ffffff', awn: '#b91c1c', goods: ['#fca5a5', '#ef4444', '#f8fafc'] },
+];
 const ROOFS = ['#c2563a', '#b54a33', '#cf6a45', '#a8442f', '#c9603e', '#7b8794'];
 
 function drawWindow(g, x, y, w, h, night) {
@@ -385,6 +446,41 @@ const WORLD_KINDS = {
       }
     },
     lights: (o, env) => env.night ? [{ x: o.x + o.pw / 2, y: o.y - 8, r: 22 }] : [],
+  },
+  // Loja da Avenida Rio de Janeiro (comércio): fachada de alvenaria, vitrine, toldo listrado e letreiro
+  shop: {
+    init: (o) => { o.x = o.tx * TILE; o.y = (o.ty + 1) * TILE; o.pw = o.w * TILE; o.pd = 3 * TILE; },
+    box: (o) => [o.x, o.y - o.pd + 6, o.pw, o.pd - 6],
+    draw: (g, o, env) => {
+      const { x, y, pw, pd } = o;
+      const S = SHOPS[o.seed % SHOPS.length];
+      const wallH = 22, n = env.night;
+      wr(g, 'rgba(15,30,15,0.28)', x + 3, y - 1, pw, 4);
+      // laje plana com platibanda (comércio), vista de cima
+      wr(g, '#9ca3af', x, y - pd - 2, pw, pd + 2 - wallH);
+      for (let r = y - pd; r < y - wallH; r += 3) wr(g, '#8b929e', x + 2, r, pw - 4, 1);
+      wr(g, S.wall, x, y - wallH - 4, pw, 5); wr(g, shadeHex(S.wall, 0.15), x, y - wallH - 4, pw, 1);
+      // fachada
+      wr(g, S.wall, x, y - wallH, pw, wallH);
+      wr(g, shadeHex(S.wall, -0.2), x + pw - 2, y - wallH, 2, wallH);
+      // letreiro
+      const lw = Math.min(pw - 4, pixelTextWidth(S.name) + 6);
+      wr(g, S.sign, x + (pw - lw) / 2, y - wallH - 3, lw, 7);
+      drawPixelText(g, S.name, x + pw / 2 - pixelTextWidth(S.name) / 2, y - wallH - 2, S.text);
+      // toldo listrado
+      for (let i = 0; i < pw; i += 4) wr(g, (i / 4) % 2 ? '#f8fafc' : S.awn, x + i, y - wallH + 4, 4, 5);
+      wr(g, shadeHex(S.awn, -0.25), x, y - wallH + 9, pw, 1);
+      // vitrine e porta de vidro
+      const glass = n ? '#ffe29a' : '#a5cfe8';
+      wr(g, '#334155', x + 3, y - 12, pw - 6, 12);
+      wr(g, glass, x + 4, y - 11, pw - 8, 11);
+      for (let c = x + 4 + 10; c < x + pw - 6; c += 10) wr(g, '#334155', c, y - 11, 1, 11);
+      wr(g, n ? '#fff3b0' : '#d8ecf7', x + 5, y - 10, 4, 1);
+      // produtos na vitrine
+      for (let c = x + 6; c < x + pw - 8; c += 5) wr(g, S.goods[(c >> 2) % S.goods.length], c, y - 6, 3, 3);
+      wr(g, '#64748b', x, y - 1, pw, 1);
+    },
+    lights: (o, env) => env.night ? [{ x: o.x + o.pw / 2, y: o.y - 6, r: 26 }] : [],
   },
   farmhouse: {
     init: (o) => { o.pw = (o.w || 6) * TILE; o.pd = 3 * TILE; o.x = o.tx * TILE + 8 - o.pw / 2; o.y = (o.ty + 1) * TILE; },
@@ -766,6 +862,54 @@ const WORLD_KINDS = {
     },
     act: 'gate',
   },
+  // Parquinho do Parque Ikeda (fotos 28 e 29): torre-foguete amarela com cone vermelho, escorregadores
+  // azul e amarelo, tubo laranja e gangorras.
+  playground: {
+    box: (o) => [o.x - 20, o.y - 8, 40, 8],
+    draw: (g, o) => {
+      const { x, y } = o;
+      wr(g, 'rgba(15,30,15,0.25)', x - 22, y - 2, 46, 4);
+      // gangorras
+      wr(g, '#2563eb', x - 30, y - 4, 2, 4); wr(g, '#facc15', x - 36, y - 6, 14, 2); pxCircle(g, x - 36, y - 8, 2, '#facc15'); pxCircle(g, x - 23, y - 6, 2, '#facc15');
+      // escorregador azul em espiral (à esquerda)
+      for (let i = 0; i < 10; i++) wr(g, '#2563eb', x - 18 + Math.round(Math.sin(i * 0.7) * 3), y - 26 + i * 2, 6, 2);
+      // torre-foguete
+      wr(g, '#1e3a8a', x - 7, y - 10, 12, 10); wr(g, '#dc2626', x - 8, y - 4, 3, 4); wr(g, '#dc2626', x + 3, y - 4, 3, 4);
+      wr(g, '#facc15', x - 6, y - 34, 10, 24); wr(g, '#eab308', x + 2, y - 34, 2, 24);
+      wr(g, '#78350f', x - 2, y - 28, 2, 3); wr(g, '#78350f', x - 2, y - 20, 2, 3);
+      pxTri(g, x - 1, y - 46, 12, '#dc2626'); wr(g, '#b91c1c', x - 1, y - 46, 1, 12);
+      // passarela e casinha verde
+      wr(g, '#1e40af', x + 4, y - 22, 12, 2); wr(g, '#93c5fd', x + 5, y - 26, 10, 1);
+      wr(g, '#b91c1c', x + 15, y - 30, 2, 30); wr(g, '#b91c1c', x + 25, y - 30, 2, 30);
+      for (let i = 0; i < 5; i++) wr(g, i % 2 ? '#16a34a' : '#22c55e', x + 13 + i, y - 36 + i, 16 - i * 2, 1);
+      // tubo laranja e escorregador amarelo
+      pxCircle(g, x + 20, y - 8, 6, '#f97316'); pxCircle(g, x + 20, y - 8, 4, '#16a34a'); pxCircle(g, x + 20, y - 8, 3, '#fb923c');
+      for (let i = 0; i < 12; i++) wr(g, '#facc15', x + 26 + i, y - 22 + i * 2 - Math.floor(i / 2), 4, 2);
+    },
+  },
+  hoop: { // tabela de basquete
+    box: (o) => [o.x - 2, o.y - 3, 4, 3],
+    draw: (g, o) => {
+      const { x, y } = o;
+      wr(g, '#475569', x, y - 30, 2, 30);
+      wr(g, '#f8fafc', x - 2, y - 34, 10, 8); wr(g, '#e11d48', x + 1, y - 31, 4, 3); wr(g, '#f8fafc', x + 2, y - 30, 2, 1);
+      wr(g, '#f97316', x + 8, y - 28, 5, 1); wr(g, '#e2e8f0', x + 9, y - 27, 3, 3);
+    },
+  },
+  minitorii: { // pequeno torii vermelho sobre o calçadão (fotos 24 e 27)
+    box: null,
+    draw: (g, o) => {
+      const { x, y } = o;
+      wr(g, '#d62828', x - 8, y - 22, 2, 22); wr(g, '#d62828', x + 6, y - 22, 2, 22);
+      wr(g, '#d62828', x - 11, y - 24, 22, 2); wr(g, '#a81d1d', x - 11, y - 22, 22, 1);
+      wr(g, '#d62828', x - 8, y - 18, 16, 2);
+      wr(g, '#f8fafc', x - 9, y - 26, 2, 2); wr(g, '#f8fafc', x + 7, y - 26, 2, 2);
+    },
+  },
+  redpost: { // postinho vermelho da beira do lago
+    box: null,
+    draw: (g, o) => { wr(g, '#d62828', o.x - 1, o.y - 9, 2, 9); wr(g, '#f87171', o.x - 1, o.y - 9, 1, 2); },
+  },
   goal: {
     box: null,
     draw: (g, o) => { wr(g, '#f8fafc', o.x - 1, o.y - 30, 2, 30); wr(g, '#f8fafc', o.x - 1, o.y - 30, o.flip ? -6 : 6, 2); wr(g, 'rgba(255,255,255,0.4)', o.flip ? o.x - 6 : o.x, o.y - 28, 6, 28); },
@@ -1035,7 +1179,9 @@ function wcPortrait(id, look) {
 
 // Desenha um personagem (jogador ou morador) em pé no ponto (cx, by)
 function drawWorldChar(g, id, look, dir, lastH, moving, walkIdx, cx, by, frameNo, scale = 1) {
-  const back = dir === 3;
+  // Não há sprite de costas desenhado: subindo, o personagem continua de lado (com o rosto à mostra),
+  // em vez de uma "nuca" improvisada que apagava o rosto.
+  const back = false;
   const src = wcGetSheet(id, look, back);
   if (!src) return;
   const key = look ? look.base : id;
@@ -1052,6 +1198,7 @@ function drawWorldChar(g, id, look, dir, lastH, moving, walkIdx, cx, by, frameNo
   g.imageSmoothingEnabled = false;
   g.translate(Math.round(cx * 4) / 4, Math.round((by + bob * 0.25) * 4) / 4);
   if (flip) g.scale(-1, 1);
-  g.drawImage(src, f.x, f.y, f.w, f.h, -dw / 2, -dh, dw, dh);
+  const ax = (f.ax != null ? f.ax : f.w / 2) / 4 * scale;
+  g.drawImage(src, f.x, f.y, f.w, f.h, -ax, -dh, dw, dh);
   g.restore();
 }
