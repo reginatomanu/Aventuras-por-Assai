@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=32" />
+  <link rel="stylesheet" href="style.css?v=33" />
 </head>
 <body>
   <div id="game-wrapper" data-hud="normal">
@@ -56,6 +56,39 @@
       </div>
     </div>
 
+    <!-- HUD do mapa aberto -->
+    <div id="world-hud" class="hidden">
+      <div class="hud-group">
+        <div class="hud-item"><span class="hud-label" data-i18n="hud_hearts"></span><span id="wh-hearts" class="wh-hearts"></span></div>
+        <div class="hud-item"><span class="hud-label" data-i18n="hud_score"></span><span id="wh-score">000000</span></div>
+        <div class="hud-item wh-task-item"><span class="hud-label" data-i18n="hud_task"></span><span id="wh-task" class="wh-task"></span></div>
+      </div>
+      <div class="hud-group">
+        <div class="hud-item"><span id="wh-day" class="hud-label"></span><span id="wh-clock">06:00</span></div>
+        <div class="hud-item wh-place-item"><span class="hud-label" data-i18n="hud_place"></span><span id="wh-place" class="wh-place"></span></div>
+        <button id="btn-map" class="hud-btn" aria-label="Mapa">
+          <svg class="lucide lucide-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg>
+        </button>
+        <button id="btn-wpause" class="hud-btn" aria-label="Pausa">
+          <svg class="lucide lucide-pause" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Controles touch do mapa aberto: cruz de 4 direções + interagir + correr -->
+    <div id="world-controls" class="mobile-controls world-controls hidden">
+      <div class="wdpad">
+        <button id="wbtn-up" class="touch-btn wd-up" aria-label="Cima"><svg class="lucide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg></button>
+        <button id="wbtn-left" class="touch-btn wd-left" aria-label="Esquerda"><svg class="lucide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button id="wbtn-right" class="touch-btn wd-right" aria-label="Direita"><svg class="lucide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+        <button id="wbtn-down" class="touch-btn wd-down" aria-label="Baixo"><svg class="lucide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+      </div>
+      <div class="mobile-actions">
+        <button id="wbtn-run" class="touch-btn" aria-label="Correr"><svg class="lucide lucide-footprints" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/></svg></button>
+        <button id="wbtn-act" class="touch-btn jump-btn" aria-label="Interagir"><svg class="lucide lucide-message-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></button>
+      </div>
+    </div>
+
     <div id="toast-area" class="toast-area"></div>
 
     <div id="stage-banner" class="stage-banner hidden">
@@ -93,6 +126,10 @@
           <span data-i18n="start"></span>
         </button>
         <div class="title-menu-row">
+          <button id="btn-new-game" class="chip-btn hidden">
+            <svg class="lucide lucide-rotate-ccw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            <span data-i18n="w_new_game"></span>
+          </button>
           <button id="btn-open-ranking" class="chip-btn">
             <svg class="lucide lucide-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
             <span data-i18n="ranking"></span>
@@ -117,6 +154,7 @@
         <div class="dialogue-content">
           <div id="dialogue-speaker" class="dialogue-speaker">JOSÉ</div>
           <p id="dialogue-text" class="dialogue-text"></p>
+          <div id="dialogue-choices" class="dialogue-choices hidden"></div>
           <div class="dialogue-actions">
             <button id="btn-dialogue-ok" class="rpg-start-btn small">
               <span data-i18n="dialogue_ok"></span>
@@ -163,7 +201,7 @@
         <p id="save-msg" class="save-msg hidden" data-i18n="saved"></p>
         <ol id="end-ranking" class="ranking-list"></ol>
         <div class="panel-buttons">
-          <button id="btn-restart" class="rpg-start-btn small" data-i18n="play_again"></button>
+          <button id="btn-restart" class="rpg-start-btn small" data-i18n="w_back_map"></button>
           <button id="btn-menu" class="chip-btn" data-i18n="main_menu"></button>
         </div>
       </div>
@@ -247,9 +285,12 @@
     </div>
   </div>
 
-  <script src="js/i18n.js?v=30"></script>
-  <script src="js/audio.js?v=30"></script>
-  <script src="js/sprites.js?v=30"></script>
-  <script src="js/game.js?v=32"></script>
+  <script src="js/i18n.js?v=33"></script>
+  <script src="js/audio.js?v=33"></script>
+  <script src="js/sprites.js?v=33"></script>
+  <script src="js/game.js?v=33"></script>
+  <script src="js/world-art.js?v=33"></script>
+  <script src="js/world-data.js?v=33"></script>
+  <script src="js/world.js?v=33"></script>
 </body>
 </html>

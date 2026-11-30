@@ -1,0 +1,1113 @@
+'use strict';
+// Mundo aberto — Aventuras por Assaí
+// Mapa de todo o município em vista de cima (3/4), relógio com dia e noite, moradores,
+// missões de cuidado (Corações da Comunidade), ônibus circular e portais para as fases.
+
+const World = (() => {
+  const MW = WORLD_MW, MH = WORLD_MH, CH = 32, CHP = CH * TILE;
+  const MIN_PER_FRAME = 10 / (7 * 60); // 10 minutos do jogo a cada 7 segundos
+  const DAY_START = 6 * 60, DAY_END = 26 * 60; // 6:00 até 2:00
+  const WEEK = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
+  const SAVE_KEY = 'assai_world';
+
+  let map = null, reserved = null, built = false;
+  const objects = [], decals = [], zones = [], chunks = new Map();
+  let npcs = [];
+  let S = null; // estado salvo
+  let pl = null; // jogador
+  const cam = { x: 0, y: 0 };
+  let actHeld = true, mapHeld = false, runToggle = false;
+  let talk = null, talkNpc = null, typeTimer = null, typing = false, choiceIdx = 0;
+  let fade = 0, fadeTarget = 0, fadeCb = null;
+  let zoneLabel = '', zoneTimer = 0, curZoneId = null;
+  let trail = [];
+  let parts = [];
+  let showMap = false, miniCanvas = null;
+  let prompt = null;
+  let lightCanvas = null, lightCtx = null;
+  let autosave = 0;
+  let pendingStart = false;
+  let viewing = false;
+
+  // ================= Construção do mapa =================
+  const inb = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH;
+  const mget = (x, y) => (inb(x, y) ? map[y * MW + x] : WT.FOREST);
+
+  function addObj(k, tx, ty, props = {}) {
+    const kind = WORLD_KINDS[k];
+    const o = { k, tx, ty, x: tx * TILE + 8, y: (ty + 1) * TILE, ...props };
+    if (kind.init) kind.init(o);
+    o.kind = kind;
+    const b = kind.box ? kind.box(o) : null;
+    if (b) {
+      for (let y = Math.floor(b[1] / TILE); y <= Math.floor((b[1] + b[3] - 1) / TILE); y++)
+        for (let x = Math.floor(b[0] / TILE); x <= Math.floor((b[0] + b[2] - 1) / TILE); x++) if (inb(x, y)) reserved[y * MW + x] = 1;
+    } else if (inb(tx, ty)) reserved[ty * MW + tx] = 1;
+    objects.push(o);
+    return o;
+  }
+
+  function build() {
+    if (built) return;
+    map = new Uint8Array(MW * MH);
+    reserved = new Uint8Array(MW * MH);
+    let seed = 20321932;
+    const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+    const set = (x, y, t) => { if (inb(x, y)) map[y * MW + x] = t; };
+    const m = {
+      rnd,
+      rand: (a, b) => a + Math.floor(rnd() * (b - a + 1)),
+      fill: (t) => map.fill(t),
+      set, get: mget,
+      rect(x0, y0, x1, y1, t) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, t); },
+      ellipse(cx, cy, rx, ry, t, only) {
+        for (let y = cy - ry; y <= cy + ry; y++) for (let x = cx - rx; x <= cx + rx; x++) {
+          const dx = (x - cx) / (rx + 0.5), dy = (y - cy) / (ry + 0.5);
+          if (dx * dx + dy * dy <= 1 && (!only || only(x, y))) set(x, y, t);
+        }
+      },
+      obj: addObj,
+      decal(x0, y0, x1, y1, kind) { decals.push({ x: x0 * TILE, y: y0 * TILE, w: (x1 - x0 + 1) * TILE, h: (y1 - y0 + 1) * TILE, kind }); },
+      zone(id, name, x0, y0, x1, y1, opts = {}) { zones.push({ id, name, x0, y0, x1, y1, ...opts }); },
+      sidewalks(x0, y0, x1, y1) {
+        const conv = [];
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          const t = mget(x, y);
+          if (t !== WT.GRASS && t !== WT.MEADOW) continue;
+          let near = false;
+          for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) if (isRoadT(mget(x + dx, y + dy))) { near = true; break; }
+          if (near) conv.push([x, y]);
+        }
+        for (const [x, y] of conv) set(x, y, WT.SIDEWALK);
+      },
+      lamp(tx, ty) {
+        if (mget(tx, ty) !== WT.SIDEWALK || reserved[ty * MW + tx]) return;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const t = mget(tx + dx, ty + dy); if (t === WT.CROSS_H || t === WT.CROSS_V) return; }
+        addObj('lamp', tx, ty);
+      },
+      houseBlocks(blocks, opts = {}) {
+        let homeDone = false;
+        for (const [x0, y0, x1, y1] of blocks) {
+          const isHome = opts.home && opts.home[0] === x0 && opts.home[1] === y0;
+          for (let base = y1 - 1; base - 2 >= y0 + 1; base -= 4) {
+            let x = x0 + 1;
+            while (x <= x1 - 3) {
+              const w = Math.min(x1 - x, 3 + Math.floor(rnd() * 3));
+              if (w < 3) break;
+              let free = true;
+              for (let yy = base - 2; yy <= base && free; yy++) for (let xx = x; xx < x + w; xx++) {
+                const t = mget(xx, yy);
+                if (reserved[yy * MW + xx] || (t !== WT.GRASS && t !== WT.MEADOW && t !== WT.SIDEWALK)) { free = false; break; }
+              }
+              if (!free) { x++; continue; }
+              const home = isHome && !homeDone;
+              addObj('house', x, base, { w, d: 3, seed: Math.floor(rnd() * 100000), garage: !home && rnd() > 0.7, home, id: home ? 'home' : undefined, roof: home ? '#0055a4' : undefined });
+              if (home) homeDone = true;
+              x += w;
+              // quintal com árvore de vez em quando
+              if (x <= x1 - 1 && rnd() > 0.45 && !reserved[base * MW + x]) {
+                const r = rnd();
+                addObj(r > 0.5 ? 'bush' : 'tree', x, base, { type: ['green', 'ipe-amarelo', 'sakura', 'green'][Math.floor(rnd() * 4)], flowers: r > 0.8 ? '#f9a8d4' : null });
+              }
+              x += 1;
+            }
+          }
+        }
+      },
+    };
+    buildAssaiMap(m);
+    npcs = WORLD_NPCS.map((n) => ({ ...n, look: WORLD_LOOKS[n.id], hx: n.x * TILE + 8, hy: (n.y + 1) * TILE - 2, x: n.x * TILE + 8, y: (n.y + 1) * TILE - 2, dir: 0, lastH: 1, walkIdx: 0, walkT: 0, moving: false, wait: 60 + (n.x * 7) % 120, target: null }));
+    built = true;
+  }
+
+  // ================= Estado salvo =================
+  function newState() {
+    const home = objects.find((o) => o.id === 'home');
+    return {
+      v: 1, x: home ? home.x + home.pw / 2 : 92 * TILE, y: home ? home.y + 10 : 64 * TILE, dir: 0, day: 1, min: DAY_START + 30,
+      hearts: 0, score: 0, missions: {}, inv: {}, flags: {}, found: {}, bonus: {}, trash: [], watered: {}, ipeDay: null, stages: {},
+    };
+  }
+  function hasSave() { return !!loadJSON(SAVE_KEY, null); }
+  function save() {
+    if (!S || !pl) return;
+    S.x = pl.x; S.y = pl.y; S.dir = pl.dir; S.score = score;
+    saveJSON(SAVE_KEY, S);
+  }
+  function wipe() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* sem storage */ } }
+
+  // ================= Início / fim =================
+  function start(fresh) {
+    build();
+    const saved = fresh ? null : loadJSON(SAVE_KEY, null);
+    S = saved && saved.v === 1 ? { ...newState(), ...saved } : newState();
+    score = S.score || 0;
+    lives = 3;
+    pl = { x: S.x, y: S.y, dir: S.dir || 0, lastH: 1, walkIdx: 0, walkT: 0, moving: false };
+    snapCam();
+    trail = [];
+    applyFlags();
+    pendingStart = true;
+    return !!saved;
+  }
+
+  // Liga o mundo (depois do diálogo de abertura)
+  function begin() {
+    pendingStart = false;
+    viewing = true;
+    state = 'world';
+    actHeld = true;
+    $('hud').classList.add('hidden');
+    $('world-hud').classList.remove('hidden');
+    hudCacheW = {};
+    updateHud(true);
+    updateMobileControls();
+    music();
+    curZoneId = null;
+    fade = 1; fadeTarget = 0;
+  }
+
+  function applyFlags() {
+    const gate = objects.find((o) => o.id === 'gate');
+    if (gate) { gate.open = !!S.flags.gateOpen; gate.boxC = undefined; }
+    for (const o of objects) if (o.k === 'item') o.gone = true;
+    objects.splice(0, objects.length, ...objects.filter((o) => o.k !== 'item'));
+    if (S.missions.lixo === 1) spawnTrash(true);
+    if (S.missions.chapeu === 1 && !S.inv.chapeu) addObj('item', 21, 52, { item: 'chapeu', id: 'chapeu' });
+  }
+
+  function leave() {
+    if (talk) closeTalk(false);
+    talkNpc = null;
+    showMap = false;
+    save();
+    viewing = false;
+    pendingStart = false;
+    $('world-hud').classList.add('hidden');
+  }
+  function isViewing() { return viewing; }
+  function isActive() { return state === 'world' || state === 'talk' || state === 'worldmap'; }
+  function pending() { return pendingStart; }
+
+  // ================= Utilidades da API para os diálogos =================
+  const dayIdx = () => (S.day + 1) % 7; // dia 1 = terça-feira
+  const hourNow = () => Math.floor(S.min / 60) % 24;
+
+  function heart(id) {
+    S.hearts = Math.min(5, (S.hearts || 0) + 1);
+    score += 500;
+    Audio8.sfx.achievement();
+    toast(`${lucideSvg('heart')} <b>${t('w_heart_got')}</b> ${S.hearts}/5`);
+    burstW(pl.x, pl.y - 30, 18, ['#e11d48', '#fecdd3', '#ffffff']);
+    unlock('heart');
+    if (S.hearts >= 5) unlock('hearts5');
+    save();
+  }
+
+  function spawnTrash(restore) {
+    WORLD_TRASH.forEach(([x, y], i) => {
+      if (S.trash.includes(i)) return;
+      addObj('item', x, y, { item: 'lixo', id: 'lixo' + i, idx: i, var: i % 3 });
+    });
+    if (!restore) save();
+  }
+
+  const api = {
+    get isJose() { return selectedCharacter === 'male'; },
+    get hearts() { return S.hearts || 0; },
+    get day() { return S.day; },
+    say: (lines, opts) => say(lines, opts),
+    m: (id) => S.missions[id] || 0,
+    setM: (id, v) => {
+      S.missions[id] = v;
+      if (id === 'chapeu' && v === 1 && !S.inv.chapeu && !objects.some((o) => o.id === 'chapeu')) addObj('item', 21, 52, { item: 'chapeu', id: 'chapeu' });
+      save(); updateHud(true);
+    },
+    has: (item) => (S.inv[item] || 0) > 0 || (item in S.inv && S.inv[item] === 0 && item === 'regador'),
+    give: (item, n = 1) => { S.inv[item] = (S.inv[item] || 0) + n; updateHud(true); },
+    take: (item, n = 1) => { S.inv[item] = Math.max(0, (S.inv[item] || 0) - n); if (!S.inv[item]) delete S.inv[item]; updateHud(true); },
+    flag: (k) => !!S.flags[k],
+    setFlag: (k, v = true) => { S.flags[k] = v; },
+    pick: (arr) => arr[(S.day + (talkNpc ? talkNpc.id.length : 0)) % arr.length],
+    heart,
+    bonus: (k, n) => { if (S.bonus[k]) return; S.bonus[k] = 1; score += n; toast(`${lucideSvg('star')} ${t('w_duo_bonus')} +${n}`); },
+    spawnTrash: () => spawnTrash(false),
+    trashLeft: () => WORLD_TRASH.length - S.trash.length,
+    wateredCount: () => Object.keys(S.watered).length,
+    follow: (id) => { const n = npcs.find((x) => x.id === id); if (n) { n.follow = true; trail = []; } },
+    openGate: () => { S.flags.gateOpen = true; const g = objects.find((o) => o.id === 'gate'); if (g) { g.open = true; g.boxC = undefined; } Audio8.sfx.secret(); save(); },
+    chapters: () => showChapters(),
+  };
+
+  // ================= Diálogo =================
+  function say(lines, opts = {}) {
+    if (typeof lines === 'string') lines = [lines];
+    if (talk) { talk.queue = talk.queue || []; talk.queue.push([lines, opts]); return; }
+    talk = { lines, opts, i: 0 };
+    state = 'talk';
+    updateMobileControls();
+    showLine();
+  }
+
+  function speakerInfo() {
+    const o = talk.opts;
+    if (o.speaker !== undefined) return { name: o.speaker, img: o.portrait || '' };
+    if (talkNpc) return { name: talkNpc.name, img: wcPortrait(talkNpc.id, talkNpc.look) };
+    const jose = selectedCharacter === 'male';
+    return { name: jose ? 'José' : 'Sakura', img: jose ? 'assets/portrait-jose.png?v=32' : 'assets/portrait-sakura.png?v=32' };
+  }
+
+  function showLine() {
+    const box = $('dialogue-box');
+    box.classList.remove('hidden');
+    box.classList.add('world-talk');
+    const sp = speakerInfo();
+    $('dialogue-speaker').textContent = String(sp.name).toUpperCase();
+    const med = box.querySelector('.dialogue-medallion');
+    med.classList.toggle('hidden', !sp.img);
+    if (sp.img) $('dialogue-avatar-img').src = sp.img;
+    const full = talk.lines[talk.i];
+    const last = talk.i === talk.lines.length - 1;
+    const ch = $('dialogue-choices');
+    ch.innerHTML = '';
+    ch.classList.add('hidden');
+    $('btn-dialogue-ok').classList.remove('hidden');
+    $('btn-dialogue-ok').querySelector('span').textContent = last && !talk.opts.choices ? t('w_close') : t('w_next');
+    Audio8.sfx.talk();
+    if (typeTimer) clearInterval(typeTimer);
+    typing = true;
+    let i = 0;
+    $('dialogue-text').textContent = '';
+    typeTimer = setInterval(() => {
+      i += 2;
+      $('dialogue-text').textContent = full.slice(0, i);
+      if (i >= full.length) finishTyping();
+    }, 22);
+  }
+
+  function finishTyping() {
+    if (typeTimer) { clearInterval(typeTimer); typeTimer = null; }
+    typing = false;
+    if (!talk) return;
+    $('dialogue-text').textContent = talk.lines[talk.i];
+    const last = talk.i === talk.lines.length - 1;
+    if (last && talk.opts.choices) {
+      const ch = $('dialogue-choices');
+      ch.innerHTML = '';
+      talk.opts.choices.forEach(([label], idx) => {
+        const b = document.createElement('button');
+        b.className = 'chip-btn choice-btn' + (idx === 0 ? ' sel' : '');
+        b.textContent = label;
+        b.addEventListener('click', () => choose(idx));
+        ch.appendChild(b);
+      });
+      choiceIdx = 0;
+      ch.classList.remove('hidden');
+      $('btn-dialogue-ok').classList.add('hidden');
+    }
+  }
+
+  function moveChoice(d) {
+    const bs = $('dialogue-choices').querySelectorAll('button');
+    if (!bs.length) return;
+    choiceIdx = (choiceIdx + d + bs.length) % bs.length;
+    bs.forEach((b, i) => b.classList.toggle('sel', i === choiceIdx));
+    Audio8.sfx.select();
+  }
+
+  function choose(idx) {
+    if (!talk || !talk.opts.choices) return;
+    const fn = talk.opts.choices[idx][1];
+    const npc = talkNpc;
+    closeTalk();
+    talkNpc = npc;
+    if (fn) fn();
+  }
+
+  function advance() {
+    if (!talk) return;
+    if (typing) { finishTyping(); return; }
+    if (talk.i === talk.lines.length - 1 && talk.opts.choices) { choose(choiceIdx); return; }
+    talk.i++;
+    if (talk.i < talk.lines.length) showLine();
+    else closeTalk(true);
+  }
+
+  function closeTalk(runThen) {
+    if (typeTimer) { clearInterval(typeTimer); typeTimer = null; }
+    const cur = talk;
+    talk = null;
+    const box = $('dialogue-box');
+    box.classList.add('hidden');
+    box.classList.remove('world-talk');
+    box.querySelector('.dialogue-medallion').classList.remove('hidden');
+    $('btn-dialogue-ok').classList.remove('hidden');
+    $('btn-dialogue-ok').querySelector('span').textContent = t('dialogue_ok');
+    $('dialogue-choices').classList.add('hidden');
+    if (state === 'talk') state = 'world';
+    actHeld = true;
+    for (const k of ['Space', 'Enter', 'KeyE']) keys[k] = false;
+    if (runThen && cur && cur.opts.then) cur.opts.then();
+    if (cur && cur.queue && cur.queue.length && !talk) {
+      const [l, o] = cur.queue.shift();
+      const rest = cur.queue;
+      say(l, o);
+      if (talk) talk.queue = rest;
+    }
+    updateMobileControls();
+  }
+
+  // ================= Interações =================
+  function sayPlaque(id) {
+    const p = WORLD_PLAQUES[id];
+    if (!p) return;
+    talkNpc = null;
+    say(p.slice(1), { speaker: p[0], portrait: '' });
+  }
+
+  function showChapters() {
+    const lines = WORLD_CHAPTERS.map((c) => c[0]);
+    const choices = WORLD_CHAPTERS.map((c, i) => [c[0].split(' (')[0], () => {
+      const extra = [];
+      if (selectedCharacter === 'female' && i < 2) extra.push(t('w_sakura_reads'));
+      say([c[1], ...extra, t('w_chapter_soon')], { speaker: c[0], portrait: '' });
+      if (selectedCharacter === 'female' && i < 2) api.bonus('painel_' + i, 100);
+    }]);
+    choices.push([t('close'), null]);
+    say([t('w_panels')], { speaker: 'Memorial', portrait: '', choices });
+    void lines;
+  }
+
+  function busMenu(fromStop) {
+    if (S.min >= 22 * 60) { say(t('w_bus_closed'), { speaker: t('w_bus'), portrait: '' }); return; }
+    const opts = [];
+    for (const z of zones) {
+      if (!z.bus || z.bus === fromStop || !S.found[z.id]) continue;
+      opts.push([WORLD_BUS[z.bus], () => travel(z.bus)]);
+    }
+    if (!opts.length) { say(t('w_bus_none'), { speaker: t('w_bus'), portrait: '' }); return; }
+    opts.push([t('close'), null]);
+    say([t('w_bus_where')], { speaker: t('w_bus'), portrait: '', choices: opts });
+  }
+
+  function travel(stop) {
+    const o = objects.find((x) => x.k === 'busstop' && x.stop === stop);
+    if (!o) return;
+    Audio8.sfx.select();
+    fadeTo(() => {
+      pl.x = o.x; pl.y = o.y + 12; pl.dir = 0;
+      S.min = Math.min(DAY_END - 10, S.min + 30);
+      for (const n of npcs) if (n.follow) { n.x = pl.x - 10; n.y = pl.y; }
+      trail = [];
+      snapCam();
+      save();
+    });
+  }
+
+  function sleepAsk() {
+    talkNpc = null;
+    say([t('w_home')], { speaker: t('w_home_title'), portrait: '', choices: [[t('w_sleep_yes'), () => sleep(false)], [t('w_sleep_no'), null]] });
+  }
+
+  function sleep(passedOut) {
+    fadeTo(() => {
+      newDay();
+      const home = objects.find((o) => o.id === 'home');
+      if (home) { pl.x = home.x + home.pw / 2; pl.y = home.y + 10; pl.dir = 0; }
+      snapCam();
+      save();
+    }, () => {
+      toast(`${lucideSvg('star')} ${t(passedOut ? 'w_passed_out' : 'w_new_day')} · ${WEEK[dayIdx()]} ${S.day}`);
+    });
+  }
+
+  function newDay() {
+    S.day++;
+    S.min = DAY_START;
+    for (const n of npcs) { n.follow = false; n.x = n.hx; n.y = n.hy; n.at = null; }
+    if (S.missions.travessia === 1) S.missions.travessia = 0;
+    if (S.missions.jardim !== 3) S.watered = S.missions.jardim === 1 ? S.watered : {};
+    music();
+  }
+
+  function interact(target) {
+    if (!target) return;
+    if (target.npc) {
+      const n = target.npc;
+      talkNpc = n;
+      n.dir = [3, 2, 1, 0][pl.dir];
+      if (n.dir === 1) n.lastH = -1; else if (n.dir === 2) n.lastH = 1;
+      const fn = WORLD_TALK[n.id];
+      if (fn) fn(api); else say('...');
+      return;
+    }
+    const o = target.obj;
+    talkNpc = null;
+    const act = o.act || o.kind.act;
+    if (o.id === 'home') { sleepAsk(); return; }
+    if (o.id === 'memorial') {
+      const closed = dayIdx() === 1 || S.min < 9 * 60 || S.min >= 17 * 60;
+      if (closed) { say(t('w_memorial_closed'), { speaker: 'Memorial', portrait: '' }); return; }
+      showChapters(); return;
+    }
+    switch (act) {
+      case 'read': sayPlaque(o.id); break;
+      case 'fountain':
+        if (S.missions.jardim === 1 && 'regador' in S.inv) { S.inv.regador = 3; Audio8.sfx.coin(); burstW(o.x, o.y - 14, 10, ['#93c5fd', '#e0f2fe']); say(t('w_fill_can'), { speaker: '', portrait: '' }); updateHud(true); }
+        else say(t('w_fountain'), { speaker: t('w_fountain_title'), portrait: '' });
+        break;
+      case 'plant':
+        if (S.watered[o.id]) { say(t('w_plant_ok'), { speaker: '', portrait: '' }); break; }
+        if (S.missions.jardim === 1 && (S.inv.regador || 0) > 0) {
+          S.inv.regador--; S.watered[o.id] = 1; Audio8.sfx.coin(); burstW(o.x, o.y - 8, 10, ['#60a5fa', '#bfdbfe', '#86efac']);
+          updateHud(true);
+          if (Object.keys(S.watered).length >= 3) say(t('w_garden_done'), { speaker: '', portrait: '' });
+        } else say(S.missions.jardim === 1 ? t('w_can_empty') : t('w_plant_dry'), { speaker: '', portrait: '' });
+        break;
+      case 'bin':
+        if (S.missions.lixo === 1 && S.trash.length >= WORLD_TRASH.length) {
+          S.missions.lixo = 3; S.inv.lixo = 0; delete S.inv.lixo; Audio8.sfx.coin(); heart('lixo');
+          say(t('w_trash_done'), { speaker: '', portrait: '' });
+        } else if (S.missions.lixo === 1) say(t('w_trash_more', { n: WORLD_TRASH.length - S.trash.length }), { speaker: '', portrait: '' });
+        else say(t('w_bin'), { speaker: '', portrait: '' });
+        break;
+      case 'board': showBoard(); break;
+      case 'totem':
+        say([t('w_totem')], { speaker: t('w_totem_title'), portrait: '', choices: [[t('w_totem_see'), () => openRankingFromWorld()], [t('w_totem_save'), () => scorePanelFromWorld()], [t('close'), null]] });
+        break;
+      case 'bus': busMenu(o.stop); break;
+      case 'portal': {
+        const key = 'stage' + o.stage;
+        const best = S.stages[o.stage] ? ` (${S.stages[o.stage]}★)` : '';
+        say([t('w_portal', { name: t(key) }) + best], { speaker: `${t('stage_word')} ${STAGES[o.stage].code}`, portrait: '', choices: [[t('w_portal_go'), () => enterStage(o.stage)], [t('w_portal_no'), null]] });
+        break;
+      }
+      case 'plantspot':
+        if (S.flags.ipePlanted) { say(t('w_ipe_growing', { d: Math.max(0, 3 - (S.day - S.ipeDay)) }), { speaker: '', portrait: '' }); break; }
+        if (S.missions.ipe === 1 && S.inv.muda) {
+          delete S.inv.muda; S.flags.ipePlanted = true; S.ipeDay = S.day; S.missions.ipe = 3; Audio8.sfx.coin(); burstW(o.x, o.y - 6, 14, ['#86efac', '#fde047']);
+          heart('ipe'); say(t('w_ipe_planted'), { speaker: '', portrait: '' });
+        } else say(t('w_plantspot'), { speaker: '', portrait: '' });
+        break;
+      case 'hammock':
+        if (S.min < 20 * 60) { fadeTo(() => { S.min = Math.min(DAY_END - 30, S.min + 120); }); toast(t('w_hammock')); }
+        else say(t('w_hammock_late'), { speaker: '', portrait: '' });
+        break;
+      case 'gate':
+        if (o.open) break;
+        say(t('w_gate'), { speaker: '', portrait: '' });
+        break;
+      default:
+        if (o.id === 'matriz') sayPlaque('pl_matriz');
+        else if (o.id === 'shoshinji') sayPlaque('pl_shoshinji');
+        else if (o.id === 'tenrikyo') sayPlaque('pl_tenrikyo');
+        else if (o.id === 'ceep') sayPlaque('pl_valedosol');
+        else if (o.id === 'sino') { Audio8.sfx.secret(); say(t('w_bell'), { speaker: '', portrait: '' }); }
+    }
+  }
+
+  function showBoard() {
+    const lines = WORLD_MISSIONS.map((ms) => {
+      const st = S.missions[ms.id] || 0;
+      const mark = st === 3 ? '✔' : st > 0 ? '…' : '○';
+      return `${mark} ${ms.title} — ${ms.desc} (${ms.giver})`;
+    });
+    say([t('w_board', { n: S.hearts || 0 }), ...lines], { speaker: t('w_board_title'), portrait: '' });
+  }
+
+  function openRankingFromWorld() {
+    renderRanking($('ranking-list'), 10);
+    openModal('ranking-modal');
+  }
+
+  function scorePanelFromWorld() {
+    save();
+    showScorePanel(t('w_totem_title'), t('w_score_msg'), true);
+  }
+
+  // ================= Fases (desafios dentro dos locais) =================
+  function enterStage(id) {
+    save();
+    S.ret = { x: pl.x, y: pl.y };
+    fadeTo(() => {
+      $('world-hud').classList.add('hidden');
+      viewing = false;
+      lives = 3;
+      loadStage(id);
+      $('hud').classList.remove('hidden');
+      state = 'playing';
+      keys.Space = false; jumpHeld = true;
+      updateMobileControls();
+      showBanner();
+      fade = 0; fadeTarget = 0;
+    }, null, true);
+  }
+
+  function returnFromStage() {
+    ['result-screen', 'end-screen', 'hud', 'pause-modal', 'stage-banner'].forEach((id) => $(id).classList.add('hidden'));
+    if (S.ret) { pl.x = S.ret.x; pl.y = S.ret.y + 4; delete S.ret; }
+    pl.dir = 0;
+    snapCam();
+    begin();
+    save();
+  }
+
+  function stageCleared(id, stars) {
+    if (!S) return;
+    S.stages[id] = Math.max(S.stages[id] || 0, stars);
+  }
+
+  // ================= Atualização =================
+  function playerBox(x, y) { return [x - 5, y - 5, 10, 5]; }
+
+  function blocked(bx, by, bw, bh, self) {
+    const tx0 = Math.floor(bx / TILE), tx1 = Math.floor((bx + bw - 0.01) / TILE);
+    const ty0 = Math.floor(by / TILE), ty1 = Math.floor((by + bh - 0.01) / TILE);
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (WT_SOLID.has(mget(tx, ty))) return true;
+    if (bx < 0 || by < 0 || bx + bw > MW * TILE || by + bh > MH * TILE) return true;
+    for (const o of objects) {
+      const b = o.boxC !== undefined ? o.boxC : (o.boxC = o.kind.box ? o.kind.box(o) : null);
+      if (!b) continue;
+      if (bx < b[0] + b[2] && bx + bw > b[0] && by < b[1] + b[3] && by + bh > b[1]) return true;
+    }
+    if (self !== 'npc') {
+      for (const n of npcs) {
+        if (!n.vis || n.follow) continue;
+        if (bx < n.x + 5 && bx + bw > n.x - 5 && by < n.y && by + bh > n.y - 5) return true;
+      }
+    } else if (pl) {
+      if (bx < pl.x + 5 && bx + bw > pl.x - 5 && by < pl.y && by + bh > pl.y - 5) return true;
+    }
+    return false;
+  }
+
+  function moveEntity(e, dx, dy, who) {
+    let moved = false;
+    if (dx) {
+      const nx = e.x + dx;
+      if (!blocked(...playerBox(nx, e.y), who)) { e.x = nx; moved = true; }
+      else if (!dy) {
+        for (const off of [2, -2, 4, -4, 6, -6]) {
+          if (!blocked(...playerBox(nx, e.y + off), who)) { e.y += Math.sign(off) * Math.min(1, Math.abs(dx)); moved = true; break; }
+        }
+      }
+    }
+    if (dy) {
+      const ny = e.y + dy;
+      if (!blocked(...playerBox(e.x, ny), who)) { e.y = ny; moved = true; }
+      else if (!dx) {
+        for (const off of [2, -2, 4, -4, 6, -6]) {
+          if (!blocked(...playerBox(e.x + off, ny), who)) { e.x += Math.sign(off) * Math.min(1, Math.abs(dy)); moved = true; break; }
+        }
+      }
+    }
+    return moved;
+  }
+
+  function animWalk(e, speed, key) {
+    if (e.moving) {
+      const list = CHAR_ANIMS[key].walk;
+      e.walkT += speed / 1.35;
+      if (e.walkT >= 7.2 * (list[e.walkIdx % list.length].dur || 1)) { e.walkT = 0; e.walkIdx = (e.walkIdx + 1) % list.length; }
+    } else { e.walkIdx = 0; e.walkT = 0; }
+  }
+
+  function updatePlayer() {
+    let dx = 0, dy = 0;
+    if (keys.ArrowLeft || keys.KeyA) dx -= 1;
+    if (keys.ArrowRight || keys.KeyD) dx += 1;
+    if (keys.ArrowUp || keys.KeyW) dy -= 1;
+    if (keys.ArrowDown || keys.KeyS) dy += 1;
+    const run = keys.ShiftLeft || keys.ShiftRight || runToggle;
+    const sp = run ? 2.3 : 1.4;
+    if (dx && dy) { dx *= 0.7071; dy *= 0.7071; }
+    if (dx) pl.lastH = dx > 0 ? 1 : -1;
+    if (dy && Math.abs(dy) >= Math.abs(dx)) pl.dir = dy > 0 ? 0 : 3;
+    else if (dx) pl.dir = dx > 0 ? 2 : 1;
+    const ox = pl.x, oy = pl.y;
+    pl.moving = (dx || dy) ? moveEntity(pl, dx * sp, dy * sp, 'player') : false;
+    if (pl.moving) {
+      trail.push([pl.x, pl.y, pl.dir, pl.lastH]);
+      if (trail.length > 120) trail.shift();
+      if (run && frame % 10 === 0) parts.push({ x: pl.x - pl.lastH * 3, y: pl.y - 1, vx: -dx * 0.3, vy: -0.25, life: 16, max: 16, c: 'rgba(255,255,255,0.7)', s: 2 });
+    }
+    animWalk(pl, pl.moving ? Math.hypot(pl.x - ox, pl.y - oy) : 0, selectedCharacter);
+  }
+
+  function npcVisible(n) {
+    if (n.follow) return true;
+    const h = S.min / 60;
+    if (n.closed && n.closed.includes(dayIdx())) return false;
+    return h >= n.hours[0] && h < n.hours[1];
+  }
+
+  function updateNpcs() {
+    for (const n of npcs) {
+      n.vis = npcVisible(n);
+      if (!n.vis) continue;
+      if (n.follow) {
+        const idx = trail.length - 22;
+        if (idx >= 0) {
+          const [tx, ty, d, lh] = trail[idx];
+          n.moving = Math.hypot(tx - n.x, ty - n.y) > 0.3;
+          n.x = tx; n.y = ty; n.dir = d; n.lastH = lh;
+          trail.splice(0, Math.max(0, idx - 2));
+        } else n.moving = false;
+        animWalk(n, n.moving ? 1.4 : 0, n.look.base);
+        // chegou no templo?
+        const z = zones.find((zz) => zz.id === 'shoshinji');
+        if (n.id === 'kiyoko' && z && n.x / TILE >= z.x0 && n.x / TILE <= z.x1 && n.y / TILE >= z.y0 && n.y / TILE <= z.y1) {
+          n.follow = false; n.hx = n.x; n.hy = n.y; S.missions.travessia = 3;
+          talkNpc = n;
+          heart('travessia');
+          say(['Chegamos! Obrigada por me acompanhar pela faixa de pedestres.', 'Vou ficar aqui um pouco, rezando pela cidade.']);
+        }
+        continue;
+      }
+      if (talkNpc === n && state === 'talk') { n.moving = false; animWalk(n, 0, n.look.base); continue; }
+      if (n.wait > 0) { n.wait--; n.moving = false; }
+      else if (!n.target) {
+        const r = (n.wander || 2) * TILE;
+        n.target = [n.hx + (Math.random() * 2 - 1) * r, n.hy + (Math.random() * 2 - 1) * r];
+        n.stuck = 0;
+      } else {
+        const ddx = n.target[0] - n.x, ddy = n.target[1] - n.y;
+        const d = Math.hypot(ddx, ddy);
+        if (d < 1.5) { n.target = null; n.wait = 90 + Math.floor(Math.random() * 200); n.moving = false; }
+        else {
+          const sp = 0.55;
+          const mx = Math.abs(ddx) > 1 ? Math.sign(ddx) * sp : 0, my = Math.abs(ddy) > 1 ? Math.sign(ddy) * sp : 0;
+          const ok = moveEntity(n, mx, my, 'npc');
+          if (my && Math.abs(ddy) > Math.abs(ddx)) n.dir = my > 0 ? 0 : 3; else if (mx) n.dir = mx > 0 ? 2 : 1;
+          if (mx) n.lastH = mx > 0 ? 1 : -1;
+          n.moving = ok;
+          if (!ok && ++n.stuck > 30) { n.target = null; n.wait = 60; }
+        }
+      }
+      animWalk(n, n.moving ? 0.55 : 0, n.look.base);
+    }
+  }
+
+  function frontPoint() {
+    const d = [[0, 1], [-1, 0], [1, 0], [0, -1]][pl.dir];
+    return [pl.x + d[0] * 11, pl.y - 3 + d[1] * 11];
+  }
+
+  function findTarget() {
+    const [fx, fy] = frontPoint();
+    let best = null, bd = 13;
+    for (const n of npcs) {
+      if (!n.vis || n.follow) continue;
+      const d = Math.hypot(n.x - fx, n.y - 4 - fy);
+      if (d < bd) { bd = d; best = { npc: n, x: n.x, y: n.y - 30 }; }
+    }
+    if (best) return best;
+    bd = 9;
+    for (const o of objects) {
+      const act = o.act || o.kind.act || o.id === 'home' || o.id === 'memorial' || o.id === 'matriz' || o.id === 'shoshinji' || o.id === 'tenrikyo' || o.id === 'ceep' || o.id === 'sino';
+      if (!act) continue;
+      if (Math.abs(o.x - fx) > 130 || Math.abs(o.y - fy) > 80) continue;
+      let b = o.boxC !== undefined ? o.boxC : (o.boxC = o.kind.box ? o.kind.box(o) : null);
+      if (!b) b = [o.x - 8, o.y - 10, 16, 10];
+      const cx = Math.max(b[0], Math.min(fx, b[0] + b[2])), cy = Math.max(b[1], Math.min(fy, b[1] + b[3]));
+      const d = Math.hypot(cx - fx, cy - fy);
+      if (d < bd) { bd = d; best = { obj: o, x: Math.max(b[0] + 6, Math.min(fx, b[0] + b[2] - 6)), y: b[1] - 6 }; }
+    }
+    return best;
+  }
+
+  function checkPickups() {
+    for (let i = objects.length - 1; i >= 0; i--) {
+      const o = objects[i];
+      if (o.k !== 'item') continue;
+      if (Math.abs(o.x - pl.x) < 11 && Math.abs(o.y - pl.y) < 12) {
+        objects.splice(i, 1);
+        Audio8.sfx.coin();
+        burstW(o.x, o.y - 6, 8, ['#ffffff', '#fde047']);
+        if (o.item === 'lixo') {
+          S.trash.push(o.idx); S.inv.lixo = (S.inv.lixo || 0) + 1; score += 50;
+          popW(o.x, o.y - 14, '+50');
+          if (S.trash.length >= WORLD_TRASH.length) toast(`${lucideSvg('heart')} ${t('w_trash_all')}`);
+        } else if (o.item === 'chapeu') { S.inv.chapeu = 1; toast(t('w_got_hat')); }
+        updateHud(true);
+        save();
+      }
+    }
+  }
+
+  function zoneAt(x, y) {
+    const tx = x / TILE, ty = y / TILE;
+    for (const z of zones) if (tx >= z.x0 && tx < z.x1 + 1 && ty >= z.y0 && ty < z.y1 + 1) return z;
+    return null;
+  }
+
+  function checkZone() {
+    const z = zoneAt(pl.x, pl.y - 4);
+    if (!z || z.id === curZoneId) return;
+    curZoneId = z.id;
+    zoneLabel = z.name; zoneTimer = 150;
+    if (!S.found[z.id] && z.id !== 'rural' && z.id !== 'centro') {
+      S.found[z.id] = 1;
+      score += 100;
+      if (bannerTimer) clearTimeout(bannerTimer);
+      $('stage-banner-sub').textContent = t('w_new_place') + ' +100';
+      $('stage-banner-title').textContent = z.name;
+      $('stage-banner').classList.remove('hidden');
+      bannerTimer = setTimeout(() => $('stage-banner').classList.add('hidden'), 2200);
+      Audio8.sfx.secret();
+      if (z.id === 'tibagi') unlock('tibagi');
+      const mains = zones.filter((zz) => zz.main);
+      if (mains.every((zz) => S.found[zz.id])) unlock('explorer');
+      save();
+    }
+    updateHud(true);
+  }
+
+  function updateTime() {
+    S.min += MIN_PER_FRAME;
+    if (S.min >= DAY_END) { S.min = DAY_END; sleep(true); return; }
+    if (S.flags.ipePlanted) S.ipeStage = Math.min(2, S.day - S.ipeDay);
+    if (frame % 120 === 0) music();
+  }
+
+  function update() {
+    if (anyModalOpen()) return;
+    updateParts();
+    if (fade !== fadeTarget) {
+      fade += Math.sign(fadeTarget - fade) * 0.08;
+      if (Math.abs(fade - fadeTarget) < 0.08) {
+        fade = fadeTarget;
+        if (fadeCb) { const cb = fadeCb; fadeCb = null; cb(); }
+      }
+    }
+    if (state === 'worldmap') {
+      const m = keys.KeyM || keys.Escape;
+      if (m && !mapHeld) { state = 'world'; showMap = false; }
+      mapHeld = !!m;
+      return;
+    }
+    if (state !== 'world') { updateNpcs(); return; }
+    if (fadeCb) return;
+    updateTime();
+    if (state !== 'world') return;
+    updatePlayer();
+    updateNpcs();
+    checkPickups();
+    checkZone();
+    prompt = findTarget();
+    const act = keys.Space || keys.KeyE || keys.Enter;
+    if (act && !actHeld && prompt) interact(prompt);
+    actHeld = !!act;
+    const m = keys.KeyM;
+    if (m && !mapHeld) openMap();
+    mapHeld = !!m;
+    follow();
+    if (zoneTimer > 0) zoneTimer--;
+    if (frame % 10 === 0) updateHud();
+    if (++autosave > 60 * 30) { autosave = 0; save(); }
+  }
+
+  function openMap() {
+    if (state !== 'world') return;
+    state = 'worldmap'; showMap = true; mapHeld = true;
+    Audio8.sfx.select();
+  }
+
+  function follow() {
+    const tx = Math.max(0, Math.min(MW * TILE - W, pl.x - W / 2));
+    const ty = Math.max(0, Math.min(MH * TILE - H, pl.y - 16 - H / 2));
+    cam.x += (tx - cam.x) * 0.2; cam.y += (ty - cam.y) * 0.2;
+  }
+  function snapCam() {
+    cam.x = Math.max(0, Math.min(MW * TILE - W, pl.x - W / 2));
+    cam.y = Math.max(0, Math.min(MH * TILE - H, pl.y - 16 - H / 2));
+  }
+
+  function fadeTo(mid, after, keepDark) {
+    fadeTarget = 1;
+    fadeCb = () => {
+      if (mid) mid();
+      if (!keepDark) { fadeTarget = 0; if (after) setTimeout(after, 300); }
+    };
+  }
+
+  function burstW(cx, cy, count, colors) {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count;
+      const v = 0.4 + Math.random() * 1.2;
+      parts.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.4, life: 30 + Math.random() * 20, max: 50, c: colors[i % colors.length], s: Math.random() > 0.6 ? 2 : 1 });
+    }
+  }
+  function popW(x, y, text) { parts.push({ x, y, text, vx: 0, vy: -0.4, life: 50, max: 50, c: '#ffd84d' }); }
+  function updateParts() {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.x += p.vx; p.y += p.vy; p.vx *= 0.95; if (!p.text) p.vy += 0.01;
+      if (--p.life <= 0) parts.splice(i, 1);
+    }
+  }
+
+  // ================= Música e HUD =================
+  function music() {
+    if (!S) return;
+    const h = S.min / 60;
+    Audio8.playMusic(h < 17.5 && h >= 6 ? 'town' : h < 19.5 ? 'sunset' : 'night');
+  }
+
+  let hudCacheW = {};
+  function setW(id, v) { if (hudCacheW[id] !== v) { hudCacheW[id] = v; $(id).innerHTML = v; } }
+  function clockText() {
+    const m = Math.floor(S.min / 10) * 10;
+    const hh = Math.floor(m / 60) % 24, mm = m % 60;
+    return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+  }
+  function taskText() {
+    if (S.missions.lixo === 1) return `${t('w_task_trash')} ${S.trash.length}/${WORLD_TRASH.length}`;
+    if (S.missions.travessia === 1) return t('w_task_cross');
+    if (S.missions.jardim === 1) return `${t('w_task_garden')} ${Object.keys(S.watered).length}/3`;
+    if (S.missions.chapeu === 1) return S.inv.chapeu ? t('w_task_hat_back') : t('w_task_hat');
+    if (S.missions.ipe === 1) return S.inv.muda ? t('w_task_plant') : t('w_task_seed');
+    return t('w_task_free');
+  }
+  function updateHud(force) {
+    if (!S) return;
+    if (force) hudCacheW = {};
+    setW('wh-hearts', `${heartSVG((S.hearts || 0) > 0)}<span>${S.hearts || 0}/5</span>`);
+    setW('wh-score', String(score).padStart(6, '0'));
+    setW('wh-day', `${WEEK[dayIdx()]} · ${t('w_day')} ${S.day}`);
+    setW('wh-clock', clockText());
+    const z = zoneAt(pl.x, pl.y - 4);
+    setW('wh-place', z ? esc(z.name) : '');
+    setW('wh-task', esc(taskText()));
+  }
+
+  // ================= Desenho =================
+  function getChunk(cx, cy) {
+    const key = cx + ',' + cy;
+    let c = chunks.get(key);
+    if (c) return c;
+    c = document.createElement('canvas');
+    c.width = CHP; c.height = CHP;
+    const g = c.getContext('2d');
+    const tx0 = cx * CH, ty0 = cy * CH;
+    for (let ty = ty0; ty < ty0 + CH; ty++) for (let tx = tx0; tx < tx0 + CH; tx++) {
+      if (!inb(tx, ty)) { wr(g, '#173f22', (tx - tx0) * TILE, (ty - ty0) * TILE, TILE, TILE); continue; }
+      drawWorldTile(g, mget, tx, ty, (tx - tx0) * TILE, (ty - ty0) * TILE);
+    }
+    g.save();
+    g.translate(-tx0 * TILE, -ty0 * TILE);
+    for (const d of decals) {
+      if (d.x > (tx0 + CH) * TILE || d.x + d.w < tx0 * TILE || d.y > (ty0 + CH) * TILE || d.y + d.h < ty0 * TILE) continue;
+      DECAL_DRAW[d.kind](g, d);
+    }
+    g.restore();
+    for (let ty = ty0 - 1; ty <= ty0 + CH; ty++) for (let tx = tx0 - 1; tx <= tx0 + CH; tx++) {
+      if (mget(tx, ty) === WT.FOREST) drawForestCanopy(g, mget, tx, ty, (tx - tx0) * TILE, (ty - ty0) * TILE);
+    }
+    chunks.set(key, c);
+    return c;
+  }
+
+  function env() {
+    const h = S.min / 60;
+    return { night: h >= 18.5 || h < 6.5, frame, ipeStage: S.flags.ipePlanted ? Math.min(2, S.day - S.ipeDay) : -1, watered: S.watered };
+  }
+
+  function darkness() {
+    const h = S.min / 60;
+    if (h < 7) return Math.max(0, 0.45 * (7 - h));
+    if (h < 17) return 0;
+    if (h < 19) return (h - 17) * 0.16;
+    if (h < 21) return 0.32 + (h - 19) * 0.16;
+    return 0.64;
+  }
+  function sunsetTint() {
+    const h = S.min / 60;
+    if (h >= 16.5 && h < 19.5) return Math.sin(((h - 16.5) / 3) * Math.PI) * 0.18;
+    if (h >= 6 && h < 7.5) return Math.sin(((h - 6) / 1.5) * Math.PI) * 0.1;
+    return 0;
+  }
+
+  function draw() {
+    const cx = Math.round(cam.x), cy = Math.round(cam.y);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#173f22'; ctx.fillRect(0, 0, W, H);
+    for (let j = Math.floor(cy / CHP); j <= Math.floor((cy + H) / CHP); j++)
+      for (let i = Math.floor(cx / CHP); i <= Math.floor((cx + W) / CHP); i++) {
+        if (i < 0 || j < 0 || i * CH >= MW || j * CH >= MH) continue;
+        ctx.drawImage(getChunk(i, j), i * CHP - cx, j * CHP - cy);
+      }
+
+    ctx.save();
+    ctx.translate(-cx, -cy);
+    // brilho da água
+    for (let ty = Math.floor(cy / TILE); ty <= Math.floor((cy + H) / TILE); ty++)
+      for (let tx = Math.floor(cx / TILE); tx <= Math.floor((cx + W) / TILE); tx++) {
+        if (!isWaterT(mget(tx, ty))) continue;
+        const ph = Math.floor((frame + tx * 13 + ty * 7) / 24);
+        if (hash2(tx, ty, ph) > 0.72) { ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(tx * TILE + Math.floor(hash2(tx, ph, 1) * 12), ty * TILE + 4 + Math.floor(hash2(ty, ph, 2) * 8), 3, 1); }
+      }
+
+    const e = env();
+    const vis = [];
+    const flat = [];
+    for (const o of objects) {
+      if (o.x < cx - 140 || o.x > cx + W + 140 || o.y < cy - 10 || o.y > cy + H + 140) continue;
+      if (o.kind.flat) flat.push(o); else vis.push(o);
+    }
+    for (const o of flat) o.kind.draw(ctx, o, e);
+    for (const n of npcs) if (n.vis && n.x > cx - 30 && n.x < cx + W + 30 && n.y > cy - 10 && n.y < cy + H + 40) vis.push({ npc: n, y: n.y });
+    vis.push({ player: true, y: pl.y });
+    vis.sort((a, b) => a.y - b.y);
+    for (const v of vis) {
+      if (v.player) drawWorldChar(ctx, selectedCharacter, null, pl.dir, pl.lastH, pl.moving, pl.walkIdx, pl.x, pl.y, frame);
+      else if (v.npc) drawWorldChar(ctx, v.npc.id, v.npc.look, v.npc.dir, v.npc.lastH, v.npc.moving, v.npc.walkIdx, v.npc.x, v.npc.y, frame, 0.95);
+      else v.kind.draw(ctx, v, e);
+    }
+
+    for (const p of parts) {
+      ctx.globalAlpha = Math.max(0, p.life / p.max);
+      if (p.text) drawPixelText(ctx, p.text, p.x - pixelTextWidth(p.text) / 2, p.y, p.c, '#000');
+      else { ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
+    }
+    ctx.globalAlpha = 1;
+
+    // balão de interação
+    if (prompt && state === 'world') {
+      const bx = Math.round(prompt.x), by = Math.round(prompt.y - 4 + Math.sin(frame * 0.15) * 1.5);
+      ctx.fillStyle = '#002a5c'; ctx.fillRect(bx - 5, by - 9, 11, 10);
+      ctx.fillStyle = '#f5b301'; ctx.fillRect(bx - 5, by - 9, 11, 1); ctx.fillRect(bx - 5, by, 11, 1);
+      ctx.fillStyle = '#002a5c'; ctx.fillRect(bx - 1, by + 1, 3, 2);
+      drawPixelText(ctx, prompt.npc ? '...' : '!', bx - (prompt.npc ? 5 : 1), by - 7, '#ffd84d');
+    }
+    ctx.restore();
+
+    drawLighting(cx, cy, e);
+
+    // nome do lugar
+    if (zoneTimer > 0 && zoneLabel) {
+      const a = Math.min(1, zoneTimer / 30);
+      ctx.globalAlpha = a;
+      const w = pixelTextWidth(zoneLabel) + 10;
+      ctx.fillStyle = 'rgba(0,42,92,0.85)'; ctx.fillRect(Math.round(W / 2 - w / 2), 30, w, 11);
+      ctx.fillStyle = '#f5b301'; ctx.fillRect(Math.round(W / 2 - w / 2), 30, w, 1); ctx.fillRect(Math.round(W / 2 - w / 2), 40, w, 1);
+      drawPixelText(ctx, zoneLabel, Math.round(W / 2 - w / 2 + 5), 33, '#ffffff');
+      ctx.globalAlpha = 1;
+    }
+
+    if (showMap) drawMap();
+
+    if (fade > 0) { ctx.fillStyle = `rgba(0,8,24,${Math.min(1, fade).toFixed(2)})`; ctx.fillRect(0, 0, W, H); }
+  }
+
+  function drawLighting(cx, cy, e) {
+    const dk = darkness(), tint = sunsetTint();
+    if (tint > 0) { ctx.fillStyle = `rgba(255,120,50,${tint.toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
+    if (dk <= 0.01) return;
+    if (!lightCanvas) { lightCanvas = document.createElement('canvas'); lightCanvas.width = W; lightCanvas.height = H; lightCtx = lightCanvas.getContext('2d'); }
+    const g = lightCtx;
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = `rgba(10,16,48,${dk.toFixed(3)})`;
+    g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'destination-out';
+    const lights = [];
+    for (const o of objects) {
+      if (!o.kind.lights || o.x < cx - 160 || o.x > cx + W + 160 || o.y < cy - 60 || o.y > cy + H + 160) continue;
+      for (const l of o.kind.lights(o, e)) lights.push(l);
+    }
+    lights.push({ x: pl.x, y: pl.y - 12, r: 30, soft: true });
+    for (const l of lights) {
+      const x = l.x - cx, y = l.y - cy;
+      const gr = g.createRadialGradient(x, y, 0, x, y, l.r);
+      gr.addColorStop(0, `rgba(0,0,0,${l.soft ? 0.5 : 0.95})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(x - l.r, y - l.r, l.r * 2, l.r * 2);
+    }
+    g.globalCompositeOperation = 'source-over';
+    ctx.drawImage(lightCanvas, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    for (const l of lights) {
+      if (l.soft) continue;
+      const x = l.x - cx, y = l.y - cy, r = l.r * 0.6;
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, `rgba(255,190,90,${(0.22 * dk).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,190,90,0)');
+      ctx.fillStyle = gr; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function buildMini() {
+    miniCanvas = document.createElement('canvas');
+    miniCanvas.width = MW; miniCanvas.height = MH;
+    const g = miniCanvas.getContext('2d');
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { g.fillStyle = WT_MINI[mget(x, y)]; g.fillRect(x, y, 1, 1); }
+    for (const o of objects) {
+      if (o.k === 'house' || o.k === 'farmhouse') { g.fillStyle = o.k === 'house' && o.home ? '#0055a4' : '#c2563a'; const b = o.kind.box(o); g.fillRect(Math.floor(b[0] / TILE), Math.floor(b[1] / TILE), Math.max(1, Math.round(b[2] / TILE)), Math.max(1, Math.round(b[3] / TILE))); }
+      else if (['castle', 'church', 'shoshinji', 'tenrikyo', 'ceep'].includes(o.k)) { g.fillStyle = '#f8fafc'; const b = o.kind.box(o); g.fillRect(Math.floor(b[0] / TILE), Math.floor(b[1] / TILE), Math.round(b[2] / TILE), Math.max(1, Math.round(b[3] / TILE))); }
+    }
+  }
+
+  function drawMap() {
+    if (!miniCanvas) buildMini();
+    ctx.fillStyle = 'rgba(0,10,30,0.8)'; ctx.fillRect(0, 0, W, H);
+    const ox = Math.floor((W - MW) / 2), oy = Math.floor((H - MH) / 2) + 6;
+    ctx.fillStyle = '#f5b301'; ctx.fillRect(ox - 3, oy - 3, MW + 6, MH + 6);
+    ctx.fillStyle = '#002a5c'; ctx.fillRect(ox - 2, oy - 2, MW + 4, MH + 4);
+    ctx.drawImage(miniCanvas, ox, oy);
+    // névoa nos lugares ainda não descobertos
+    for (const z of zones) {
+      if (!z.main || S.found[z.id]) continue;
+      ctx.fillStyle = 'rgba(0,10,30,0.55)';
+      ctx.fillRect(ox + z.x0, oy + z.y0, z.x1 - z.x0 + 1, z.y1 - z.y0 + 1);
+    }
+    const title = t('w_map_title');
+    drawPixelText(ctx, title, Math.round(W / 2 - pixelTextWidth(title) / 2), oy - 11, '#ffd84d', '#000');
+    for (const z of zones) {
+      if (!z.short) continue;
+      if (z.main && !S.found[z.id]) continue;
+      const lx = ox + Math.round((z.x0 + z.x1) / 2), ly = oy + Math.round((z.y0 + z.y1) / 2);
+      const lbl = z.short;
+      const w = pixelTextWidth(lbl);
+      ctx.fillStyle = 'rgba(0,30,70,0.75)'; ctx.fillRect(lx - w / 2 - 1, ly - 3, w + 2, 7);
+      drawPixelText(ctx, lbl, Math.round(lx - w / 2), ly - 2, z.main ? '#ffffff' : '#c7d2fe');
+    }
+    for (const o of objects) if (o.k === 'busstop') { const z = zones.find((zz) => zz.bus === o.stop); if (z && S.found[z.id]) { ctx.fillStyle = '#f5b301'; ctx.fillRect(ox + Math.floor(o.x / TILE) - 1, oy + Math.floor(o.y / TILE) - 1, 3, 3); ctx.fillStyle = '#0055a4'; ctx.fillRect(ox + Math.floor(o.x / TILE), oy + Math.floor(o.y / TILE), 1, 1); } }
+    if (Math.floor(frame / 15) % 2 === 0) {
+      const px = ox + Math.floor(pl.x / TILE), py = oy + Math.floor(pl.y / TILE);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(px - 2, py - 2, 5, 5);
+      ctx.fillStyle = '#e11d48'; ctx.fillRect(px - 1, py - 1, 3, 3);
+    }
+    const hint = t('w_map_hint');
+    drawPixelText(ctx, hint, Math.round(W / 2 - pixelTextWidth(hint) / 2), oy + MH + 5, '#cbd5e1');
+  }
+
+  // ================= Entrada específica do mundo =================
+  window.addEventListener('keydown', (e) => {
+    if (e.target && e.target.tagName === 'INPUT') return;
+    if (state === 'talk' && !e.repeat) {
+      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') { e.preventDefault(); advance(); }
+      else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowLeft') moveChoice(-1);
+      else if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ArrowRight') moveChoice(1);
+    }
+  });
+  $('btn-dialogue-ok').addEventListener('click', () => { if (state === 'talk') advance(); });
+  $('btn-map').addEventListener('click', () => { if (state === 'world') openMap(); else if (state === 'worldmap') { state = 'world'; showMap = false; } });
+  $('btn-wpause').addEventListener('click', () => togglePause());
+  canvas.addEventListener('pointerdown', () => { if (state === 'worldmap') { state = 'world'; showMap = false; } });
+  bindTouch($('wbtn-up'), 'ArrowUp');
+  bindTouch($('wbtn-down'), 'ArrowDown');
+  bindTouch($('wbtn-left'), 'ArrowLeft');
+  bindTouch($('wbtn-right'), 'ArrowRight');
+  bindTouch($('wbtn-act'), 'KeyE');
+  $('wbtn-run').addEventListener('pointerdown', (e) => { e.preventDefault(); runToggle = !runToggle; $('wbtn-run').classList.toggle('pressed', runToggle); });
+
+  return {
+    start, begin, leave, isViewing, save, hasSave, wipe, isActive, pending, update, draw, music, returnFromStage, stageCleared,
+    get state() { return S; },
+    // Ferramenta de teste (console): World.teleport(tx, ty, hora)
+    teleport(tx, ty, hour) { if (!pl) return; pl.x = tx * TILE + 8; pl.y = (ty + 1) * TILE - 2; if (hour != null) S.min = hour * 60; snapCam(); music(); },
+    // Coloca o jogador logo acima de um morador, virado para ele (teste)
+    pos() { return pl ? { x: pl.x / TILE, y: pl.y / TILE } : null; },
+    meet(id) { const n = npcs.find((x) => x.id === id); if (!n || !pl) return false; pl.x = n.x; pl.y = n.y - 12; pl.dir = 0; n.wait = 600; n.target = null; snapCam(); return true; },
+  };
+})();

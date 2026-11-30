@@ -1,13 +1,27 @@
 # Aventuras por Assaí
 
-Um jogo de plataforma 2D em **Pixel Art** com densidade uniforme (384×216 nativo), ambientado nas paisagens de **Assaí (PR)** nas cores **Azul França** e **Amarelo Imperial**.
+Um jogo de aventura em mundo aberto e plataforma 2D em **Pixel Art** com densidade uniforme (384×216 nativo), ambientado nas paisagens de **Assaí (PR)** nas cores **Azul França** e **Amarelo Imperial**.
 
 **Jogue agora pelo navegador (PC e Celular):**  
 **[https://reginatomanu.github.io/Aventuras-por-Assai/](https://reginatomanu.github.io/Aventuras-por-Assai/)**
 
 ---
 
-## Recursos
+## Mundo aberto: todo o município de Assaí
+
+O jogo começa num mapa de cima (vista 3/4, estilo RPG 16-bit) com o município inteiro: 200 × 140 tiles de 16 px.
+
+- **Centro:** Memorial da Imigração Japonesa (castelo) no Morro do Castelo, Praça e Igreja Matriz São José, Templo Budista Shoshinji, praça esportiva, Parque Mitsuo Ikeda (lago com torii), Avenida dos Ipês e o Colégio com a Agência de Inovação Vale do Sol.
+- **Zona rural:** cafezais, soja e algodão em terra roxa, Lagoa Kato, Sítio Ballarini, Rancho Suculentas, Estância Félix, Sítio Kobo, Igreja Tenrikyo Três Barras (PR-090) e a Mata do Tibagi até o mirante do rio.
+- **Relógio e dias:** 10 minutos do jogo a cada 7 segundos, de 6h às 2h; pôr do sol, noite com luzes acesas e música que muda com a hora. Dormir em casa salva o jogo.
+- **Moradores e missões de cuidado:** 16 moradores com falas baseadas na história oficial da cidade e 5 missões que dão **Corações da Comunidade** (lago limpo, travessia segura, jardim do templo, achados e perdidos, plantar um ipê). Com 3 corações a trilha do Tibagi abre.
+- **Ajuda em dupla:** José puxa prosa com os mais velhos da lavoura e Sakura lê os painéis em japonês, cada um com bônus próprio.
+- **Ônibus circular** entre os lugares já descobertos e **mapa do município** (tecla M) com névoa nos lugares não visitados.
+- **Fases de plataforma** viram desafios dentro dos locais, por portais dourados: 1-1 na Avenida dos Ipês, 1-2 no Parque Ikeda e 1-3 na subida do Memorial.
+
+Arquivos: `js/world-data.js` (mapa, moradores, falas e placas — edite aqui para mudar ruas e prédios), `js/world-art.js` (pixel art dos tiles e prédios) e `js/world.js` (motor do mapa). Os textos ainda precisam de revisão da Secretaria de Cultura e Turismo.
+
+## Recursos das fases
 
 - **2 Personagens jogáveis:** **Sakura** e **José**, com diálogo de abertura quebrando a 4ª parede.
 - **3 Fases + 1 Fase Secreta:**
@@ -49,5 +63,7 @@ window.AventurasAssai.onAchievement = (id) => { console.log('Conquista:', id); }
 
 ## Controles
 
+- **Mapa aberto (PC):** Setas ou WASD para andar · Shift para correr · Espaço, E ou Enter para conversar e interagir · M para o mapa · P ou Esc para pausar.
+- **Mapa aberto (celular):** cruz de 4 direções, botão de correr (liga/desliga) e botão de conversar.
 - **PC:** Setas ou `A` / `D` para mover · `Espaço`, `Seta para cima` ou `W` para pular · `P` ou `Esc` para pausar.
 - **Celular / Tablet:** botões virtuais de esquerda, direita e pulo (tamanho, opacidade e modo canhoto ajustáveis nas Configurações).

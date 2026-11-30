@@ -153,6 +153,8 @@ function updateTouchControlSize() {
   const px = Math.round(Math.max(58, Math.min(180, baseW * factor)));
   const jumpPx = Math.round(px * 1.15);
   mc.style.setProperty('--ctrl-size', px + 'px');
+  const wc = $('world-controls');
+  if (wc) { wc.style.setProperty('--ctrl-size', px + 'px'); wc.style.opacity = settings.ctrlOpacity / 100; wc.classList.toggle('left-handed', !!settings.leftHanded); }
   [$('btn-left'), $('btn-right'), $('btn-down')].forEach((b) => {
     if (!b) return;
     b.style.width = px + 'px';
@@ -187,7 +189,7 @@ function applySettings() {
   $('set-left').checked = !!settings.leftHanded;
   saveJSON('assai_settings', settings);
   updateMobileControls();
-  if (state === 'intro') $('dialogue-text').textContent = t('dialogue_' + selectedCharacter);
+  if (state === 'intro') $('dialogue-text').textContent = t((introBack ? 'dialogue_back_' : 'dialogue_') + selectedCharacter);
 }
 
 function bindSetting(id, key, transform = (v) => v, evt = 'input') {
@@ -216,20 +218,23 @@ $('btn-fullscreen').addEventListener('click', () => {
 
 const isTouchDevice = () => 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 function updateMobileControls() {
-  const show = state === 'playing' && (settings.touch === 'always' || (settings.touch === 'auto' && isTouchDevice()));
+  const touchOn = settings.touch === 'always' || (settings.touch === 'auto' && isTouchDevice());
+  const show = touchOn && state === 'playing';
+  const showW = touchOn && state === 'world';
   $('mobile-controls').classList.toggle('hidden', !show);
-  if (show) updateTouchControlSize();
+  $('world-controls').classList.toggle('hidden', !showW);
+  if (show || showW) updateTouchControlSize();
 }
 
 // ================= Entrada =================
 const GAME_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 window.addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') return;
-  keys[e.code] = true;
+  if (!e.repeat) keys[e.code] = true;
   if (GAME_KEYS.includes(e.code)) e.preventDefault();
   if (state === 'intro' && (e.code === 'Space' || e.code === 'Enter')) closeIntro();
   else if (state === 'menu' && e.code === 'Enter' && !anyModalOpen()) startGame();
-  else if ((e.code === 'KeyP' || e.code === 'Escape') && (state === 'playing' || state === 'paused')) togglePause();
+  else if ((e.code === 'KeyP' || e.code === 'Escape') && (state === 'playing' || state === 'world' || state === 'paused')) togglePause();
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -258,7 +263,7 @@ const unlockAudio = () => {
 window.addEventListener('pointerdown', unlockAudio);
 window.addEventListener('keydown', unlockAudio);
 
-document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') togglePause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && (state === 'playing' || state === 'world')) togglePause(); });
 
 // ================= Menu / UI =================
 function selectChar(c) {
@@ -272,7 +277,12 @@ $('select-female').addEventListener('click', () => selectChar('female'));
 $('btn-start').addEventListener('click', () => startGame());
 $('btn-dialogue-ok').addEventListener('click', closeIntro);
 $('btn-result-continue').addEventListener('click', continueAfterResult);
-$('btn-restart').addEventListener('click', () => { $('end-screen').classList.add('hidden'); startGame(false); });
+$('btn-restart').addEventListener('click', () => { $('end-screen').classList.add('hidden'); World.returnFromStage(); });
+$('btn-new-game').addEventListener('click', () => {
+  if (!window.confirm(t('w_confirm_new'))) return;
+  World.wipe();
+  startGame(true);
+});
 $('btn-menu').addEventListener('click', goToMenu);
 $('btn-quit').addEventListener('click', goToMenu);
 $('btn-pause').addEventListener('click', togglePause);
@@ -319,6 +329,7 @@ const lucideSvg = (name) => LUCIDE_SVGS[name] || LUCIDE_SVGS.medal;
 const ACH_LIST = [
   { id: 'lanterns', icon: 'flame' }, { id: 'enemies', icon: 'bug' }, { id: 'secret', icon: 'landmark' },
   { id: 'stars', icon: 'star' }, { id: 'nohit', icon: 'heart' },
+  { id: 'heart', icon: 'heart' }, { id: 'hearts5', icon: 'heart' }, { id: 'explorer', icon: 'landmark' }, { id: 'tibagi', icon: 'landmark' },
 ];
 function unlock(id) {
   if (achievements[id]) return;
@@ -365,7 +376,7 @@ async function saveScore() {
   const entry = {
     playerId: hostPlayer ? hostPlayer.id : null, name, score, stars: totalStars,
     character: selectedCharacter === 'male' ? 'José' : 'Sakura',
-    timeSeconds: Math.round(totalFrames / 60), won: state === 'won', date: new Date().toISOString(),
+    timeSeconds: Math.round(totalFrames / 60), won: state === 'won', hearts: World.state ? World.state.hearts || 0 : 0, date: new Date().toISOString(),
   };
   try { await rankingProvider.submit(entry); } catch (e) { /* falha silenciosa */ }
   scoreSaved = true;
@@ -429,20 +440,17 @@ function loadStage(id) {
   updateHUD();
 }
 
-function startGame(withIntro = true) {
+// O jogo começa no mapa aberto de Assaí; as fases de plataforma viram desafios dentro dos locais.
+let introBack = false;
+function startGame(fresh = false) {
   Audio8.ensure();
-  score = 0; lives = 3; sakuraCount = 0; totalStars = 0; totalFrames = 0;
+  lives = 3; sakuraCount = 0; totalStars = 0; totalFrames = 0;
   secretFound = false; tookDamage = false; scoreSaved = false;
-  loadStage(1);
+  introBack = World.start(fresh);
   $('menu-screen').classList.add('hidden');
-  $('hud').classList.remove('hidden');
-  if (withIntro) {
-    state = 'intro';
-    showIntro();
-  } else {
-    state = 'playing';
-    showBanner();
-  }
+  $('hud').classList.add('hidden');
+  state = 'intro';
+  showIntro();
   updateMobileControls();
 }
 
@@ -450,7 +458,7 @@ function showIntro() {
   const isJose = selectedCharacter === 'male';
   $('dialogue-speaker').textContent = isJose ? 'JOSÉ' : 'SAKURA';
   $('dialogue-avatar-img').src = isJose ? 'assets/portrait-jose.png?v=32' : 'assets/portrait-sakura.png?v=32';
-  const full = t('dialogue_' + selectedCharacter);
+  const full = t((introBack ? 'dialogue_back_' : 'dialogue_') + selectedCharacter);
   $('dialogue-text').textContent = '';
   $('dialogue-box').classList.remove('hidden');
   Audio8.sfx.talk();
@@ -468,29 +476,31 @@ function closeIntro() {
   if (state !== 'intro') return;
   if (typewriterTimer) { clearInterval(typewriterTimer); typewriterTimer = null; }
   $('dialogue-box').classList.add('hidden');
-  state = 'playing';
-  keys.Space = false; jumpHeld = true;
-  updateMobileControls();
-  showBanner();
+  keys.Space = false; keys.Enter = false; jumpHeld = true;
+  World.begin();
 }
 
 function togglePause() {
-  if (state === 'playing') {
+  if (state === 'playing' || state === 'world') {
+    pausedFrom = state;
     state = 'paused';
     $('pause-modal').classList.remove('hidden');
     Audio8.stopMusic();
+    if (pausedFrom === 'world') World.save();
   } else if (state === 'paused') {
-    state = 'playing';
+    state = pausedFrom || 'playing';
     $('pause-modal').classList.add('hidden');
     $('settings-modal').classList.add('hidden');
     settingsReturn = null;
-    Audio8.playMusic(theme.music);
+    if (state === 'world') World.music(); else Audio8.playMusic(theme.music);
   }
   updateMobileControls();
 }
 
 function goToMenu() {
-  ['end-screen', 'pause-modal', 'result-screen', 'dialogue-box', 'stage-banner', 'hud', 'settings-modal'].forEach((id) => $(id).classList.add('hidden'));
+  World.leave();
+  ['end-screen', 'pause-modal', 'result-screen', 'dialogue-box', 'stage-banner', 'hud', 'settings-modal', 'world-hud'].forEach((id) => $(id).classList.add('hidden'));
+  $('btn-new-game').classList.toggle('hidden', !World.hasSave());
   $('menu-screen').classList.remove('hidden');
   state = 'menu';
   theme = THEMES.night;
@@ -514,7 +524,8 @@ function completeStage(viaSecret) {
   bestStars[stageId] = Math.max(bestStars[stageId] || 0, stars);
   saveJSON('assai_stars', bestStars);
   if (stars === 3) unlock('stars');
-  nextStageId = stageId === 2 && viaSecret ? 'S' : cfg.next;
+  World.stageCleared(stageId, stars);
+  nextStageId = stageId === 2 && viaSecret ? 'S' : 'map';
 
   $('result-title').textContent = viaSecret ? t('secret_found') : t('result_title');
   $('result-stage').textContent = `${t('stage_word')} ${cfg.code} · ${t(cfg.key)}`;
@@ -536,12 +547,33 @@ function completeStage(viaSecret) {
 
 function continueAfterResult() {
   $('result-screen').classList.add('hidden');
-  if (nextStageId === 'end') { endGame(true); return; }
-  loadStage(nextStageId);
-  state = 'playing';
-  keys.Space = false; jumpHeld = true;
+  if (nextStageId === 'S') {
+    loadStage('S');
+    state = 'playing';
+    keys.Space = false; jumpHeld = true;
+    updateMobileControls();
+    showBanner();
+    return;
+  }
+  // Primeira chegada ao castelo pela fase 1-3: tela de vitória antes de voltar ao mapa
+  const ws = World.state;
+  if (stageId === 3 && ws && !ws.flags.castleWon) { ws.flags.castleWon = true; World.save(); endGame(true); return; }
+  World.returnFromStage();
+}
+
+// Painel de pontuação usado pelo totem do ranking na Praça da Matriz
+function showScorePanel(title, message, fromWorld) {
+  if (fromWorld) state = 'panel';
+  scoreSaved = false;
+  $('end-title').textContent = title;
+  $('end-message').textContent = message;
+  $('final-score-val').textContent = score;
+  $('final-stars-val').innerHTML = `${totalStars} ${lucideSvg('star')}`;
+  $('save-msg').classList.add('hidden');
+  refreshNameRow();
+  renderRanking($('end-ranking'), 5);
+  $('end-screen').classList.remove('hidden');
   updateMobileControls();
-  showBanner();
 }
 
 function endGame(won) {
@@ -639,6 +671,7 @@ function update() {
     if (--p.life <= 0) particles.splice(i, 1);
   }
   for (let i = popups.length - 1; i >= 0; i--) { popups[i].y -= 0.4; if (--popups[i].life <= 0) popups.splice(i, 1); }
+  if (World.isViewing()) { if (World.isActive()) World.update(); return; }
   if (state !== 'playing') return;
 
   st.frames++;
@@ -1061,8 +1094,7 @@ function drawGoalPortal(x) {
   g.addColorStop(0, 'rgba(255,216,77,0.55)'); g.addColorStop(1, 'rgba(255,216,77,0)');
   ctx.fillStyle = g; ctx.fillRect(x - r, GY - 20 - r, r * 2, r * 2);
   drawToriiBack(ctx, x, GY);
-  const next = stageId === 'S' ? '1-3' : stageId === 1 ? '1-2' : '1-3';
-  const label = `${t('stage_word')} ${next} >`;
+  const label = `${t('goal_exit')} >`;
   const w = pixelTextWidth(label) + 6;
   ctx.fillStyle = '#002a5c'; ctx.fillRect(x - w / 2, GY - 58, w, 11);
   ctx.fillStyle = '#f5b301'; ctx.fillRect(x - w / 2, GY - 58, w, 1); ctx.fillRect(x - w / 2, GY - 48, w, 1);
@@ -1267,6 +1299,7 @@ function draw() {
   ctx.scale(4, 4);
   ctx.imageSmoothingEnabled = false;
   if (state === 'menu') drawMenu();
+  else if (World.isViewing() || World.pending()) World.draw();
   else drawWorld();
   ctx.restore();
 }
@@ -1282,6 +1315,7 @@ function loop(now) {
 }
 
 applySettings();
+window.addEventListener('load', () => $('btn-new-game').classList.toggle('hidden', !World.hasSave())); // world.js carrega depois deste arquivo
 theme = THEMES.night;
 initPetals();
 requestAnimationFrame(loop);

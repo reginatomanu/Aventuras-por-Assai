@@ -95,6 +95,13 @@ const Audio8 = (() => {
     },
   };
 
+  // Trilha do mapa aberto (dia na cidade): calma, em escala pentatônica
+  TRACKS.town = {
+    bpm: 96, lead: 'triangle',
+    melody: [74, 0, 76, 79, 0, 81, 79, 0, 76, 0, 74, 0, 71, 0, 74, 0, 76, 0, 79, 81, 0, 83, 81, 0, 79, 0, 76, 0, 74, 0, 0, 0],
+    bass: [50, 0, 0, 0, 57, 0, 0, 0, 55, 0, 0, 0, 52, 0, 0, 0, 50, 0, 0, 0, 57, 0, 0, 0, 55, 0, 0, 0, 50, 0, 0, 0],
+  };
+
   function schedule() {
     if (!track || !ctx) return;
     const spb = 60 / track.bpm / 2;

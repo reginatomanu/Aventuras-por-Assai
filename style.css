@@ -560,3 +560,48 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
 @media (orientation: portrait) and (pointer: coarse) {
   .rotate-hint { display: flex; }
 }
+
+/* ---------- Mapa aberto ---------- */
+#world-hud {
+  position: absolute;
+  top: 1cqw;
+  left: 1.2cqw;
+  right: 1.2cqw;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1cqw;
+  font-size: max(7px, calc(1.05cqw * var(--hud-scale)));
+  text-shadow: 0.15em 0.15em 0 #000;
+  pointer-events: none;
+  z-index: 6;
+}
+#world-hud .hud-group { padding: 0.5em 0.9em; gap: 1.3em; }
+.wh-hearts { display: flex; align-items: center; gap: 0.35em; }
+.wh-hearts svg { width: 1.6em; height: 1.6em; display: block; }
+.wh-task { max-width: 22em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fde68a; }
+.wh-place { max-width: 15em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#wh-clock { font-size: 1.25em; color: #fff; }
+
+.dialogue-choices { display: flex; flex-wrap: wrap; gap: 0.7cqw; justify-content: flex-end; }
+.dialogue-choices .choice-btn { font-size: max(8px, 0.95cqw); }
+.dialogue-choices .choice-btn.sel { background: linear-gradient(180deg, var(--amarelo-claro) 0%, var(--amarelo) 100%); color: var(--azul-escuro); }
+.world-talk .dialogue-text { min-height: 4.2cqw; }
+.dialogue-medallion.hidden { display: none; }
+
+.world-controls .wdpad {
+  display: grid;
+  grid-template-columns: repeat(3, calc(var(--ctrl-size) * 0.78));
+  grid-template-rows: repeat(3, calc(var(--ctrl-size) * 0.78));
+  gap: calc(var(--ctrl-size) * 0.04);
+  pointer-events: auto;
+}
+.world-controls .wdpad .touch-btn { width: 100%; height: 100%; border-radius: 22%; }
+.world-controls .wd-up { grid-column: 2; grid-row: 1; }
+.world-controls .wd-left { grid-column: 1; grid-row: 2; }
+.world-controls .wd-right { grid-column: 3; grid-row: 2; }
+.world-controls .wd-down { grid-column: 2; grid-row: 3; }
+.world-controls .touch-btn .lucide { width: 55%; height: 55%; }
+.world-controls .mobile-actions { align-items: flex-end; }
+#wbtn-run { width: calc(var(--ctrl-size) * 0.8); height: calc(var(--ctrl-size) * 0.8); }
+#wbtn-act { width: calc(var(--ctrl-size) * 1.1); height: calc(var(--ctrl-size) * 1.1); }
