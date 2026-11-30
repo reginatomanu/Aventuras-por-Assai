@@ -296,6 +296,14 @@ const DECAL_DRAW = {
     g.fillStyle = '#f1f5f9';
     for (let i = 0; i <= d.w; i += 20) g.fillRect(d.x + i, d.y, 1, d.h);
   },
+  alambrado(g, d) { // tela de arame em volta das quadras (postes cinza + malha)
+    const { x, y, w, h } = d;
+    g.fillStyle = 'rgba(203,213,225,0.55)';
+    for (let i = 0; i < w; i += 3) { g.fillRect(x + i, y, 1, 2); g.fillRect(x + i, y + h - 2, 1, 2); }
+    for (let i = 0; i < h; i += 3) { g.fillRect(x, y + i, 2, 1); g.fillRect(x + w - 2, y + i, 2, 1); }
+    g.fillStyle = '#64748b';
+    for (let i = 0; i <= w; i += 24) { g.fillRect(x + Math.min(i, w - 2), y - 1, 2, 3); g.fillRect(x + Math.min(i, w - 2), y + h - 2, 2, 3); }
+  },
   halfcourt(g, d) { // meia quadra de basquete (piso verde e vermelho, como na foto 31)
     const { x, y, w, h } = d;
     g.fillStyle = '#2f8a5b'; g.fillRect(x + 1, y + 1, w - 2, h - 2);
@@ -354,6 +362,71 @@ const DECAL_DRAW = {
     pxEllipse(g, cx, cy, 9, 6, '#f5b301'); pxEllipse(g, cx, cy, 7, 4, '#ffd84d');
   },
 };
+
+function shoshinjiDraw(g, o, env) {
+      const x = o.x, y = o.y, n = env.night;
+      const tile = '#b65a40', tileD = '#8f4230', tileL = '#cf7558', cream = '#efe3c8', creamD = '#d8c7a3', mar = '#7a2a22';
+      const hip = (x0, y0, w, h, ridge) => {         // telhado de quatro águas visto de cima/frente
+        for (let r = 0; r < h; r++) {
+          const inset = Math.max(0, Math.floor((h - r) * 0.55) - (h - ridge));
+          wr(g, r < 2 ? tileL : (r % 4 === 3 ? tileD : tile), x0 + Math.min(inset, w / 2 - 2), y0 + r, w - Math.min(inset, w / 2 - 2) * 2, 1);
+        }
+        for (let c = x0 + 4; c < x0 + w - 2; c += 5) wr(g, tileD, c, y0 + Math.floor(h * 0.45), 1, Math.ceil(h * 0.55));
+        wr(g, tileD, x0, y0 + h, w, 2);
+      };
+      wr(g, 'rgba(15,30,15,0.28)', x - 136, y - 2, 274, 4);
+      // ---- anexo de dois andares (direita) ----
+      wr(g, '#f3efe6', x + 40, y - 92, 94, 66);
+      hip(x + 34, y - 122, 106, 32, 28);
+      for (const wx of [x + 58, x + 104]) { wr(g, '#5b2a1c', wx, y - 80, 16, 14); wr(g, n ? '#ffe29a' : '#7a3b28', wx + 2, y - 78, 12, 10); wr(g, '#3b1d14', wx + 7, y - 78, 1, 10); }
+      wr(g, '#9a3b2a', x + 44, y - 48, 88, 22); for (let c = x + 46; c < x + 132; c += 4) wr(g, '#7f2e21', c, y - 48, 1, 22);
+      wr(g, '#1f2937', x + 60, y - 58, 60, 3);
+      // ---- salão principal (centro) ----
+      hip(x - 82, y - 152, 124, 56, 40);
+      // frontão creme com ripas e moldura bordô (lado esquerdo do telhado, como na foto)
+      for (let r = 0; r < 26; r++) wr(g, cream, x - 52 - Math.floor(r * 0.9), y - 140 + r, 2 + Math.floor(r * 1.8), 1);
+      for (let c = -74; c <= -30; c += 3) { const t0 = Math.abs(c + 52) * 1.1; if (t0 < 24) wr(g, creamD, x + c, y - 140 + t0, 1, 26 - t0); }
+      wr(g, mar, x - 76, y - 114, 48, 2); wr(g, '#fffaf0', x - 54, y - 142, 4, 3);
+      // paredes de madeira creme + portas
+      wr(g, cream, x - 78, y - 96, 116, 22);
+      for (const bx of [x - 78, x - 50, x - 20, x + 10, x + 36]) wr(g, mar, bx, y - 96, 2, 22);
+      for (const px of [x - 66, x - 36, x - 6, x + 20]) { wr(g, '#5b2a1c', px, y - 92, 10, 18); wr(g, n ? '#ffe29a' : '#8a4a32', px + 1, y - 91, 8, 16); }
+      // varanda com frontão menor e letreiro branco
+      hip(x - 64, y - 84, 70, 16, 12);
+      for (let r = 0; r < 12; r++) wr(g, cream, x - 29 - r, y - 86 + r, 2 + r * 2, 1);
+      wr(g, mar, x - 42, y - 75, 26, 1);
+      wr(g, '#fffaf0', x - 58, y - 68, 56, 5); wr(g, '#1f2937', x - 54, y - 67, 48, 1); wr(g, '#1f2937', x - 50, y - 65, 40, 1);
+      for (const px of [x - 60, x - 4]) wr(g, cream, px, y - 63, 3, 14);
+      // ---- terraço vermelho com o sino (esquerda) ----
+      wr(g, '#b4533f', x - 134, y - 76, 50, 34); wr(g, '#9a4434', x - 134, y - 44, 50, 3);
+      for (let c = x - 132; c < x - 86; c += 4) wr(g, '#cbd5e1', c, y - 82, 1, 6); wr(g, '#cbd5e1', x - 134, y - 82, 50, 1);
+      for (const px of [x - 124, x - 96]) wr(g, '#3b2412', px, y - 104, 3, 30);
+      for (let i = 0; i < 8; i++) wr(g, i === 0 ? tileL : (i % 3 === 2 ? tileD : tile), x - 134 + i * 2, y - 114 + i, 52 - i * 4, 1);
+      wr(g, '#f5f5f4', x - 136, y - 108, 4, 2); wr(g, '#f5f5f4', x - 86, y - 108, 4, 2);
+      wr(g, '#a16207', x - 114, y - 100, 9, 12); wr(g, '#ca8a04', x - 113, y - 100, 2, 11); wr(g, '#713f12', x - 115, y - 89, 11, 2);
+      // ---- jardim (arbustos, flores brancas, cica) e estátua ----
+      const bush = (bx, by, r, c1, c2) => { pxCircle(g, bx, by, r, c1); pxCircle(g, bx - 1, by - 1, r - 2, c2); };
+      bush(x - 70, y - 40, 9, '#2f6b2e', '#4c9a40'); bush(x - 52, y - 46, 8, '#3f7f2f', '#6aa84f');
+      bush(x + 14, y - 40, 8, '#4d8f2e', '#9bc53d'); bush(x + 30, y - 46, 7, '#2f6b2e', '#4c9a40');
+      for (let i = 0; i < 9; i++) wr(g, '#ffffff', x - 78 + Math.floor(hash2(o.tx, i, 3) * 34), y - 54 + Math.floor(hash2(o.tx, i, 4) * 16), 2, 2);
+      wr(g, '#374151', x + 2, y - 44, 7, 14); wr(g, '#9ca3af', x + 3, y - 54, 5, 10); pxCircle(g, x + 5, y - 56, 2, '#9ca3af');
+      // ---- muro da frente (branco com faixas escuras sobre base de pedras pretas) ----
+      const wall = (x0, x1) => {
+        wr(g, '#f5f1e8', x0, y - 30, x1 - x0, 10);
+        wr(g, '#2b2f38', x0, y - 26, x1 - x0, 1); wr(g, '#2b2f38', x0, y - 23, x1 - x0, 1);
+        for (let c = x0; c < x1; c += 14) wr(g, '#e5ded0', c, y - 32, 4, 12);
+        wr(g, '#f8fafc', x0, y - 20, x1 - x0, 20);
+        for (let r = 0; r < 4; r++) for (let c = x0 + (r % 2 ? 3 : 0); c < x1 - 2; c += 7) wr(g, '#262a33', c, y - 19 + r * 5, 6, 4);
+        for (let c = x0; c < x1; c += 3) wr(g, '#94a3b8', c, y - 38, 1, 8);
+        wr(g, '#94a3b8', x0, y - 38, x1 - x0, 1);
+      };
+      wall(x - 136, x - 46); wall(x - 18, x + 36);
+      // escadaria vermelha larga e portão de ferro
+      for (let st = 0; st < 6; st++) wr(g, st % 2 ? '#b4533f' : '#c9654e', x - 46 - st, y - 30 + st * 5, 28 + st * 2, 5);
+      wr(g, '#7a2a22', x - 18, y - 30, 2, 30);
+      // calçada vermelha do templo
+      wr(g, '#b4533f', x - 136, y - 1, 272, 1);
+    }
 
 // ================= Objetos (prédios, árvores, mobiliário) =================
 // Cada tipo: box(o) -> [x,y,w,h] de colisão em px · draw(g,o,env) · lights(o,env) -> [{x,y,r}]
@@ -629,64 +702,26 @@ const WORLD_KINDS = {
     lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 40, r: 90 }, { x: o.x + 59, y: o.y - 108, r: 10 }] : [],
   },
   antenna: { box: (o) => [o.x - 4, o.y - 4, 8, 4], draw: () => {} },
-  // Templo Budista Shoshinji (fotos 18 e 19): telhado de barro em camadas com pontas arrebitadas, frontão de
-  // madeira creme com frisos bordô, escadaria vermelha e o muro de pedras pretas com rejunte branco.
+  // Templo Budista Shoshinji (foto de drone, Rua Petrópolis 224): conjunto RECUADO atrás de um muro na
+  // calçada (branco com faixas e base de pedras pretas de rejunte branco), escadaria vermelha e portão de
+  // ferro; dentro, jardim, o sino (shōrō) num terraço vermelho no canto esquerdo, o salão com grande
+  // telhado de barro de quatro águas, frontão creme e varanda com frontão menor; à direita, o anexo de
+  // dois andares com portões vermelhos.
   shoshinji: {
-    box: (o) => [o.x - 46, o.y - 34, 92, 34],
+    box: (o) => [o.x - 102, o.y - 90, 204, 90],
     draw: (g, o, env) => {
-      const x = o.x, y = o.y, n = env.night;
-      const tile = '#b5533a', tileD = '#8f3d2a', tileL = '#cf6f52', mar = '#7a1f1f', cream = '#f1e3c2', creamD = '#dcc79c';
-      wr(g, 'rgba(15,30,15,0.28)', x - 48, y - 2, 100, 4);
-      // muro de pedras pretas com rejunte branco
-      wr(g, '#f5f5f4', x - 48, y - 12, 96, 12);
-      for (let r = 0; r < 3; r++) for (let c = 0; c < 12; c++) {
-        const off = r % 2 ? 4 : 0;
-        wr(g, '#262a33', x - 48 + c * 8 + off, y - 11 + r * 4, 7, 3);
-      }
-      wr(g, '#e7e5e4', x - 48, y - 15, 96, 3); wr(g, '#a8a29e', x - 48, y - 12, 96, 1);
-      // escadaria vermelha central
-      for (let st = 0; st < 5; st++) wr(g, st % 2 ? '#a94435' : '#c65a46', x - 10 - st, y - 14 + st * 3, 20 + st * 2, 3);
-      // corpo de madeira com portas
-      wr(g, cream, x - 34, y - 40, 68, 25);
-      for (const bx of [x - 34, x - 18, x - 2, x + 14, x + 32]) wr(g, mar, bx, y - 40, 2, 25);
-      for (const px of [x - 28, x - 12, x + 4, x + 20]) { wr(g, '#5b2a1c', px, y - 34, 8, 18); wr(g, n ? '#ffe29a' : '#7a3b28', px + 1, y - 33, 6, 16); }
-      wr(g, mar, x - 36, y - 42, 72, 3);
-      // telhado inferior (varanda), curvo e arrebitado
-      for (let i = 0; i < 9; i++) wr(g, i === 0 ? tileL : (i % 3 === 2 ? tileD : tile), x - 50 + i * 2, y - 51 + i, 100 - i * 4, 1);
-      wr(g, tileD, x - 54, y - 45, 6, 2); wr(g, tileD, x + 48, y - 45, 6, 2); wr(g, tileD, x - 56, y - 47, 3, 2); wr(g, tileD, x + 53, y - 47, 3, 2);
-      // telhado alto de duas águas CHEIAS (barro), com o frontão de tábuas creme encaixado embaixo
-      const ridge = y - 86, eave = y - 54;                       // cumeeira e beiral do telhado alto
-      for (let r = 0; r <= eave - ridge; r++) {
-        const half = 6 + Math.floor(r * 1.25);                    // meia largura cresce até o beiral
-        const col = r < 2 ? tileL : (r % 4 === 3 ? tileD : tile);
-        wr(g, col, x - half, ridge + r, half * 2, 1);
-      }
-      // frontão (triângulo creme com ripas verticais), recuado dentro do telhado
-      const fTop = ridge + 8, fBot = eave - 2;
-      for (let r = 0; r <= fBot - fTop; r++) {
-        const half = Math.floor(r * 1.0);
-        wr(g, cream, x - half, fTop + r, half * 2, 1);
-      }
-      for (let c = -20; c <= 20; c += 3) {
-        const top = fTop + Math.abs(c);
-        if (top < fBot) wr(g, creamD, x + c, top, 1, fBot - top);
-      }
-      wr(g, mar, x - (fBot - fTop), fBot, (fBot - fTop) * 2, 2);   // viga bordô
-      // ornamento branco entalhado no topo do frontão e nas pontas do beiral (como na foto)
-      wr(g, '#fffaf0', x - 3, fTop + 3, 6, 4); wr(g, mar, x - 1, fTop + 4, 2, 2);
-      wr(g, '#f5f5f4', x - 4, ridge - 3, 8, 3); wr(g, '#e7e5e4', x - 2, ridge - 5, 4, 2);
-      const eh = Math.floor((eave - ridge) * 1.25) + 6;
-      wr(g, tileD, x - eh - 4, eave - 2, 6, 2); wr(g, tileD, x + eh - 2, eave - 2, 6, 2);
-      wr(g, '#f5f5f4', x - eh - 5, eave - 4, 3, 2); wr(g, '#f5f5f4', x + eh + 2, eave - 4, 3, 2);
-      wr(g, tileD, x - eh, eave, eh * 2, 1);
-      // placa com o nome
-      wr(g, '#fffaf0', x - 22, y - 47, 44, 5); wr(g, '#1f2937', x - 19, y - 46, 38, 1); wr(g, '#1f2937', x - 15, y - 44, 30, 1);
+      // desenhado em 3/4 do tamanho: no canvas 4x cada pixel vira 3 pixels exatos (continua nítido)
+      g.save(); g.translate(o.x, o.y); g.scale(0.75, 0.75); g.translate(-o.x, -o.y);
+      shoshinjiDraw(g, o, env);
+      g.restore();
     },
-    lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 26, r: 50 }] : [],
+    lights: (o, env) => env.night ? [{ x: o.x - 15, y: o.y - 60, r: 50 }, { x: o.x + 64, y: o.y - 52, r: 24 }] : [],
   },
+
   bell: { // sino do templo (shōrō): pavilhão de madeira escura com telhado de barro
-    box: (o) => [o.x - 10, o.y - 6, 20, 6],
+    box: (o) => (o.hidden ? [o.x - 8, o.y - 4, 16, 4] : [o.x - 10, o.y - 6, 20, 6]),
     draw: (g, o) => {
+      if (o.hidden) return;
       const { x, y } = o;
       wr(g, '#b5533a', x - 13, y - 5, 26, 5); wr(g, '#7a1f1f', x - 13, y - 5, 26, 1);
       for (const px of [x - 10, x + 8]) wr(g, '#3b2412', px, y - 28, 3, 23);
@@ -800,10 +835,7 @@ const WORLD_KINDS = {
       // letreiro vermelho contínuo
       wr(g, '#ffffff', x - 112, y - 47, 196, 9);
       drawPixelText(g, 'CENTRO ESTADUAL DE EDUCACAO PROFISSIONAL', x - 110, y - 45, red);
-      // logo CEEP ASSAI (círculo vermelho com o "S")
-      pxCircle(g, x + 100, y - 40, 9, red); pxCircle(g, x + 100, y - 40, 7, '#ffffff');
-      wr(g, red, x + 96, y - 44, 8, 2); wr(g, red, x + 96, y - 42, 2, 2); wr(g, red, x + 96, y - 41, 8, 2); wr(g, red, x + 102, y - 39, 2, 2); wr(g, red, x + 96, y - 37, 8, 2);
-      drawPixelText(g, 'VALE DO SOL', x + 78, y - 28, '#0055a4');
+
       // janelas em fita
       for (let c = -110; c < 70; c += 14) { if (Math.abs(c) < 26) continue; drawWindow(g, x + c, y - 33, 9, 8, n); }
       // entrada de vidro central com marquise
@@ -812,9 +844,6 @@ const WORLD_KINDS = {
       for (let c = -18; c < 18; c += 9) wr(g, n ? '#ffe29a' : '#6b8aa8', x + c, y - 18, 8, 18);
       // faixa vermelha na base
       wr(g, red, x - 120, y - 7, 240, 7); wr(g, redD, x - 120, y - 1, 240, 1);
-      // sol do Vale do Sol no topo
-      pxCircle(g, x + 70, y - 72, 4, '#f59e0b'); wr(g, '#fde047', x + 69, y - 73, 2, 2);
-      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; wr(g, '#f59e0b', Math.round(x + 70 + Math.cos(a) * 7), Math.round(y - 72 + Math.sin(a) * 7), 1, 1); }
     },
     lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 10, r: 64 }, { x: o.x - 80, y: o.y - 20, r: 34 }, { x: o.x + 80, y: o.y - 20, r: 34 }] : [],
   },

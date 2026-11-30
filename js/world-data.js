@@ -72,11 +72,9 @@ function buildAssaiMap(m) {
   // =================== Templo Budista Shoshinji ===================
   const [sx, sy] = P.shoshinji;
   m.obj('shoshinji', sx, sy, { id: 'shoshinji' });
-  put('bell', sx + 4, sy + 3, { id: 'sino' }, is(T.GARDEN));
-  put('plaque', sx - 2, sy + 4, { id: 'pl_shoshinji' }, is(T.GARDEN, T.PATH));
-  put('toro', sx - 3, sy + 3, {}, is(T.GARDEN)); put('toro', sx + 2, sy + 3, {}, is(T.GARDEN));
-  put('plant', sx - 5, sy + 2, { id: 'p1' }, is(T.GARDEN)); put('plant', sx - 4, sy + 4, { id: 'p2' }, is(T.GARDEN)); put('plant', sx + 5, sy + 4, { id: 'p3' }, is(T.GARDEN));
-  tree(sx - 5, sy - 2, 'sakura', is(T.GARDEN)); tree(sx + 5, sy - 2, 'green', is(T.GARDEN));
+  m.obj('bell', sx - 5, sy - 3, { id: 'sino', hidden: true });
+  put('plaque', sx + 2, sy + 1, { id: 'pl_shoshinji' }, sidewalk);
+  put('plant', sx - 5, sy + 1, { id: 'p1' }, sidewalk); put('plant', sx - 1, sy + 1, { id: 'p2' }, sidewalk); put('plant', sx + 4, sy + 1, { id: 'p3' }, sidewalk);
 
   // =================== Parque Mitsuo Ikeda ("Zerinho") — fotos 24 a 31 ===================
   // Lago com o torii vermelho dentro d'água e a ponte de concreto atravessando, calçadão em volta com
@@ -108,12 +106,13 @@ function buildAssaiMap(m) {
     if (W >= 8 && H >= 12) {
       m.rect(gx0, gy0, gx1, gy1, T.MEADOW);
       // campinho de futebol (grama sintética)
-      m.rect(gx0, gy0, gx1, gy0 + 5, T.PITCH); m.decal(gx0, gy0, gx1, gy0 + 5, 'pitch');
+      m.rect(gx0, gy0, gx1, gy0 + 5, T.PITCH); m.decal(gx0, gy0, gx1, gy0 + 5, 'pitch'); m.decal(gx0, gy0, gx1, gy0 + 5, 'alambrado');
+      m.obj('lamp', gx0, gy0 + 6); m.obj('lamp', gx1, gy0 + 6); m.obj('bench', gx0 + 3, gy0 + 6); m.obj('bench', gx1 - 3, gy0 + 6);
       m.obj('goal', gx0, gy0 + 3, { flip: false }); m.obj('goal', gx1, gy0 + 3, { flip: true });
       // meia quadra de basquete e campo de malha
       const half = Math.floor(W / 2);
       m.rect(gx0, gy0 + 7, gx0 + half - 2, gy0 + 9, T.COURT); m.decal(gx0, gy0 + 7, gx0 + half - 2, gy0 + 9, 'halfcourt');
-      m.obj('hoop', gx0, gy0 + 9);
+      m.obj('hoop', gx0, gy0 + 9); m.decal(gx0, gy0 + 7, gx0 + half - 2, gy0 + 9, 'alambrado');
       m.decal(gx0 + half, gy0 + 7, gx1, gy0 + 9, 'malhablue');
       // pista de skate e parquinho
       m.rect(gx0, gy0 + 11, gx0 + half, Math.min(gy1, gy0 + 15), T.PLAZA); m.decal(gx0, gy0 + 11, gx0 + half, Math.min(gy1, gy0 + 15), 'skate');
@@ -126,8 +125,8 @@ function buildAssaiMap(m) {
   put('bench', ix - 2, iy + 3, {}, is(T.MEADOW, T.PATH)); put('bench', ix + 3, iy + 2, {}, is(T.MEADOW, T.PATH));
   put('bin', ix, iy + 4, { id: 'bin_parque' }, is(T.MEADOW, T.PATH, T.SAND));
   put('plaque', ix + 2, iy + 4, { id: 'pl_ikeda' }, is(T.MEADOW, T.PATH, T.SAND));
-  put('portal', ix - 4, iy + 5, { stage: 2, label: 'FASE 1-2' }, is(T.MEADOW));
-  put('busstop', P.rodoviaria[0], P.rodoviaria[1], { stop: 'parque' }, sidewalk);
+  put('portal', WORLD_SPOTS.parque ? WORLD_SPOTS.parque[0] - 3 : ix - 4, WORLD_SPOTS.parque ? WORLD_SPOTS.parque[1] : iy + 5, { stage: 2, label: 'FASE 1-2' }, is(T.MEADOW, T.PATH));
+  { const lb = P.lake_box || [ix, iy, ix, iy]; WORLD_SPOTS.parque = near(Math.round((lb[0] + lb[2]) / 2), lb[3] + 2, is(T.MEADOW, T.PATH, T.SIDEWALK)); put('busstop', WORLD_SPOTS.parque[0] + 2, WORLD_SPOTS.parque[1], { stop: 'parque' }); }
 
   // =================== Avenida Rio de Janeiro: comércio dos dois lados ===================
   // As lojas ocupam a primeira faixa de cada quarteirão encostada na calçada da avenida (antes das casas).
@@ -182,19 +181,9 @@ function buildAssaiMap(m) {
   put('plaque', P.entrada[0] + 2, P.entrada[1], { id: 'pl_bemvindo' }, sidewalk);
 
   // =================== Parque do Bairro Eldorado (praça esportiva) ===================
-  const [ex, ey] = P.eldorado;
-  put('gym', ex - 2, ey, {}, is(T.MEADOW, T.GRASS)); put('gym', ex + 2, ey, {}, is(T.MEADOW, T.GRASS));
-  put('bench', ex, ey + 3, {}, is(T.MEADOW, T.GRASS));
-  const pitch = ring(ex, ey, 10, (x, y) => m.get(x, y) === T.PITCH);
-  if (pitch.length) {
-    const xs = pitch.map((p) => p[0]), midY = Math.round(pitch.reduce((a, p) => a + p[1], 0) / pitch.length);
-    m.obj('goal', Math.min(...xs), midY, { flip: false }); m.obj('goal', Math.max(...xs), midY, { flip: true });
-  }
-
   // =================== Colégio Estadual de Educação Profissional + Agência Vale do Sol ===================
   const [vx, vy] = P.valedosol;
   m.obj('ceep', vx, vy, { id: 'ceep' });
-  m.decal(vx - 6, vy + 1, vx + 1, vy + 7, 'swoosh');
   m.decal(vx + 4, vy + 3, vx + 11, vy + 6, 'parking');
   for (const [cx2, cc] of [[vx + 5, '#f8fafc'], [vx + 7, '#1f2937'], [vx + 9, '#9ca3af'], [vx + 11, '#dc2626']]) put('car', cx2, vy + 6, { color: cc }, is(T.PLAZA));
   put('schoolbus', vx - 9, vy + 7, {}, is(T.PLAZA));
@@ -242,6 +231,17 @@ function buildAssaiMap(m) {
   for (const [x, y] of WORLD_LAMPS) m.lamp(x, y);
   // sítios e galpões vistos no satélite
   const poiList = Object.values(P);
+  // Gramados grandes vazios ganham bosquinhos de árvores e arbustos (nada de campo liso sem nada)
+  for (let y = 4; y < WORLD_MH - 4; y += 3) for (let x = 4; x < WORLD_MW - 4; x += 3) {
+    const tt = m.get(x, y);
+    if ((tt !== T.GRASS && tt !== T.MEADOW) || !m.isFree(x, y)) continue;
+    let open = 0;
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const u = m.get(x + dx, y + dy); if ((u === T.GRASS || u === T.MEADOW) && m.isFree(x + dx, y + dy)) open++; }
+    if (open < 46) continue;
+    const h = hash2(x, y, 77);
+    if (h < 0.18) m.obj('tree', x, y, { type: ['green', 'green', 'ipe-amarelo', 'ipe-branco', 'green', 'mata'][Math.floor(hash2(x, y, 5) * 6)] });
+    else if (h < 0.26) m.obj('bush', x, y, { flowers: h < 0.21 ? '#fde047' : null });
+  }
   WORLD_FARMS.forEach(([x, y], i) => {
     if (i % 2 || poiList.some(([px2, py2]) => Math.abs(px2 - x) < 16 && Math.abs(py2 - y) < 12)) return;
     put('farmhouse', x, y, { w: 4 + (i % 3), roof: ['#b5502f', '#a8442f', '#7b8794', '#c2563a'][i % 4] }, is(T.GRASS, T.MEADOW));
@@ -256,7 +256,6 @@ function buildAssaiMap(m) {
     if (bx.length) m.zone('parque', 'Parque Mitsuo Ikeda', Math.min(...bx.map((b) => b[0])) - 2, Math.min(...bx.map((b) => b[1])) - 1, Math.max(...bx.map((b) => b[2])) + 2, Math.max(...bx.map((b) => b[3])) + 2, { main: true, short: 'IKEDA', bus: 'parque' });
     else zone('parque', 'Parque Mitsuo Ikeda', ix, iy, 13, 13, { main: true, short: 'IKEDA', bus: 'parque' });
   }
-  zone('esportes', 'Parque do Bairro Eldorado', ex, ey, 8, 7, { main: true, short: 'ELDORADO' });
   zone('valedosol', 'Colégio e Agência Vale do Sol', vx, vy - 2, 16, 9, { main: true, short: 'VALE DO SOL', bus: 'valedosol' });
   zone('tenrikyo', 'Igreja Tenrikyo Três Barras', tx, ty, 8, 6, { main: true, short: 'TENRIKYO', bus: 'tenrikyo' });
   zone('nitirem', 'Templo Budista Nitirem', nx, ny, 8, 6, { short: 'NITIREM' });
@@ -285,7 +284,7 @@ function buildAssaiMap(m) {
   WORLD_SPOTS.algodao = F.algodao ? near(F.algodao.at[0] - 2, F.algodao.at[1] + 2) : near(px, py);
   WORLD_SPOTS.avenida = near(avMid[2] + 2, avMid[0], sidewalk);
   WORLD_SPOTS.parque = near(ix, iy + 3, is(T.MEADOW, T.PATH));
-  WORLD_SPOTS.kiyokoTemple = near(sx - 3, sy + 5, is(T.GARDEN, T.PATH));
+  WORLD_SPOTS.kiyokoTemple = near(sx - 2, sy + 2, sidewalk);
   const where = {
     tuti: near(px, py + 3, is(T.PLAZA, T.SIDEWALK)),
     severino: near(px - 2, py - 1, is(T.PLAZA)),          // sanfoneiro no meio da praça
@@ -424,7 +423,6 @@ const TUTI_ZONE_TIPS = {
   parque: 'Parque Mitsuo Ikeda: o torii no lago, a ponte, o parquinho, a pista de skate e a Fase 1-2!',
   shoshinji: 'Templo Shoshinji (1948): o templo budista em atividade mais antigo do Paraná!',
   valedosol: 'Vale do Sol: inovação e educação lado a lado para transformar Assaí em Comunidade Inteligente!',
-  esportes: 'Parque do Bairro Eldorado: esporte, lazer e saúde para toda a comunidade!',
   tenrikyo: 'Igreja Tenrikyo Três Barras: fundada em 1950, guarda o nome da fazenda onde Assaí nasceu!',
   kato: 'Lagoa Kato: um pôr do sol inesquecível!',
   kobo: 'Sítio Kobo: encontro da agricultura japonesa com a roça brasileira!',

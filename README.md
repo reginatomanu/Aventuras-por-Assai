@@ -11,7 +11,7 @@ Um jogo de aventura em mundo aberto e plataforma 2D em **Pixel Art** com densida
 
 O jogo começa num mapa de cima (vista 3/4, estilo RPG 16-bit) com a **geografia real de Assaí**: a grade de ruas, as quadras, praças, o Lago Ikeda, o Ribeirão Peroba, as rodovias, as matas e as lavouras saem do OpenStreetMap e de imagem de satélite. O mapa é girado 24° para a grade de ruas da cidade ficar reta na tela; o miolo da cidade usa 6 m por tile e a zona rural 13 m por tile.
 
-- **Centro (nas posições reais):** Memorial da Imigração Japonesa (castelo) no morro, Praça e Igreja Matriz São José (duas torres), Templo Budista Shoshinji, Parque Mitsuo Ikeda ("Zerinho", lago com torii e passarela), Parque do Bairro Eldorado, Avenida Rio de Janeiro com ipês e o Colégio Estadual de Educação Profissional com a Agência de Inovação Vale do Sol.
+- **Centro (nas posições reais):** Memorial da Imigração Japonesa (castelo) no morro, Praça e Igreja Matriz São José (duas torres), Templo Budista Shoshinji, Parque Mitsuo Ikeda ("Zerinho", lago com torii e passarela), Avenida Rio de Janeiro com ipês e o Colégio Estadual de Educação Profissional com a Agência de Inovação Vale do Sol.
 - **Arredores:** Igreja Tenrikyo Três Barras, Templo Budista Nitirem, Lagoa Kato, Sítio Kobo, cafezais, soja, algodão e terra roxa.
 - **Relógio e dias:** 10 minutos do jogo a cada 7 segundos, de 6h às 2h; pôr do sol, noite com luzes acesas e música que muda com a hora. Dormir em casa salva o jogo.
 - **Guia da cidade (NPC Tuti):** recebe o jogador na chegada a Assaí, pode caminhar junto comentando cada ponto turístico, levar direto aos principais locais da cidade ou dar dicas contextuais do que fazer a seguir.

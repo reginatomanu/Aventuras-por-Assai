@@ -47,6 +47,11 @@ const World = (() => {
     if (kind.init) kind.init(o);
     o.kind = kind;
     const b = kind.box ? kind.box(o) : null;
+    if (['house', 'shop', 'shopside', 'farmhouse'].includes(k)) {
+      const pw = Math.ceil((o.pw || (o.w || 6) * TILE) / TILE), pd = Math.ceil((o.pd || 4 * TILE) / TILE) + 1;
+      const x0 = Math.floor((o.k === 'farmhouse' ? o.x : o.x) / TILE);
+      for (let y = ty - pd; y <= ty; y++) for (let x = x0; x < x0 + pw; x++) if (inb(x, y)) reserved[y * MW + x] = 1;
+    }
     if (b) {
       for (let y = Math.floor(b[1] / TILE); y <= Math.floor((b[1] + b[3] - 1) / TILE); y++)
         for (let x = Math.floor(b[0] / TILE); x <= Math.floor((b[0] + b[2] - 1) / TILE); x++) if (inb(x, y)) reserved[y * MW + x] = 1;
@@ -106,7 +111,7 @@ const World = (() => {
               const w = Math.min(x1 - x, 5 + Math.floor(rnd() * 3));
               if (w < 4) break;
               let free = true;
-              for (let yy = base - (D - 1); yy <= base && free; yy++) for (let xx = x; xx < x + w; xx++) {
+              for (let yy = base - D; yy <= base && free; yy++) for (let xx = x; xx < x + w; xx++) {
                 const t = mget(xx, yy);
                 if (reserved[yy * MW + xx] || t !== WT.GRASS) { free = false; break; }
               }
@@ -127,6 +132,15 @@ const World = (() => {
       },
     };
     buildAssaiMap(m);
+    for (const n of WORLD_NPCS) {
+      // nunca nascer dentro de prédio: procura o tile livre mais próximo
+      if (reserved[n.y * MW + n.x] || WT_SOLID.has(mget(n.x, n.y))) {
+        outer: for (let d = 1; d < 12; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
+          const x = n.x + dx, y = n.y + dy;
+          if (inb(x, y) && !reserved[y * MW + x] && !WT_SOLID.has(mget(x, y))) { n.x = x; n.y = y; break outer; }
+        }
+      }
+    }
     npcs = WORLD_NPCS.map((n) => ({ ...n, look: WORLD_LOOKS[n.id], hx: n.x * TILE + 8, hy: (n.y + 1) * TILE - 2, x: n.x * TILE + 8, y: (n.y + 1) * TILE - 2, dir: 0, lastH: 1, walkIdx: 0, walkT: 0, moving: false, wait: 60 + (n.x * 7) % 120, target: null }));
     built = true;
   }
@@ -499,7 +513,7 @@ const World = (() => {
       S.flags.tutiGuiding = true;
       Audio8.sfx.select();
       fadeTo(() => {
-        pl.x = pt[0] * TILE + 8; pl.y = (pt[1] + 1) * TILE - 2; pl.dir = 0;
+        [pl.x, pl.y] = safeSpot(pt[0], pt[1]); pl.dir = 0;
         if (tuti) { tuti.guiding = true; tuti.x = pl.x + 14; tuti.y = pl.y; tuti.dir = 1; tuti.lastH = -1; }
         for (const n of npcs) if (n.follow) { n.x = pl.x - 12; n.y = pl.y; }
         trail = [];
@@ -676,7 +690,7 @@ const World = (() => {
     if (!o) return;
     Audio8.sfx.select();
     fadeTo(() => {
-      pl.x = o.x; pl.y = o.y + 12; pl.dir = 0;
+      [pl.x, pl.y] = safeSpot(Math.floor(o.x / TILE), Math.floor(o.y / TILE) + 1); pl.dir = 0;
       S.min = Math.min(DAY_END - 10, S.min + 30);
       for (const n of npcs) if (n.follow || n.guiding) { n.x = pl.x - (n.guiding ? -14 : 10); n.y = pl.y; }
       trail = [];
@@ -997,6 +1011,8 @@ const World = (() => {
       else if (!n.target) {
         const r = (n.wander || 2) * TILE;
         n.target = [n.hx + (Math.random() * 2 - 1) * r, n.hy + (Math.random() * 2 - 1) * r];
+        const ttx = Math.floor(n.target[0] / TILE), tty = Math.floor(n.target[1] / TILE);
+        if (!walkable(ttx, tty) || !walkable(ttx, tty - 1)) { n.target = null; n.wait = 40; }
         n.stuck = 0;
       } else {
         const ddx = n.target[0] - n.x, ddy = n.target[1] - n.y;
@@ -1142,20 +1158,42 @@ const World = (() => {
 
   // ================= Mapa do município e Pontos turísticos (janela HTML, clicável) =================
   // Fotos dos pontos (assets/places). Lugares sem foto mostram um recorte do próprio mapa do jogo.
-  const PLACE_PHOTOS = { memorial: 'memorial', praca: 'praca', shoshinji: 'shoshinji', tenrikyo: 'tenrikyo', parque: 'parque', esportes: 'esportes', ipes: 'ipes' };
-  const PLACE_ORDER = ['memorial', 'praca', 'shoshinji', 'parque', 'ipes', 'avenida', 'esportes', 'valedosol', 'tenrikyo', 'nitirem', 'kato', 'kobo'];
+  const PLACE_PHOTOS = { memorial: 'memorial', praca: 'praca', shoshinji: 'shoshinji', tenrikyo: 'tenrikyo', parque: 'parque', ipes: 'ipes' };
+  const PLACE_ORDER = ['memorial', 'praca', 'shoshinji', 'parque', 'ipes', 'avenida', 'valedosol', 'tenrikyo', 'nitirem', 'kato', 'kobo'];
   let placeTab = 'map';
   function placeZones() { return PLACE_ORDER.map((id) => zones.find((z) => z.id === id)).filter(Boolean); }
-  function zoneSpot(z) {
-    const stop = z.bus && objects.find((o) => o.k === 'busstop' && o.stop === z.bus);
-    if (stop) return [stop.x, stop.y + 12];
-    const cx = Math.round((z.x0 + z.x1) / 2), cy = Math.round((z.y0 + z.y1) / 2);
-    for (let d = 0; d < 20; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
-      const x = cx + dx, y = cy + dy, tt = mget(x, y);
-      if (!WT_SOLID.has(tt) && !reserved[y * MW + x]) return [x * TILE + 8, (y + 1) * TILE - 2];
+  let reach = null;
+  function walkable(x, y) { return inb(x, y) && !WT_SOLID.has(mget(x, y)) && !reserved[y * MW + x]; }
+  function buildReach() {
+    reach = new Uint8Array(MW * MH);
+    const sp = WORLD_SPOTS.praca || [Math.floor(pl.x / TILE), Math.floor(pl.y / TILE)];
+    const q = [sp]; reach[sp[1] * MW + sp[0]] = 1;
+    while (q.length) {
+      const [x, y] = q.pop();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const a2 = x + dx, b2 = y + dy;
+        if (!inb(a2, b2) || reach[b2 * MW + a2] || WT_SOLID.has(mget(a2, b2))) continue;
+        reach[b2 * MW + a2] = 1; q.push([a2, b2]);
+      }
     }
-    return [cx * TILE + 8, (cy + 1) * TILE - 2];
+  }
+  function safeSpot(tx, ty) {
+    if (!reach) buildReach();
+    for (let d = 0; d < 30; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
+      const x = tx + dx, y = ty + dy;
+      if (!walkable(x, y) || !reach[y * MW + x]) continue;
+      if (!walkable(x - 1, y) || !walkable(x + 1, y) || !walkable(x, y - 1) || !walkable(x, y + 1)) continue;
+      return [x * TILE + 8, (y + 1) * TILE - 2];
+    }
+    return [tx * TILE + 8, (ty + 1) * TILE - 2];
+  }
+  function zoneSpot(z) {
+    const sp = WORLD_SPOTS[z.id] || (z.id === 'parque' && WORLD_SPOTS.parque);
+    if (sp) return safeSpot(sp[0], sp[1]);
+    const stop = z.bus && objects.find((o) => o.k === 'busstop' && o.stop === z.bus);
+    if (stop) return safeSpot(Math.floor(stop.x / TILE), Math.floor(stop.y / TILE) + 1);
+    return safeSpot(Math.round((z.x0 + z.x1) / 2), Math.round((z.y0 + z.y1) / 2));
   }
   function teleportZone(z) {
     closeMap();

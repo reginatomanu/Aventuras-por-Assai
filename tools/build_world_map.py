@@ -269,6 +269,9 @@ def build(lc):
     dens = ndi.uniform_filter(road_thin.astype(float), 25)
     urban = ndi.binary_fill_holes(ndi.binary_closing(dens > 0.045, iterations=4))
     urban = ndi.binary_opening(urban, iterations=3)
+    # contorno da cidade = tudo que fica entre as ruas de bairro (fecha os buracos entre elas)
+    city = ndi.binary_fill_holes(ndi.binary_closing(ndi.binary_dilation(road_thin, iterations=5), iterations=10)) | ndi.binary_dilation(urban, iterations=4)
+    tiles[city & np.isin(tiles, [T['COTTON'], T['SOY'], T['PLOWED'], T['COFFEE']])] = T['GRASS']
     tiles[urban] = T['GRASS']
 
     # cafezais históricos: pastos grandes a noroeste da cidade
@@ -472,6 +475,16 @@ def build(lc):
         ays, axs = np.where(area)
         P['praca_box'] = (int(axs.min()), int(ays.min()), int(axs.max()), int(ays.max()))
 
+    # água dentro da cidade só no lago do Parque Ikeda (o resto eram piscinas/caixas d'água do OSM)
+    labw, nw_ = ndi.label(tiles == T['WATER'])
+    lx_, ly_ = P['lagoikeda']
+    keep_id = labw[ly_ - 4:ly_ + 5, lx_ - 4:lx_ + 5].max()
+    for i in range(1, nw_ + 1):
+        comp = labw == i
+        if i != keep_id and (comp & city).any():
+            ring_ = ndi.binary_dilation(comp, iterations=1) & (tiles == T['SAND'])
+            tiles[comp | ring_] = T['GRASS']
+
     # Lago do Parque Ikeda: passarela atravessando o meio (foto de drone) e o torii dentro d'água
     lix, liy = P['lagoikeda']
     lab_w, _ = ndi.label(tiles == T['WATER'])
@@ -510,7 +523,7 @@ def build(lc):
         """Move o ponto para o lugar mais próximo onde o prédio (2*hw+1 tiles de largura, depth de fundo
         e 3 de frente) cabe sem pisar em rua, água ou mata: o prédio fica dentro do quarteirão real."""
         x0, y0 = P[key]
-        bad = np.isin(tiles, [T['ROAD'], T['CROSS_H'], T['CROSS_V'], T['WATER'], T['RIVER'], T['FOREST'], T['CLIFF']])
+        bad = np.isin(tiles, [T['ROAD'], T['CROSS_H'], T['CROSS_V'], T['WATER'], T['RIVER'], T['FOREST'], T['CLIFF'], T['SIDEWALK']])
         best = None
         for d in range(r + 1):
             for dy in range(-d, d + 1):
@@ -518,9 +531,9 @@ def build(lc):
                     if max(abs(dx), abs(dy)) != d:
                         continue
                     x, y = x0 + dx, y0 + dy
-                    if x - hw < 0 or x + hw >= MW or y - depth < 0 or y + 3 >= MH:
+                    if x - hw < 0 or x + hw >= MW or y - depth < 0 or y + 1 >= MH:
                         continue
-                    if not bad[y - depth:y + 4, x - hw:x + hw + 1].any():
+                    if not bad[y - depth:y + 1, x - hw:x + hw + 1].any():
                         best = (x, y)
                         break
                 if best:
@@ -531,16 +544,16 @@ def build(lc):
             P[key] = best
         return P[key]
 
-    # Shoshinji: jardim de templo com caminho
-    fit('shoshinji', 6, 5)
+    # Shoshinji (foto de drone): conjunto murado colado na calçada, com jardim, sino e salão recuados
+    fit('shoshinji', 6, 7)
     sx, sy = P['shoshinji']
-    stamp(sx - 5, sy - 3, sx + 5, sy + 4, T['GARDEN'])
-    # caminho de entrada até a calçada, sem casas na frente do templo
-    y = sy + 1
-    while y < MH and tiles[y, sx] not in (T['SIDEWALK'], T['ROAD']):
-        tiles[y, sx - 1:sx + 2] = T['PATH']
-        landmark[y, sx - 3:sx + 4] = True
-        y += 1
+    # encosta a frente do muro na calçada
+    for _ in range(8):
+        if tiles[sy + 1, sx] in (T['SIDEWALK'], T['ROAD']) or tiles[sy + 1, sx - 6:sx + 7].tolist().count(T['GRASS']) < 13:
+            break
+        sy += 1
+    P['shoshinji'] = (sx, sy)
+    stamp(sx - 6, sy - 7, sx + 6, sy, T['GARDEN'])
 
     # Vale do Sol (Colégio Estadual de Educação Profissional): gramado, pátio e estacionamento
     # CEEP + Vale do Sol (fotos de drone): prédio largo, galpão com teto em arco atrás, pátio cinza na frente
@@ -587,7 +600,7 @@ def build(lc):
         free = ~np.isin(tiles, solid)
         lab, _ = ndi.label(free)
         return lab == lab[y, x]
-    must = ['memorial', 'praca', 'shoshinji', 'ikeda', 'valedosol', 'eldorado', 'tenrikyo', 'nitirem', 'kato', 'kobo']
+    must = ['memorial', 'praca', 'shoshinji', 'ikeda', 'valedosol', 'tenrikyo', 'nitirem', 'kato', 'kobo']
     for key in must:
         if key not in P:
             continue
