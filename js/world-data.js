@@ -252,6 +252,141 @@ function buildAssaiMap(m) {
   put('toro', nx - 6, ny + 2, {}, is(T.PLAZA, T.GARDEN)); put('toro', nx + 6, ny + 2, {}, is(T.PLAZA, T.GARDEN));
   put('plaque', nx - 4, ny + 3, { id: 'pl_nitirem' }, is(T.PLAZA, T.GARDEN));
 
+  // =================== Equipamentos da cidade: estádios, cemitério, hospital, fórum, ginásio e rodoviária ===================
+  // Cada um ocupa o terreno inteiro do seu quarteirão (vira gramado/calçada), então o gerador de casas
+  // não deixa nenhuma casa solta colada neles.
+  const paint = (x0, y0, x1, y1, t, only = (c) => c === T.GRASS || c === T.MEADOW || c === T.PLAZA) => {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (only(m.get(x, y))) m.set(x, y, t);
+  };
+  const flood = (sx, sy, ok, limit = 4000) => {   // tiles ligados (4 vizinhos) que passam em ok(tipo)
+    const seen = new Set([sy * 4096 + sx]), out = [];
+    for (const q = [[sx, sy]]; q.length && out.length < limit;) {
+      const [x, y] = q.pop(); out.push([x, y]);
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b, k = Y * 4096 + X; if (!seen.has(k) && ok(m.get(X, Y))) { seen.add(k); q.push([X, Y]); } }
+    }
+    return out;
+  };
+  const nearTile = (x, y, ok, r = 12) => {
+    for (let d = 0; d <= r; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === d && ok(m.get(x + dx, y + dy))) return [x + dx, y + dy];
+    return null;
+  };
+  const ipes = ['ipe-amarelo', 'ipe-branco', 'green', 'ipe-rosa'];
+
+  // ---- Estádios: o maior retângulo do terreno de campo vira o gramado, com marcações, traves, arquibancada e refletores ----
+  const stadium = (poi, id, name, short, label, extra = {}) => {
+    const s = nearTile(poi[0], poi[1], (t) => t === T.PITCH, 14);
+    if (!s) return;
+    const tiles = flood(s[0], s[1], (t) => t === T.PITCH);
+    const inReg = new Set(tiles.map(([x, y]) => y * 4096 + x));
+    let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+    for (const [x, y] of tiles) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    let best = [0, 0, 0, 0, 0];   // maior retângulo todo dentro do terreno: [área, x, y, largura, altura]
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (!inReg.has(y * 4096 + x)) continue;
+      let maxw = 1e9;
+      for (let h = 1; y + h - 1 <= y1; h++) {
+        let w = 0;
+        while (x + w <= x1 && w < maxw && inReg.has((y + h - 1) * 4096 + x + w)) w++;
+        if (!w) break;
+        maxw = Math.min(maxw, w);
+        if (maxw * h > best[0]) best = [maxw * h, x, y, maxw, h];
+      }
+    }
+    const [, rx, ry, rw, rh] = best;
+    // o campo é mais comprido que largo (proporção ~1,55), centralizado no retângulo
+    const vertical = rh >= rw;
+    const pw = vertical ? Math.min(rw, Math.round(rh / 1.55)) : rw, ph = vertical ? rh : Math.min(rh, Math.round(rw / 1.55));
+    const w2 = vertical ? pw : Math.min(rw, Math.round(ph * 1.55)), h2 = vertical ? ph : ph;
+    const px0 = rx + Math.floor((rw - w2) / 2), py0 = ry + Math.floor((rh - h2) / 2), px1 = px0 + w2 - 1, py1 = py0 + h2 - 1;
+    for (const [x, y] of tiles) if (x < px0 || x > px1 || y < py0 || y > py1) m.set(x, y, T.MEADOW);
+    m.decal(px0, py0, px1, py1, 'stadium'); m.decal(px0, py0, px1, py1, 'alambrado');
+    const cx = Math.floor((px0 + px1) / 2);
+    // arquibancada atrás do gol do lado norte, refletores nos quatro cantos, bancos de reservas e placa
+    m.obj('stand', cx, py0 - 1, { w: Math.min(w2, 14), label, c1: extra.c1, c2: extra.c2 });
+    for (const [lx, ly] of [[px0 - 2, py0 - 1], [px1 + 2, py0 - 1], [px0 - 2, py1 + 2], [px1 + 2, py1 + 2]]) put('floodlight', lx, ly, {}, is(T.MEADOW, T.GRASS, T.SIDEWALK, T.PLAZA, T.PITCH));
+    put('bench', cx - 3, py1 + 2, {}, is(T.MEADOW, T.GRASS, T.PLAZA)); put('bench', cx + 3, py1 + 2, {}, is(T.MEADOW, T.GRASS, T.PLAZA));
+    put('plaque', cx + 6, py1 + 2, { id: 'pl_' + id }, is(T.MEADOW, T.GRASS, T.PLAZA, T.SIDEWALK));
+    [[px0 - 3, py0 + 4], [px1 + 3, py0 + 4], [px0 - 3, py1 - 4], [px1 + 3, py1 - 4]].forEach(([tx2, ty2], i) => tree(tx2, ty2, ipes[i % ipes.length], is(T.MEADOW, T.GRASS)));
+    zone(id, name, cx, Math.floor((py0 + py1) / 2), Math.ceil(w2 / 2) + 4, Math.ceil(h2 / 2) + 4, { short });
+    WORLD_SPOTS[id] = near(cx, py1 + 3, is(T.MEADOW, T.GRASS, T.PLAZA, T.SIDEWALK, T.PITCH));
+  };
+  stadium(P.estadio_ikeda, 'estadio_ikeda', 'Estádio Ikeda', 'ESTADIO IKEDA', 'ESTADIO IKEDA', { c1: '#1d4ed8', c2: '#f5b301' });
+  stadium(P.estadio_municipal, 'estadio_municipal', 'Estádio Municipal', 'ESTADIO MUN.', 'ESTADIO MUNICIPAL', { c1: '#15803d', c2: '#f8fafc' });
+
+  // ---- Cemitério: muro, portão, capela, alamedas, túmulos e ciprestes no lugar do "labirinto" de jardim e trilha ----
+  {
+    const s = nearTile(P.cemiterio[0], P.cemiterio[1], (t) => t === T.GARDEN || t === T.PATH, 14);
+    if (s) {
+      const tiles = flood(s[0], s[1], (t) => t === T.GARDEN || t === T.PATH, 1500).filter(([x, y]) => Math.abs(x - s[0]) < 20 && Math.abs(y - s[1]) < 22);
+      let bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1;
+      for (const [x, y] of tiles) { bx0 = Math.min(bx0, x); by0 = Math.min(by0, y); bx1 = Math.max(bx1, x); by1 = Math.max(by1, y); }
+      if (bx1 - bx0 >= 10 && by1 - by0 >= 12) {
+        paint(bx0, by0, bx1, by1, T.MEADOW, (c) => !WT_SOLID.has(c) && !isRoadT(c));
+        const cx = Math.floor((bx0 + bx1) / 2);
+        // alamedas de terra batida: a central até a capela e duas transversais
+        paint(cx, by0 + 9, cx, by1, T.PATH, (c) => c === T.MEADOW);
+        for (const ly of [by0 + 9, Math.floor((by0 + by1) / 2) + 2]) paint(bx0 + 1, ly, bx1 - 1, ly, T.PATH, (c) => c === T.MEADOW);
+        m.obj('chapel', cx, by0 + 7, {});
+        // muro em volta, com o portão no meio do lado sul
+        for (let x = bx0; x <= bx1; x++) {
+          m.obj('cemwall', x, by0, {});
+          if (Math.abs(x - cx) > 2) m.obj('cemwall', x, by1, {});
+        }
+        for (let y = by0 + 1; y < by1; y++) { m.obj('cemwall', bx0, y, { vert: true }); m.obj('cemwall', bx1, y, { vert: true }); }
+        m.obj('cemwall', cx - 2, by1, { pillar: true }); m.obj('cemwall', cx + 2, by1, { pillar: true });
+        m.obj('cemgate', cx, by1, { gw: 48 });
+        // túmulos em fileiras, deixando as alamedas livres
+        for (let y = by0 + 11; y <= by1 - 2; y += 2) for (let x = bx0 + 2; x <= bx1 - 2; x += 2) {
+          if (Math.abs(x - cx) <= 1 || m.get(x, y) !== T.MEADOW) continue;
+          m.obj('grave', x, y, {});
+        }
+        for (const [tx2, ty2] of [[bx0 + 1, by0 + 2], [bx1 - 1, by0 + 2], [cx - 4, by0 + 8], [cx + 4, by0 + 8], [cx - 2, by1 - 3], [cx + 2, by1 - 3], [bx0 + 1, by1 - 1], [bx1 - 1, by1 - 1], [cx - 2, by0 + 12], [cx + 2, by0 + 12], [cx - 2, by0 + 17], [cx + 2, by0 + 17]]) put('cypress', tx2, ty2, {}, is(T.MEADOW, T.PATH));
+        put('plaque', cx + 4, by1 + 1, { id: 'pl_cemiterio' }, is(T.MEADOW, T.GRASS, T.SIDEWALK, T.PLAZA));
+        put('bench', cx - 4, by1 + 1, {}, is(T.MEADOW, T.GRASS, T.SIDEWALK, T.PLAZA));
+        zone('cemiterio', 'Cemitério Municipal', cx, Math.floor((by0 + by1) / 2), Math.ceil((bx1 - bx0) / 2) + 3, Math.ceil((by1 - by0) / 2) + 3, { short: 'CEMITERIO' });
+        WORLD_SPOTS.cemiterio = near(cx, by1 + 2, is(T.MEADOW, T.GRASS, T.PLAZA, T.SIDEWALK));
+      }
+    }
+  }
+
+  // ---- Prédios públicos, cada um no seu quarteirão: gramado em volta, calçamento na frente, árvores e placa ----
+  const civic = (id, name, short, kind, lot, hTiles, opts = {}) => {
+    const [bx0, by0, bx1, by1] = lot;
+    const tx = Math.floor((bx0 + bx1) / 2), ty = Math.min(by1 - 4, by0 + hTiles + 1);
+    paint(bx0, by0, bx1, by1, T.MEADOW, (c) => c === T.GRASS || c === T.MEADOW);
+    paint(bx0 + 1, ty + 1, bx1 - 1, Math.min(by1 - 1, ty + (opts.apron || 5)), T.PLAZA, (c) => c === T.MEADOW);   // pátio na frente
+    paint(tx - 1, ty + 1, tx + 1, by1, T.PLAZA, (c) => c === T.MEADOW);                                          // caminho até a calçada
+    const o = m.obj(kind, tx, ty, {});
+    put('plaque', tx + (opts.plaqueDx || 5), ty + 1, { id: 'pl_' + id }, is(T.PLAZA, T.MEADOW));
+    [[bx0 + 1, by1 - 1], [bx1 - 1, by1 - 1], [bx0 + 1, ty + 3], [bx1 - 1, ty + 3]].forEach(([x, y], i) => tree(x, y, ipes[(i + tx) % ipes.length], is(T.MEADOW, T.GRASS)));
+    zone(id, name, tx, ty - 2, Math.ceil((bx1 - bx0) / 2) + 2, Math.ceil((by1 - by0) / 2) + 1, { short });
+    WORLD_SPOTS[id] = near(tx, ty + 2, is(T.PLAZA, T.MEADOW, T.SIDEWALK));
+    return { tx, ty, bx0, by0, bx1, by1, o };
+  };
+  { // Hospital Municipal
+    const H = civic('hospital', 'Hospital Municipal', 'HOSPITAL', 'hospital', [204, 319, 217, 336], 7, { apron: 6 });
+    m.decal(H.bx0 + 2, H.ty + 4, H.bx1 - 2, H.ty + 6, 'parking');
+    put('ambulance', H.tx - 5, H.ty + 2, {}, is(T.PLAZA));
+    [[H.tx - 5, '#f8fafc'], [H.tx - 2, '#2563eb'], [H.tx + 2, '#9ca3af'], [H.tx + 5, '#dc2626']].forEach(([x, c]) => put('car', x, H.ty + 6, { color: c }, is(T.PLAZA)));
+    put('bench', H.tx - 4, H.ty + 1, {}, is(T.PLAZA));
+  }
+  { // Fórum da Comarca
+    const F = civic('forum', 'Fórum de Assaí', 'FORUM', 'forum', [147, 186, 161, 204], 6, { apron: 4, plaqueDx: -6 });
+    for (const [dx, cols] of [[-7, ['#16a34a', '#f5b301']], [-8, ['#0b4ea2', '#16a34a']], [7, ['#0055a4', '#f5b301']], [8, ['#c8102e', '#f8fafc']]]) put('flag', F.tx + dx, F.ty + 1, { colors: cols }, is(T.PLAZA, T.MEADOW));
+    put('bench', F.tx - 4, F.ty + 3, {}, is(T.PLAZA)); put('bench', F.tx + 4, F.ty + 3, {}, is(T.PLAZA));
+    m.decal(F.bx0 + 2, F.ty + 6, F.bx1 - 2, F.ty + 8, 'parking');
+    [['#f8fafc', F.tx - 4], ['#1f2937', F.tx + 4]].forEach(([c, x]) => put('car', x, F.ty + 8, { color: c }, is(T.PLAZA, T.MEADOW)));
+  }
+  { // Ginásio Municipal de Esportes
+    const G = civic('ginasio', 'Ginásio Municipal', 'GINASIO', 'ginasio', [135, 363, 142, 380], 5, { apron: 4, plaqueDx: 4 });
+    put('bench', G.tx - 3, G.ty + 2, {}, is(T.PLAZA)); put('bin', G.tx + 3, G.ty + 2, {}, is(T.PLAZA));
+  }
+  { // Rodoviária: ônibus de viagem estacionados nas plataformas
+    const R = civic('rodoviaria', 'Rodoviária de Assaí', 'RODOVIARIA', 'rodoviaria', [127, 214, 142, 226], 6, { apron: 6, plaqueDx: -4 });
+    put('coach', R.tx - 7, R.ty + 3, { color: '#1d4ed8' }, is(T.PLAZA)); put('coach', R.tx + 7, R.ty + 3, { color: '#16a34a' }, is(T.PLAZA));
+    put('bench', R.tx - 3, R.ty + 2, {}, is(T.PLAZA)); put('bench', R.tx + 3, R.ty + 2, {}, is(T.PLAZA));
+  }
+
   // =================== Cidade: casas nos quarteirões reais e postes nas calçadas ===================
   m.houseBlocks(WORLD_BLOCKS, { home: WORLD_HOME_BLOCK });
   for (const [x, y] of WORLD_LAMPS) m.lamp(x, y);
@@ -419,6 +554,13 @@ const WORLD_PLAQUES = {
   pl_valedosol: ['AGÊNCIA DE INOVAÇÃO VALE DO SOL', 'Agência de Inovação e Transformação Digital de Assaí, no Colégio Estadual de Educação Profissional.', 'Assaí é reconhecida como Comunidade Inteligente: tecnologia para cuidar das pessoas.'],
   pl_nitirem: ['TEMPLO BUDISTA NITIREM CHU JIONIM', 'Templo budista na saída noroeste da cidade, com telhado em curva da arquitetura japonesa.', 'Mais um sinal da forte presença da comunidade nipo-brasileira em Assaí.'],
   pl_tenrikyo: ['IGREJA TENRIKYO TRÊS BARRAS', 'Fundada em 26 de janeiro de 1950, às margens da PR-090.', 'Prédio de alvenaria com as linhas de telhado da arquitetura japonesa. Visitas internas com agendamento.'],
+  pl_estadio_ikeda: ['ESTÁDIO IKEDA', 'Campo de futebol com arquibancada e refletores, no lado esportivo da cidade.', 'Aqui acontecem jogos e treinos. Venha torcer!'],
+  pl_estadio_municipal: ['ESTÁDIO MUNICIPAL', 'Campo de futebol da cidade, com arquibancada e refletores para os jogos à noite.', 'Futebol é paixão em Assaí: aqui jogam os times da cidade e da região.'],
+  pl_cemiterio: ['CEMITÉRIO MUNICIPAL', 'Lugar de silêncio e respeito, com alamedas, capela e ciprestes.', 'Aqui descansam moradores de Assaí ao longo dos anos. Fale baixo e honre a memória de quem ajudou a construir a cidade.'],
+  pl_hospital: ['HOSPITAL MUNICIPAL', 'Atendimento de saúde para os moradores de Assaí, com pronto-atendimento na ala ao lado.', 'Cuidar de pessoas é o lema da cidade: aqui trabalham médicos, enfermeiras e muitos voluntários.'],
+  pl_forum: ['FÓRUM DE ASSAÍ', 'Prédio da Justiça da comarca de Assaí, com pórtico de colunas e bandeiras na entrada.', 'Aqui se resolvem casos de família, de vizinhos e de contratos da região.'],
+  pl_ginasio: ['GINÁSIO MUNICIPAL DE ESPORTES', 'Ginásio coberto para vôlei, basquete, futsal e treinos das escolas.', 'Um ótimo lugar para fazer amigos e se mexer!'],
+  pl_rodoviaria: ['RODOVIÁRIA DE ASSAÍ', 'Daqui saem os ônibus para as cidades vizinhas do norte do Paraná.', 'Chegando de viagem? Assaí recebe você de braços abertos!'],
   pl_kato: ['LAGOA KATO', 'Lagoa tranquila que reflete o pôr do sol. Ótima para fotos!', 'Não é permitido nadar. No fim da tarde, leve repelente. Aberta das 6h às 19h.'],
 };
 
