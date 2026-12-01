@@ -575,8 +575,10 @@ const WORLD_KINDS = {
     },
     lights: (o, env) => env.night ? [{ x: o.x + o.pw / 2, y: o.y - 6, r: 26 }] : [],
   },
-  // Loja de esquina/avenida virada para a RUA ao lado (leste ou oeste): laje vista de cima, fachada com
-  // vitrine e porta na beira da calçada, toldo listrado e letreiro voltado para a avenida.
+  // Loja da Avenida Rio de Janeiro, virada para a calçada (leste ou oeste). Vista de cima e de frente:
+  // laje com platibanda e coisas no telhado (ar-condicionado, caixa d'água, claraboia), parede da frente
+  // com letreiro, toldo listrado de bico, vitrine e porta, parede lateral com porta e placa suspensa
+  // (bandeira) sobre a calçada, e mobília na calçada (vaso, mesa com ombrelone ou caixotes).
   shopside: {
     init: (o) => { o.x = o.tx * TILE; o.y = (o.ty + 1) * TILE; o.pw = o.w * TILE; o.pd = o.h * TILE; },
     box: (o) => [o.x, o.y - o.pd + 8, o.pw, o.pd - 8],
@@ -584,39 +586,102 @@ const WORLD_KINDS = {
       const { x, y, pw, pd } = o;
       const S = SHOPS[o.seed % SHOPS.length], n = env.night;
       const east = o.face === 'e';
-      const top = y - pd - 4, fw = 13;                          // largura da fachada vista de lado
-      const fx = east ? x + pw - fw : x;                         // fachada encostada na calçada
+      const FH = 32 + (o.seed % 3) * 2;                          // altura da parede da frente (varia de loja para loja)
+      const fw = 9;                                              // largura da parede lateral (a da calçada)
+      const top = y - pd - 4, roofH = y - FH - top;
+      const fx = east ? x + pw - fw : x;
+      const rf = S.roof || '#a3a8b0', clay = !!S.roof && S.roof.toLowerCase() !== '#8b929e' && S.roof.toLowerCase() !== '#334155';
+      const par = shadeHex(S.wall, 0.06), parD = shadeHex(S.wall, -0.16);
       wr(g, 'rgba(15,30,15,0.28)', x + 3, y - 1, pw, 4);
-      // parede frontal baixa (sul), para dar volume
-      wr(g, shadeHex(S.wall, -0.1), x, y - 14, pw, 14); wr(g, shadeHex(S.wall, -0.25), x, y - 3, pw, 3);
-      // laje (telhado plano) com platibanda
-      wr(g, S.roof || '#a3a8b0', x, top, pw, pd - 10);
-      for (let r = top + 3; r < top + pd - 12; r += 4) wr(g, shadeHex(S.roof || '#a3a8b0', -0.08), x + 3, r, pw - 6, 1);
-      wr(g, shadeHex(S.wall, 0.1), x, top, pw, 3); wr(g, shadeHex(S.wall, 0.1), x, top, 3, pd - 10); wr(g, shadeHex(S.wall, 0.1), x + pw - 3, top, 3, pd - 10);
-      // fachada lateral (a que dá para a avenida)
-      wr(g, S.wall, fx, top + 2, fw, pd - 2);
-      wr(g, shadeHex(S.wall, east ? -0.18 : 0.1), east ? fx : fx + fw - 1, top + 2, 1, pd - 2);
+      // ---- laje / telhado ----
+      wr(g, rf, x, top, pw, roofH);
+      for (let r = top + 4; r < top + roofH; r += 4) wr(g, shadeHex(rf, clay ? -0.16 : -0.07), x + 3, r, pw - 6, 1);
+      if (clay) for (let c = 6; c < pw; c += 7) wr(g, shadeHex(rf, -0.1), x + c, top + 3, 1, roofH - 3);
+      // platibanda em volta
+      wr(g, par, x, top, pw, 3); wr(g, par, x, top, 3, roofH); wr(g, par, x + pw - 3, top, 3, roofH);
+      wr(g, parD, x + 3, top + 3, pw - 6, 1);
+      // coisas em cima do telhado (mudam de loja para loja)
+      const rx0 = east ? x + 6 : x + fw + 4, rx1 = east ? x + pw - fw - 4 : x + pw - 6, ry = top + 7;
+      const k = (o.seed + o.tx + o.ty) % 4, room = rx1 - rx0;
+      const ac = (ax, ay) => { wr(g, '#6b7280', ax, ay, 11, 8); wr(g, '#9ca3af', ax, ay, 11, 2); wr(g, '#374151', ax + 2, ay + 3, 7, 4); pxCircle(g, ax + 5, ay + 5, 2, '#1f2937'); wr(g, '#e5e7eb', ax + 4, ay + 4, 2, 2); };
+      const tank = (tx, ty) => { pxCircle(g, tx, ty + 2, 6, '#1e6f9f'); pxCircle(g, tx, ty, 6, '#38a1db'); pxCircle(g, tx - 1, ty - 1, 3, '#7cc8ee'); wr(g, '#e5e7eb', tx - 1, ty - 7, 2, 2); };
+      const sky = (sx, sy) => { wr(g, '#f8fafc', sx, sy, 14, 8); wr(g, n ? '#ffe29a' : '#a5d4ee', sx + 1, sy + 1, 12, 6); wr(g, '#f8fafc', sx + 6, sy + 1, 1, 6); wr(g, '#e0f2fe', sx + 2, sy + 2, 3, 1); };
+      if (room >= 26) {
+        if (roofH >= 30) {          // telhado fundo: caixa d'água, ar-condicionado, claraboia
+          const ay = ry + Math.min(4, roofH - 30);
+          if (k === 0) { tank(rx0 + 8, ay + 8); ac(rx1 - 12, ay + 2); }
+          else if (k === 1) { sky(rx0 + 2, ay + 2); sky(rx1 - 16, ay + 2); }
+          else if (k === 2) { ac(rx0 + 2, ay + 2); ac(rx0 + 16, ay + 8); tank(rx1 - 8, ay + 8); }
+          else { tank(rx0 + 8, ay + 8); sky(rx1 - 16, ay + 4); }
+        } else if (roofH >= 15) {   // telhado raso: só peças baixas
+          const ay = top + 5;
+          if (k % 2 === 0) { ac(rx0 + 2, ay); sky(rx1 - 16, ay); }
+          else { sky(rx0 + 2, ay); ac(rx1 - 12, ay); }
+        }
+      }
+      // ---- parede lateral (a que dá para a calçada): porta e janela, com toldinho ----
+      const sy0 = top + 3, sh = roofH - 1;
+      wr(g, S.wall, fx, sy0, fw, sh);
+      wr(g, shadeHex(S.wall, east ? -0.2 : 0.08), east ? fx + fw - 1 : fx, sy0, 1, sh);
+      wr(g, parD, fx, sy0 + sh - 1, fw, 1);
+      const sdy = sy0 + Math.floor(sh / 2) - 6;
+      wr(g, '#1f2937', fx + 1, sdy, fw - 2, 13); wr(g, n ? '#fff3b0' : '#cfe6f3', fx + 2, sdy + 1, fw - 4, 11); wr(g, '#1f2937', fx + 2, sdy + 6, fw - 4, 1);
+      const ox = east ? fx + fw : fx - 4;                         // toldinho sobre a porta lateral
+      for (let r = sdy - 2; r < sdy + 15; r += 3) wr(g, ((r - sdy) / 3 | 0) % 2 ? '#f8fafc' : S.awn, ox, r, 4, 3);
+      // ---- parede da frente (sul): letreiro, toldo de bico, vitrine e porta ----
+      const fy = y - FH;
+      wr(g, S.wall, x, fy, pw, FH);
+      wr(g, par, x, fy - 3, pw, 3); wr(g, parD, x, fy, pw, 1);
+      wr(g, shadeHex(S.wall, -0.2), x + pw - 2, fy, 2, FH);
+      wr(g, shadeHex(S.wall, -0.28), x, y - 3, pw, 3);              // rodapé
+      // letreiro (placa grande com o nome)
+      wr(g, '#1f2937', x + 2, fy + 1, pw - 4, 9); wr(g, S.sign, x + 3, fy + 2, pw - 6, 7);
+      wr(g, shadeHex(S.sign, 0.22), x + 3, fy + 2, pw - 6, 1);
+      drawPixelText(g, S.name, x + pw / 2 - pixelTextWidth(S.name) / 2, fy + 3, S.text);
+      if (n) wr(g, 'rgba(255,240,170,0.22)', x + 3, fy + 2, pw - 6, 7);
+      // toldo listrado com bico
+      for (let i = 0; i < pw; i += 5) {
+        const c = (i / 5) % 2 ? '#f8fafc' : S.awn;
+        wr(g, c, x + i, fy + 11, 5, 5); wr(g, c, x + i + 1, fy + 16, 3, 1);
+      }
+      wr(g, shadeHex(S.awn, -0.25), x, fy + 11, pw, 1);
+      wr(g, 'rgba(0,0,0,0.2)', x, fy + 17, pw, 1);
+      // vitrine (dois vidros) e porta de vidro
       const glass = n ? '#ffe29a' : '#a5cfe8';
-      const gy0 = top + 12, gh = pd - 26;
-      wr(g, '#334155', fx + 3, gy0, fw - 6, gh); wr(g, glass, fx + 4, gy0 + 1, fw - 8, gh - 2);
-      for (let r = gy0 + 8; r < gy0 + gh - 2; r += 9) wr(g, '#334155', fx + 4, r, fw - 8, 1);
-      for (let r = gy0 + 3; r < gy0 + gh - 4; r += 5) wr(g, S.goods[(r >> 2) % S.goods.length], fx + 5, r, 2, 2);
-      // porta no meio da fachada
-      const dy = top + Math.floor(pd / 2) - 2;
-      wr(g, '#1f2937', fx + 2, dy, fw - 4, 14); wr(g, n ? '#fff3b0' : '#cfe6f3', fx + 3, dy + 1, fw - 6, 12);
-      // toldo listrado na beira da calçada
-      const ax = east ? fx + fw : fx - 5;
-      for (let r = top + 6; r < y - 6; r += 4) wr(g, ((r - top) / 4) % 2 ? '#f8fafc' : S.awn, ax, r, 5, 4);
-      wr(g, shadeHex(S.awn, -0.25), east ? ax + 5 : ax - 1, top + 6, 1, y - 12 - top);
-      // letreiro em cima da laje, voltado para a avenida
-      const lw = Math.min(pw - 8, pixelTextWidth(S.name) + 6);
-      const lx = east ? x + pw - fw - lw - 1 : x + fw + 1;
-      wr(g, '#1f2937', lx - 1, top + 5, lw + 2, 9); wr(g, S.sign, lx, top + 6, lw, 7);
-      drawPixelText(g, S.name, lx + lw / 2 - pixelTextWidth(S.name) / 2, top + 7, S.text);
-      // caixotes / expositor na calçada
-      if (S.crates) for (let i = 0; i < 3; i++) { const cx = east ? x + pw + 6 : x - 10; wr(g, '#a16207', cx, y - 30 + i * 8, 5, 5); wr(g, S.goods[i % S.goods.length], cx + 1, y - 30 + i * 8, 3, 2); }
+      const dw = 13, dx = x + Math.floor(pw / 2) - 6, wy = fy + 18, wh = y - 3 - wy;
+      wr(g, '#334155', x + 2, wy, pw - 4, wh);
+      for (const [gx0, gx1] of [[x + 3, dx - 1], [dx + dw + 1, x + pw - 3]]) {
+        wr(g, glass, gx0, wy + 1, gx1 - gx0, wh - 1);
+        wr(g, n ? '#fff3b0' : '#d8ecf7', gx0 + 1, wy + 2, 3, 1);
+        wr(g, 'rgba(255,255,255,0.35)', gx0 + 4, wy + 1, 2, wh - 1);
+        wr(g, '#8b6b4a', gx0, y - 8, gx1 - gx0, 2);                 // prateleira de produtos
+        for (let c = gx0 + 2; c < gx1 - 3; c += 5) wr(g, S.goods[(c >> 2) % S.goods.length], c, y - 11, 3, 3);
+      }
+      wr(g, '#1f2937', dx, wy, dw, wh + 3); wr(g, n ? '#fff3b0' : '#cfe6f3', dx + 1, wy + 1, dw - 2, wh + 1);
+      wr(g, '#1f2937', dx + 6, wy + 1, 1, wh + 1); wr(g, '#f5b301', dx + 4, wy + 7, 1, 3); wr(g, '#f5b301', dx + 8, wy + 7, 1, 3);
+      wr(g, '#64748b', x, y - 1, pw, 1);
+      // ---- placa suspensa (bandeira) sobre a calçada, com a inicial da loja ----
+      const bx = east ? x + pw : x - 8;
+      wr(g, '#374151', east ? x + pw - 1 : x, fy + 6, 1, 3); wr(g, '#374151', bx, fy + 6, 8, 1);
+      wr(g, '#1f2937', bx, fy + 7, 8, 11); wr(g, S.sign, bx + 1, fy + 8, 6, 9);
+      drawPixelText(g, S.name[0], bx + 2, fy + 10, S.text);
+      // ---- mobília na calçada ----
+      const cx = east ? x + pw + 7 : x - 9;
+      if (S.crates) {
+        for (let i = 0; i < 3; i++) { const cy = y - 30 + i * 8; wr(g, '#a16207', cx - 2, cy, 5, 5); wr(g, S.goods[i % S.goods.length], cx - 1, cy, 3, 2); }
+      } else if (['PADARIA', 'LANCHES', 'SORVETES', 'ACAI', 'PASTEL', 'SUSHI'].includes(S.name)) {
+        wr(g, 'rgba(15,30,15,0.22)', cx - 6, y - 6, 12, 3);
+        wr(g, '#e5e7eb', cx - 1, y - 18, 2, 12); wr(g, '#9ca3af', cx - 4, y - 8, 8, 2);          // mesinha
+        pxCircle(g, cx, y - 22, 7, S.awn); pxCircle(g, cx, y - 23, 6, shadeHex(S.awn, 0.15));    // ombrelone
+        for (let i = -4; i <= 4; i += 4) wr(g, '#f8fafc', cx + i - 1, y - 27, 2, 8);
+      } else {
+        wr(g, 'rgba(15,30,15,0.22)', cx - 5, y - 4, 10, 3);
+        wr(g, '#9a4a2b', cx - 3, y - 8, 6, 5); wr(g, '#7a3a20', cx - 3, y - 4, 6, 1);              // vaso
+        pxCircle(g, cx, y - 12, 4, '#2c6a34'); pxCircle(g, cx - 1, y - 13, 3, '#46913f');
+        if (k % 2) { wr(g, '#f472b6', cx + 1, y - 14, 1, 1); wr(g, '#fde047', cx - 2, y - 12, 1, 1); }
+      }
     },
-    lights: (o, env) => env.night ? [{ x: o.face === 'e' ? o.x + o.pw : o.x, y: o.y - o.pd / 2, r: 30 }] : [],
+    lights: (o, env) => env.night ? [{ x: o.x + o.pw / 2, y: o.y - 16, r: 34 }, { x: o.face === 'e' ? o.x + o.pw : o.x, y: o.y - o.pd / 2, r: 24 }] : [],
   },
   farmhouse: {
     init: (o) => { o.pw = (o.w || 6) * TILE; o.pd = 3 * TILE; o.x = o.tx * TILE + 8 - o.pw / 2; o.y = (o.ty + 1) * TILE; },
