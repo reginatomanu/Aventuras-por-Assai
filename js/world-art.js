@@ -149,16 +149,34 @@ function drawWorldTile(g, get, tx, ty, px, py) {
       break;
     }
     case WT.WATER: case WT.RIVER: {
+      // Água sem "quadradinhos": a cor vai escurecendo aos poucos com a distância da margem (calculada por
+      // pixel, com ruído, e não por tile), a espuma acompanha a margem de forma irregular e as ondinhas
+      // ficam em lugares sorteados em vez de se repetirem em todo tile.
       const river = t === WT.RIVER;
-      const deep = isWaterT(up) && isWaterT(dn) && isWaterT(lf) && isWaterT(rt);
-      wr(g, river ? (deep ? '#3f7d8f' : '#4b8a9a') : (deep ? '#2f72bb' : '#3b82c4'), px, py, 16, 16);
-      wr(g, river ? '#5d9fae' : '#5a9ad6', px + Math.floor(h * 10), py + 4 + Math.floor(h * 7), 4, 1);
-      if (river) wr(g, '#6fb0bd', px + Math.floor(hash2(tx, ty, 3) * 10), py + 10, 5, 1);
-      const foam = '#a9d8f0', edge = river ? '#2e6573' : '#245f9a';
-      if (!isWaterT(up)) { wr(g, foam, px, py, 16, 2); wr(g, edge, px, py + 2, 16, 1); }
-      if (!isWaterT(dn)) { wr(g, edge, px, py + 13, 16, 1); wr(g, foam, px, py + 14, 16, 2); }
-      if (!isWaterT(lf)) { wr(g, foam, px, py, 2, 16); }
-      if (!isWaterT(rt)) { wr(g, foam, px + 14, py, 2, 16); }
+      const pal = river ? ['#70aebb', '#61a2b0', '#5496a6', '#498b9c', '#3f8093'] : ['#6aaee2', '#5aa2da', '#4d97d1', '#418cc8', '#3880be'];
+      const foam = river ? '#b9dde3' : '#c4e6f6', foam2 = river ? '#97c9d3' : '#9fd3ef';
+      const shore = [];   // tiles de terra num raio de 3: [deslocamento x, deslocamento y]
+      for (let oy = -3; oy <= 3; oy++) for (let ox = -3; ox <= 3; ox++) if ((ox || oy) && !isWaterT(get(tx + ox, ty + oy))) shore.push([ox, oy]);
+      for (let cy = 0; cy < 8; cy++) for (let cx = 0; cx < 8; cx++) {
+        const mx = cx * 2 + 1, my = cy * 2 + 1;
+        let d = 99;
+        for (const [ox, oy] of shore) {
+          const dx = Math.max(ox * 16 - mx, 0, mx - (ox * 16 + 16)), dy = Math.max(oy * 16 - my, 0, my - (oy * 16 + 16));
+          const dd = Math.sqrt(dx * dx + dy * dy);
+          if (dd < d) d = dd;
+        }
+        const nz = hash2(tx * 8 + cx, ty * 8 + cy, 31);
+        if (d + nz * 3 < 2.5) { wr(g, nz > 0.5 ? foam : foam2, px + cx * 2, py + cy * 2, 2, 2); continue; }
+        const lvl = Math.max(0, Math.min(4, Math.floor((d + (nz - 0.5) * 12) / 11)));
+        wr(g, pal[lvl], px + cx * 2, py + cy * 2, 2, 2);
+      }
+      // ondinhas claras em posições sorteadas
+      for (let i = 0; i < 3; i++) {
+        if (hash2(tx, ty, 40 + i) < 0.5) continue;
+        const rx = 2 + Math.floor(hash2(tx, ty, 50 + i) * 10), ry = 2 + Math.floor(hash2(tx, ty, 60 + i) * 11);
+        wr(g, river ? '#8cc3cf' : '#a3d2f2', px + rx, py + ry, 3 + (i % 2), 1);
+        wr(g, river ? '#4b8a9a' : '#3b82c4', px + rx + 1, py + ry + 1, 2, 1);
+      }
       break;
     }
     case WT.SOY: {
