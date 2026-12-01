@@ -23,6 +23,9 @@ function decodeWorldMap(m) {
 function buildAssaiMap(m) {
   decodeWorldMap(m);
   const T = WT, P = WORLD_POI;
+  // Os campinhos do OpenStreetMap viram retângulos azuis lisos no meio dos quarteirões: viram gramado.
+  // A única quadra de verdade (meia quadra do Parque Ikeda) é montada mais abaixo.
+  for (let y = 0; y < WORLD_MH; y++) for (let x = 0; x < WORLD_MW; x++) if (m.get(x, y) === T.COURT) m.set(x, y, T.GRASS);
   const land = (t) => !WT_SOLID.has(t) && !isRoadT(t) && t !== T.STAIRS && t !== T.RIVER;
   const is = (...ts) => (t) => ts.includes(t);
   // procura o tile livre mais próximo que aceite o objeto (em espiral)
@@ -76,14 +79,18 @@ function buildAssaiMap(m) {
 
   // =================== Praça e Igreja Matriz São José ===================
   const [px, py] = P.praca, [cx, cy] = P.matriz;
-  m.obj('church', cx, cy + 1, { id: 'matriz' });
-  put('fountain', px, py, {}, is(T.PLAZA));
-  put('board', px - 3, py + 2, { id: 'board' }, is(T.PLAZA));
-  put('totem', px + 3, py + 2, { id: 'totem' }, is(T.PLAZA));
-  // placa na frente da igreja (lado da entrada, ao sul), onde dá para chegar de qualquer lado
-  put('plaque', cx + 3, cy + 4, { id: 'pl_matriz' }, is(T.PLAZA, T.GRASS, T.MEADOW));
-  for (const [x, y] of [[px - 5, py - 4], [px + 5, py - 4], [px - 5, py + 4], [px + 5, py + 4], [px - 2, py - 5], [px + 2, py + 5]]) put('palm', x, y, {}, is(T.MEADOW));
-  for (const [x, y] of [[px - 2, py + 2], [px + 2, py - 2], [px - 4, py], [px + 4, py]]) put('bench', x, y, {}, is(T.PLAZA));
+  // A fachada da igreja olha para o sul: ela fica no lado norte da praça, e a fonte, o quadro, o totem e os
+  // bancos ficam NA FRENTE dela, no calçadão que desce da escadaria.
+  const chx = px + 1, chy = py, fy = py + 4;
+  m.rect(chx - 4, chy + 1, chx + 4, fy + 3, T.PLAZA);
+  m.obj('church', chx, chy, { id: 'matriz' });
+  put('fountain', chx, fy, {}, is(T.PLAZA));
+  put('board', chx - 4, fy + 2, { id: 'board' }, is(T.PLAZA));
+  put('totem', chx + 4, fy + 2, { id: 'totem' }, is(T.PLAZA));
+  // placa ao lado da escadaria, onde dá para chegar de qualquer lado
+  put('plaque', chx + 5, chy + 2, { id: 'pl_matriz' }, is(T.PLAZA, T.GRASS, T.MEADOW));
+  for (const [x, y] of [[chx - 6, chy + 3], [chx + 6, chy + 3], [chx - 6, fy + 3], [chx + 6, fy + 3], [chx - 6, chy - 2], [chx + 6, chy - 2]]) put('palm', x, y, {}, is(T.MEADOW, T.GRASS));
+  for (const [x, y] of [[chx - 3, fy], [chx + 3, fy], [chx - 2, fy + 3], [chx + 2, fy + 3]]) put('bench', x, y, {}, is(T.PLAZA));
   put('busstop', px + 9, py + 1, { stop: 'praca' }, sidewalk);
 
   // =================== Templo Budista Shoshinji ===================
@@ -99,13 +106,16 @@ function buildAssaiMap(m) {
   // campo de malha, pista de skate e parquinho.
   const [lx, ly] = P.lagoikeda;
   m.obj('torii', P.torii[0], P.torii[1], {});
+  // O ponto de ônibus fica na calçada da rua ao sul do parque, longe do calçadão com toriis, postes e bancos
+  const parkBus = near(110, (P.lake_box || [0, 0, 0, ly])[3] + 5, is(T.SIDEWALK));
   if (P.lake_box) {
     const [lx0, ly0, lx1, ly1] = P.lake_box, by = P.bridge_y[0];
     m.decal(lx0 - 1, by, lx1 + 1, by, 'bridge');
     // calçadão: pequenos toriis e postes vermelhos
     const walk = ring(Math.round((lx0 + lx1) / 2), Math.round((ly0 + ly1) / 2), Math.max(lx1 - lx0, ly1 - ly0), (x, y) => m.get(x, y) === T.PATH);
-    spread(walk.filter(([x, y]) => y !== by), 4).forEach(([x, y]) => { if (m.isFree(x, y)) m.obj('minitorii', x, y); });
-    spread(walk.filter(([x, y]) => y !== by), 14).forEach(([x, y]) => { if (m.isFree(x, y)) m.obj('redpost', x, y); });
+    const walkOk = ([x, y]) => y !== by && Math.hypot(x - parkBus[0], y - parkBus[1]) > 7;
+    spread(walk.filter(walkOk), 4).forEach(([x, y]) => { if (m.isFree(x, y)) m.obj('minitorii', x, y); });
+    spread(walk.filter(walkOk), 14).forEach(([x, y]) => { if (m.isFree(x, y)) m.obj('redpost', x, y); });
   }
   const shore = ring(lx, ly, 14, (x, y) => land(m.get(x, y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isWaterT(m.get(x + dx, y + dy))));
   WORLD_TRASH.length = 0;
@@ -142,8 +152,8 @@ function buildAssaiMap(m) {
   put('bench', ix - 2, iy + 3, {}, is(T.MEADOW, T.PATH)); put('bench', ix + 3, iy + 2, {}, is(T.MEADOW, T.PATH));
   put('bin', ix, iy + 4, { id: 'bin_parque' }, is(T.MEADOW, T.PATH, T.SAND));
   put('plaque', ix + 2, iy + 4, { id: 'pl_ikeda' }, is(T.MEADOW, T.PATH, T.SAND));
-  put('portal', WORLD_SPOTS.parque ? WORLD_SPOTS.parque[0] - 3 : ix - 4, WORLD_SPOTS.parque ? WORLD_SPOTS.parque[1] : iy + 5, { stage: 2, label: 'FASE 1-2' }, is(T.MEADOW, T.PATH));
-  { const lb = P.lake_box || [ix, iy, ix, iy]; WORLD_SPOTS.parque = near(Math.round((lb[0] + lb[2]) / 2), lb[3] + 2, is(T.MEADOW, T.PATH, T.SIDEWALK)); put('busstop', WORLD_SPOTS.parque[0] + 2, WORLD_SPOTS.parque[1], { stop: 'parque' }); }
+  put('portal', ix - 4, iy + 5, { stage: 2, label: 'FASE 1-2' }, is(T.MEADOW, T.PATH));
+  { const b = m.obj('busstop', parkBus[0], parkBus[1], { stop: 'parque' }); WORLD_SPOTS.parque = b ? [b.tx, b.ty + 1] : parkBus; }
 
   // =================== Avenida Rio de Janeiro: comércio dos dois lados ===================
   // As lojas ocupam a primeira faixa de cada quarteirão encostada na calçada da avenida (antes das casas).
@@ -203,11 +213,15 @@ function buildAssaiMap(m) {
   // =================== Colégio Estadual de Educação Profissional + Agência Vale do Sol ===================
   const [vx, vy] = P.valedosol;
   m.obj('ceep', vx, vy, { id: 'ceep' });
+  // gramado em volta do pátio (sem casa solta colada na escola) e o "S" pintado no chão em frente à entrada
+  for (let y = vy; y <= vy + 10; y++) for (let x = vx - 16; x <= vx + 26; x++) if (m.get(x, y) === T.GRASS) m.set(x, y, T.MEADOW);
+  m.decal(vx - 7, vy + 2, vx - 2, vy + 6, 'swoosh');
+  for (const [tx2, ty2, tt] of [[vx + 16, vy + 2, 'ipe-amarelo'], [vx + 19, vy + 5, 'green'], [vx + 16, vy + 8, 'ipe-branco'], [vx + 21, vy + 9, 'green']]) tree(tx2, ty2, tt, is(T.MEADOW));
   m.decal(vx + 4, vy + 3, vx + 11, vy + 6, 'parking');
   for (const [cx2, cc] of [[vx + 5, '#f8fafc'], [vx + 7, '#1f2937'], [vx + 9, '#9ca3af'], [vx + 11, '#dc2626']]) put('car', cx2, vy + 6, { color: cc }, is(T.PLAZA));
   put('schoolbus', vx - 9, vy + 7, {}, is(T.PLAZA));
   for (const [fx2, cols] of [[vx - 12, ['#16a34a', '#f5b301']], [vx - 13, ['#0b4ea2', '#16a34a']], [vx - 14, ['#0055a4', '#f5b301']]]) put('flag', fx2, vy + 2, { colors: cols }, is(T.PLAZA, T.MEADOW));
-  put('plaque', vx - 4, vy + 2, { id: 'pl_valedosol' }, is(T.PLAZA));
+  put('plaque', vx + 3, vy + 2, { id: 'pl_valedosol' }, is(T.PLAZA));
   put('busstop', vx, vy + 9, { stop: 'valedosol' }, sidewalk);
 
   // =================== Igreja Tenrikyo Três Barras ===================

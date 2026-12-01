@@ -836,6 +836,13 @@ const WORLD_KINDS = {
       wr(g, '#ffffff', x - 112, y - 47, 196, 9);
       drawPixelText(g, 'CENTRO ESTADUAL DE EDUCACAO PROFISSIONAL', x - 110, y - 45, red);
 
+      // placa da Agência Vale do Sol no galpão dos fundos
+      wr(g, '#0b3d6e', x - 39, y - 107, 78, 26); wr(g, '#ffffff', x - 38, y - 106, 76, 24);
+      wr(g, '#f5b301', x - 38, y - 106, 76, 2);
+      pxCircle(g, x - 28, y - 93, 7, '#f5b301'); pxCircle(g, x - 28, y - 93, 5, '#fcd34d');
+      for (let a = 0; a < 8; a++) { const an = a * Math.PI / 4; wr(g, '#f5b301', Math.round(x - 28 + Math.cos(an) * 9), Math.round(y - 93 + Math.sin(an) * 9), 1, 1); }
+      drawPixelText(g, 'AGENCIA', x - 16, y - 100, '#c8102e');
+      drawPixelText(g, 'VALE DO SOL', x - 16, y - 92, '#0b3d6e');
       // janelas em fita
       for (let c = -110; c < 70; c += 14) { if (Math.abs(c) < 26) continue; drawWindow(g, x + c, y - 33, 9, 8, n); }
       // entrada de vidro central com marquise
@@ -879,20 +886,20 @@ const WORLD_KINDS = {
     },
     lights: (o, env) => env.night ? [{ x: o.x + 4, y: o.y - 14, r: 34 }] : [],
   },
-  // Poste da Avenida Rio de Janeiro (vídeo): coluna escura com braço curto e DUAS luminárias redondas
+  // Poste da Avenida Rio de Janeiro (vídeo): coluna vermelha com braço curto e DUAS luminárias redondas
   // lado a lado, que lembram lanternas japonesas
   avlamp: {
     box: (o) => [o.x - 2, o.y - 3, 4, 3],
     draw: (g, o, env) => {
       const { x, y } = o, n = env.night;
-      wr(g, '#111827', x - 2, y - 3, 4, 3);
-      wr(g, '#1f2937', x - 1, y - 30, 2, 28);
-      wr(g, '#1f2937', x - 6, y - 31, 12, 2);
+      wr(g, '#7f1d1d', x - 2, y - 3, 4, 3);
+      wr(g, '#c8102e', x - 1, y - 30, 2, 28);
+      wr(g, '#c8102e', x - 6, y - 31, 12, 2); wr(g, '#9f0d24', x - 1, y - 30, 1, 28);
       for (const dx of [-5, 5]) {
-        wr(g, '#1f2937', x + dx - 1, y - 33, 2, 2);
+        wr(g, '#c8102e', x + dx - 1, y - 33, 2, 2);
         pxCircle(g, x + dx, y - 37, 3, n ? '#fff7d6' : '#f1f5f9');
         wr(g, n ? '#ffffff' : '#cbd5e1', x + dx - 1, y - 39, 2, 2);
-        wr(g, '#374151', x + dx - 2, y - 41, 4, 1);
+        wr(g, '#9f0d24', x + dx - 2, y - 41, 4, 1);
       }
     },
     lights: (o, env) => env.night ? [{ x: o.x - 5, y: o.y - 37, r: 30 }, { x: o.x + 5, y: o.y - 37, r: 30 }] : [],
