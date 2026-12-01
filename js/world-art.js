@@ -878,39 +878,97 @@ const WORLD_KINDS = {
     },
     lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 24, r: 56 }, { x: o.x - 32, y: o.y - 28, r: 20 }, { x: o.x + 32, y: o.y - 28, r: 20 }] : [],
   },
-  // Templo Budista Nitirem Chu Jionim (Nichiren): templo de bairro, pequeno, com telhado em curva de duas
-  // camadas (karahafu no centro), portão de madeira, par de lanternas de pedra e o estandarte do Daimoku.
-  // (Sem foto pública confiável: desenho genérico de templo Nichiren — trocar quando houver referência.)
+  // Templo Budista Nitirem Chu Jionim (Nichiren). SEM foto pública confiável: é um desenho no estilo de um
+  // templo Nichiren de bairro (não uma reprodução fiel) — trocar quando houver referência. Salão de paredes
+  // creme com vigas escuras e dois janelões em arco (katōmado), porta de treliça, varanda de madeira com
+  // pontas douradas, plataforma de pedra, dois telhados de telha cinza com pontas arrebitadas e
+  // ornamentos (onigawara) na cumeeira, frontão curvo (karahafu) sobre a entrada, a placa "日蓮宗" e dois
+  // estandartes do Daimoku (南無妙法蓮華経) ladeando o templo.
   nitirem: {
-    box: (o) => [o.x - 40, o.y - 30, 80, 30],
+    box: (o) => [o.x - 56, o.y - 30, 112, 30],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night;
-      const roof = '#3f4652', roofL = '#5b6472', roofD = '#262b33', wood = '#8b5a2b', woodD = '#5b3a1f';
-      wr(g, 'rgba(15,30,15,0.28)', x - 42, y - 2, 86, 4);
-      // base de pedra e escada
-      wr(g, '#a8a29e', x - 38, y - 8, 76, 8); wr(g, '#d6d3d1', x - 38, y - 8, 76, 1);
-      for (let st = 0; st < 3; st++) wr(g, st % 2 ? '#b8b2ab' : '#cfcac4', x - 9 - st, y - 6 + st * 2, 18 + st * 2, 2);
-      // corpo de madeira com portas de papel
-      wr(g, '#f3ead7', x - 30, y - 34, 60, 26);
-      for (const bx of [x - 30, x - 15, x + 13, x + 28]) wr(g, wood, bx, y - 34, 2, 26);
-      wr(g, woodD, x - 10, y - 30, 20, 22); wr(g, n ? '#ffe29a' : '#f5ecd7', x - 9, y - 29, 18, 20);
-      for (let c = 3; c < 18; c += 4) wr(g, '#b8a27e', x - 9 + c, y - 29, 1, 20);
-      for (let r = 4; r < 20; r += 5) wr(g, '#b8a27e', x - 9, y - 29 + r, 18, 1);
-      wr(g, woodD, x - 32, y - 36, 64, 2);
-      // telhado em duas camadas com pontas arrebitadas
-      for (let i = 0; i < 9; i++) wr(g, i === 0 ? roofL : (i % 3 === 2 ? roofD : roof), x - 44 + i * 2, y - 45 + i, 88 - i * 4, 1);
-      wr(g, roofD, x - 48, y - 40, 6, 2); wr(g, roofD, x + 42, y - 40, 6, 2); wr(g, roofD, x - 50, y - 42, 3, 2); wr(g, roofD, x + 47, y - 42, 3, 2);
-      wr(g, '#f3ead7', x - 18, y - 56, 36, 11);
-      for (let i = 0; i < 12; i++) wr(g, i < 2 ? roofL : roof, x - 26 + i * 2, y - 66 + i, 52 - i * 4, 1);
-      wr(g, roofD, x - 30, y - 58, 5, 2); wr(g, roofD, x + 25, y - 58, 5, 2);
-      // karahafu (frontão curvo) sobre a entrada
-      for (let i = 0; i < 6; i++) wr(g, i < 1 ? roofL : roof, x - 12 + Math.floor(Math.abs(3 - i)), y - 48 + i, 24 - Math.floor(Math.abs(3 - i)) * 2, 1);
-      wr(g, '#a16207', x - 1, y - 70, 3, 4);
-      // placa e estandarte do Daimoku
-      wr(g, woodD, x - 7, y - 52, 14, 5); wr(g, '#fde68a', x - 6, y - 51, 12, 1); wr(g, '#fde68a', x - 6, y - 49, 12, 1);
-      wr(g, '#5b3a1f', x + 36, y - 40, 1, 40); wr(g, '#f8fafc', x + 37, y - 38, 5, 20); for (let r = 0; r < 5; r++) wr(g, '#111827', x + 39, y - 36 + r * 4, 1, 2);
+      const roofC = '#4a515d', roofL = '#7a8494', roofD = '#2f353e', roofDD = '#1a1d23';
+      const wood = '#5b3a1f', woodL = '#7a4f2a', woodD = '#3b2412', cream = '#f3ead7', creamD = '#d9cdb0', gold = '#d4af37';
+      const stone = '#a8a29e', stoneL = '#d6d3d1', stoneD = '#8a847d', paper = n ? '#ffe29a' : '#efe6cf';
+      // telhado de telha cinza: trapézio com beiral que se abre e vira para cima nas pontas
+      const roof = (halfTop, halfBot, y0, h, flare) => {
+        for (let i = 0; i < h; i++) {
+          const t = h > 1 ? i / (h - 1) : 1;
+          const half = Math.round(halfTop + (halfBot - halfTop) * Math.pow(t, 1.15)) + (i >= h - 3 ? (i - (h - 4)) * flare : 0);
+          wr(g, i === 0 ? roofL : (i % 4 === 3 ? roofD : roofC), x - half, y0 + i, half * 2, 1);
+          if (i >= 2) for (let k = -12; k <= 12; k++) { const cx = k * 5; if (Math.abs(cx) < half - 1) wr(g, roofD, x + cx, y0 + i, 1, 1); }
+        }
+        const hb = halfBot + 2 * flare;
+        wr(g, roofDD, x - hb, y0 + h, hb * 2, 1);
+        wr(g, '#f3ead7', x - hb + 2, y0 + h - 1, hb * 2 - 4, 1);                     // friso branco do beiral
+        wr(g, 'rgba(0,0,0,0.2)', x - hb + 3, y0 + h + 1, hb * 2 - 6, 2);
+        for (const s of [-1, 1]) { wr(g, roofDD, s < 0 ? x - hb - 2 : x + hb, y0 + h - 4, 2, 3); wr(g, roofD, s < 0 ? x - hb - 1 : x + hb - 1, y0 + h - 6, 1, 2); }
+      };
+      // estandarte vertical do Daimoku (texto na vertical)
+      const banner = (bx, h, str) => {
+        wr(g, woodD, bx, y - h - 3, 1, h + 3); wr(g, woodD, bx - 1, y - h - 3, 10, 1);
+        wr(g, '#f8fafc', bx + 1, y - h - 2, 8, h - 4); wr(g, '#cbd5e1', bx + 8, y - h - 2, 1, h - 4);
+        let r = 0; for (const ch of str) { drawPixelText(g, ch, bx + 2, y - h + r * 7, '#111827'); r++; }
+        wr(g, '#dc2626', bx + 1, y - 6, 8, 1);
+      };
+      wr(g, 'rgba(15,30,15,0.28)', x - 56, y - 2, 114, 4);
+      // plataforma de pedra com degraus no meio
+      wr(g, stone, x - 54, y - 12, 108, 12); wr(g, stoneL, x - 54, y - 12, 108, 2); wr(g, stoneD, x - 54, y - 2, 108, 2);
+      wr(g, stoneD, x - 54, y - 7, 108, 1);
+      for (let c = -50; c < 52; c += 9) { wr(g, stoneD, x + c, y - 10, 1, 3); wr(g, stoneD, x + c + 4, y - 6, 1, 4); }
+      for (let st = 0; st < 5; st++) wr(g, st % 2 ? '#b8b2ab' : '#cfcac4', x - 14 - st * 2, y - 10 + st * 2, 28 + st * 4, 2);
+      // paredes de reboco creme
+      wr(g, cream, x - 44, y - 46, 88, 34); wr(g, creamD, x - 44, y - 14, 88, 2);
+      // janelões em arco (katōmado)
+      for (const wx of [-41, 17]) {
+        wr(g, wood, x + wx - 1, y - 41, 26, 24);
+        wr(g, paper, x + wx, y - 38, 24, 20);
+        for (let i = 0; i < 5; i++) { wr(g, cream, x + wx - 1, y - 41 + i, 5 - i, 1); wr(g, cream, x + wx + 24 - (4 - i), y - 41 + i, 5 - i, 1); }
+        wr(g, wood, x + wx + 4, y - 40, 16, 1); wr(g, wood, x + wx + 2, y - 39, 20, 1);
+        for (let c = 4; c < 24; c += 5) wr(g, '#b8a27e', x + wx + c, y - 38, 1, 20);
+        for (let r = 5; r < 20; r += 5) wr(g, '#b8a27e', x + wx, y - 38 + r, 24, 1);
+      }
+      // porta de correr de treliça, com puxadores dourados
+      wr(g, woodD, x - 12, y - 43, 24, 31); wr(g, wood, x - 11, y - 42, 22, 30);
+      wr(g, paper, x - 10, y - 40, 9, 27); wr(g, paper, x + 1, y - 40, 9, 27);
+      for (let r = 4; r < 27; r += 5) { wr(g, '#b8a27e', x - 10, y - 40 + r, 9, 1); wr(g, '#b8a27e', x + 1, y - 40 + r, 9, 1); }
+      wr(g, '#b8a27e', x - 6, y - 40, 1, 27); wr(g, '#b8a27e', x + 5, y - 40, 1, 27);
+      wr(g, woodD, x, y - 40, 1, 27); wr(g, gold, x - 3, y - 28, 2, 3); wr(g, gold, x + 1, y - 28, 2, 3);
+      // pilares de madeira escura
+      for (const px of [-46, -14, 11, 43]) { wr(g, wood, x + px, y - 46, 3, 34); wr(g, woodD, x + px + 2, y - 46, 1, 34); }
+      // varanda de madeira com pontas douradas
+      for (const [a, b] of [[-52, -16], [16, 52]]) {
+        wr(g, woodD, x + a, y - 21, b - a, 2); wr(g, wood, x + a, y - 19, b - a, 1);
+        for (let c = a + 2; c < b; c += 4) wr(g, wood, x + c, y - 18, 1, 6);
+        wr(g, gold, x + a, y - 24, 2, 3); wr(g, gold, x + b - 2, y - 24, 2, 3);
+      }
+      // frontão de cima: parede creme com vigas e a placa do templo
+      wr(g, cream, x - 34, y - 66, 68, 14);
+      wr(g, woodD, x - 34, y - 66, 68, 1); wr(g, woodD, x - 34, y - 53, 68, 1);
+      for (let c = -33; c <= 33; c += 11) wr(g, wood, x + c, y - 66, 1, 14);
+      wr(g, woodD, x - 12, y - 65, 24, 11); wr(g, gold, x - 12, y - 65, 24, 1); wr(g, gold, x - 12, y - 55, 24, 1);
+      drawPixelText(g, '日蓮宗', x - 9, y - 62, '#f5d77a');
+      // telhado de baixo (beiral largo) e telhado de cima (grande cobertura)
+      roof(36, 56, y - 54, 10, 1);
+      roof(8, 44, y - 92, 26, 1);
+      // cumeeira com ornamentos (onigawara) dourados nas pontas
+      wr(g, roofDD, x - 10, y - 94, 20, 3); wr(g, roofD, x - 10, y - 94, 20, 1);
+      for (const sx of [-14, 11]) { wr(g, roofDD, x + sx, y - 99, 4, 7); wr(g, gold, x + sx + 1, y - 98, 2, 2); wr(g, roofD, x + sx + (sx < 0 ? -1 : 4), y - 101, 1, 3); }
+      // frontão curvo (karahafu) sobre a entrada, com o enfeite dourado pendurado
+      for (let i = 0; i < 10; i++) {
+        const half = 7 + i * 2;
+        wr(g, cream, x - half, y - 61 + i, half * 2, 1);
+        wr(g, roofD, x - half, y - 61 + i, 2, 1); wr(g, roofD, x + half - 2, y - 61 + i, 2, 1);
+      }
+      wr(g, roofL, x - 7, y - 63, 14, 2); wr(g, roofC, x - 12, y - 62, 24, 1);
+      wr(g, roofDD, x - 9, y - 64, 18, 1);
+      wr(g, gold, x - 1, y - 58, 3, 5); wr(g, '#a8841f', x, y - 56, 1, 3);
+      // estandartes do Daimoku ao lado
+      banner(x + 46, 52, '南無妙法蓮華経');
+      banner(x - 55, 40, '日蓮大聖人');
     },
-    lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 20, r: 40 }] : [],
+    lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 24, r: 52 }, { x: o.x - 28, y: o.y - 28, r: 20 }, { x: o.x + 28, y: o.y - 28, r: 20 }] : [],
   },
   // Colégio Estadual de Educação Profissional Profª Maria Lydia Cescatto Bomtempo + Agência Vale do Sol
   // (fotos de drone): prédio largo de fachada branca com letreiro vermelho e faixa vermelha na base,
