@@ -797,41 +797,68 @@ const WORLD_KINDS = {
       wr(g, '#7a4f2a', x + 2, y - 19, 9, 2);
     },
   },
-  // Igreja Tenrikyo Três Barras (fotos 16 e 17): grande telhado de barro curvo com pontas arrebitadas,
-  // paredes brancas, pilares cinza, varanda com gradil, janelões de madeira e escadaria vermelha larga.
+  // Igreja Tenrikyo Três Barras (fotos 16 e 17): salão baixo de paredes brancas com pilares cinza e janelões de
+  // madeira, varanda com gradil sobre o piso vermelho, escadaria larga e, em cima, DOIS telhados de barro
+  // curvos com pontas arrebitadas (o de baixo avança em beiral; o de cima é a grande cobertura com cumeeira
+  // de ornamentos), com a placa "天理教" no frontão.
   tenrikyo: {
-    box: (o) => [o.x - 54, o.y - 30, 108, 30],
+    box: (o) => [o.x - 62, o.y - 30, 124, 30],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night;
-      const tile = o.roof || '#c9654e', tileD = shadeHex(tile, -0.2), tileL = shadeHex(tile, 0.18), grey = '#8a9097';
-      wr(g, 'rgba(15,30,15,0.28)', x - 54, y - 2, 110, 4);
-      // piso vermelho e escadaria larga
-      wr(g, '#b4533f', x - 54, y - 10, 108, 10);
-      for (let st = 0; st < 4; st++) wr(g, st % 2 ? '#a14a37' : '#c45f49', x - 30 - st * 2, y - 10 + st * 2, 32 + st * 4, 2);
-      // paredes brancas com janelões e pilares
-      wr(g, '#f5f5f0', x - 46, y - 42, 92, 32);
-      for (const wx of [x - 40, x - 26, x + 8, x + 22, x + 34]) { wr(g, '#5b2a1c', wx, y - 36, 9, 18); wr(g, n ? '#ffe29a' : '#7a4a2a', wx + 1, y - 35, 7, 16); wr(g, '#3b2412', wx + 4, y - 35, 1, 16); }
-      for (const px of [x - 48, x - 14, x + 2, x + 44]) { wr(g, grey, px, y - 44, 4, 34); wr(g, '#6b7178', px + 3, y - 44, 1, 34); }
-      // varanda de entrada com gradil
-      wr(g, '#d6d3cd', x - 14, y - 20, 18, 10);
-      for (let c = -48; c < -14; c += 3) wr(g, '#e5e7eb', x + c, y - 16, 1, 6);
-      wr(g, '#e5e7eb', x - 48, y - 17, 34, 1);
-      // telhado principal: uma grande curva de barro
-      for (let i = 0; i < 14; i++) {
-        const inset = Math.floor(i * 1.4);
-        wr(g, i === 0 ? tileL : (i % 4 === 3 ? tileD : tile), x - 58 + inset, y - 57 + i, 116 - inset * 2, 1);
+      const tile = o.roof || '#c9654e', tileD = shadeHex(tile, -0.2), tileL = shadeHex(tile, 0.18), tileDD = shadeHex(tile, -0.38);
+      const grey = '#8a9097', greyD = '#5f656c', wall = '#f7f5ee', wallD = '#dcd7c9', wood = '#5b3a1f', woodL = '#7a4f2a';
+      // telhado de barro: trapézio de cima para baixo, com beiral que se abre e vira para cima nas pontas
+      const roof = (halfTop, halfBot, y0, h, flare) => {
+        for (let i = 0; i < h; i++) {
+          const t = h > 1 ? i / (h - 1) : 1;
+          const half = Math.round(halfTop + (halfBot - halfTop) * Math.pow(t, 1.15)) + (i >= h - 3 ? (i - (h - 4)) * flare : 0);
+          wr(g, i === 0 ? tileL : (i % 4 === 3 ? tileD : tile), x - half, y0 + i, half * 2, 1);
+          if (i >= 2) for (let k = -12; k <= 12; k++) { const cx = k * 6; if (Math.abs(cx) < half - 1) wr(g, tileD, x + cx, y0 + i, 1, 1); }
+        }
+        const hb = halfBot + 2 * flare;
+        wr(g, tileDD, x - hb, y0 + h, hb * 2, 1);
+        wr(g, 'rgba(0,0,0,0.2)', x - hb + 3, y0 + h + 1, hb * 2 - 6, 2);
+        for (const s of [-1, 1]) { wr(g, tileDD, s < 0 ? x - hb - 2 : x + hb, y0 + h - 4, 2, 3); wr(g, tileD, s < 0 ? x - hb - 1 : x + hb - 1, y0 + h - 6, 1, 2); }
+      };
+      wr(g, 'rgba(15,30,15,0.28)', x - 62, y - 2, 126, 4);
+      // piso vermelho (varanda) e escadaria larga no meio
+      wr(g, '#b4533f', x - 58, y - 12, 116, 12); wr(g, '#c9654e', x - 58, y - 12, 116, 2); wr(g, '#8f3f2e', x - 58, y - 2, 116, 2);
+      for (let st = 0; st < 4; st++) wr(g, st % 2 ? '#a14a37' : '#c45f49', x - 22 - st * 2, y - 10 + st * 2, 44 + st * 4, 2);
+      // paredes brancas
+      wr(g, wall, x - 52, y - 46, 104, 34); wr(g, wallD, x - 52, y - 14, 104, 2);
+      // janelões de madeira com grade (dois de cada lado)
+      for (const wx of [-46, -32, 22, 36]) {
+        wr(g, wood, x + wx - 1, y - 40, 12, 22);
+        wr(g, n ? '#ffe29a' : '#d9c7a0', x + wx, y - 39, 10, 20);
+        wr(g, woodL, x + wx + 4, y - 39, 1, 20);
+        for (let r = 5; r < 20; r += 5) wr(g, woodL, x + wx, y - 39 + r, 10, 1);
       }
-      wr(g, tileD, x - 62, y - 46, 8, 2); wr(g, tileD, x + 54, y - 46, 8, 2); wr(g, tileD, x - 64, y - 48, 4, 2); wr(g, tileD, x + 60, y - 48, 4, 2);
-      wr(g, grey, x - 58, y - 44, 116, 2);
-      // frontão central com treliça branca
-      for (let i = 0; i < 16; i++) wr(g, i < 2 ? tileL : tile, x - 2 - i * 1.5, y - 74 + i, 4 + i * 3, 1);
-      for (let i = 0; i < 10; i++) wr(g, '#f8fafc', x - i, y - 68 + i, 1 + i * 2, 1);
-      for (let c = -8; c <= 8; c += 2) wr(g, '#cbd5e1', x + c, y - 62, 1, 4);
-      wr(g, '#f8fafc', x - 4, y - 66, 8, 2);
-      wr(g, tileD, x - 26, y - 59, 6, 2); wr(g, tileD, x + 20, y - 59, 6, 2);
-      wr(g, '#e7e5e4', x - 1, y - 77, 3, 3);
+      // entrada: porta dupla de madeira com bandeira em treliça
+      wr(g, wood, x - 12, y - 42, 24, 30); wr(g, '#3b2412', x - 12, y - 42, 24, 2);
+      for (let c = -10; c < 10; c += 3) wr(g, woodL, x + c, y - 40, 1, 4);
+      wr(g, woodL, x - 10, y - 35, 9, 23); wr(g, woodL, x + 1, y - 35, 9, 23);
+      wr(g, '#3b2412', x, y - 35, 1, 23); wr(g, '#f5b301', x - 3, y - 24, 1, 3); wr(g, '#f5b301', x + 2, y - 24, 1, 3);
+      // pilares cinza
+      for (const px of [-53, -17, 14, 50]) { wr(g, grey, x + px, y - 46, 4, 34); wr(g, greyD, x + px + 3, y - 46, 1, 34); }
+      // gradil da varanda
+      for (const [a, b] of [[-52, -24], [24, 52]]) {
+        wr(g, '#e8e4d8', x + a, y - 21, b - a, 2); wr(g, '#c9c3b2', x + a, y - 19, b - a, 1);
+        for (let c = a + 1; c < b; c += 4) wr(g, '#e8e4d8', x + c, y - 19, 1, 7);
+      }
+      // frontão de cima: parede branca com vigas e a placa
+      wr(g, wall, x - 34, y - 70, 68, 14);
+      wr(g, wood, x - 34, y - 70, 68, 1); wr(g, wood, x - 34, y - 62, 68, 1);
+      for (let c = -30; c <= 30; c += 10) wr(g, wood, x + c, y - 70, 1, 14);
+      wr(g, '#2b1d12', x - 13, y - 69, 26, 11); wr(g, '#d4af37', x - 13, y - 69, 26, 1); wr(g, '#d4af37', x - 13, y - 59, 26, 1);
+      drawPixelText(g, '天理教', x - 9, y - 66, '#f5d77a');
+      // telhado de baixo (beiral largo) e telhado de cima (grande cobertura)
+      roof(34, 60, y - 58, 12, 1);
+      roof(9, 46, y - 96, 26, 1);
+      // cumeeira: capa escura, pontas douradas e ornamentos cruzados
+      wr(g, tileDD, x - 12, y - 98, 24, 3); wr(g, tileD, x - 12, y - 98, 24, 1);
+      for (const sx of [-13, 12]) { wr(g, '#e7c65a', x + sx, y - 100, 3, 5); wr(g, '#f8fafc', x + sx + 1, y - 106, 1, 6); wr(g, '#f8fafc', x + sx - 1, y - 104, 1, 3); wr(g, '#f8fafc', x + sx + 3, y - 104, 1, 3); }
     },
-    lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 24, r: 50 }] : [],
+    lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 24, r: 56 }, { x: o.x - 32, y: o.y - 28, r: 20 }, { x: o.x + 32, y: o.y - 28, r: 20 }] : [],
   },
   // Templo Budista Nitirem Chu Jionim (Nichiren): templo de bairro, pequeno, com telhado em curva de duas
   // camadas (karahafu no centro), portão de madeira, par de lanternas de pedra e o estandarte do Daimoku.

@@ -230,6 +230,7 @@ function buildAssaiMap(m) {
   put('plaque', tx - 4, ty + 3, { id: 'pl_tenrikyo' }, is(T.PLAZA, T.GARDEN));
   put('busstop', tx, ty + 6, { stop: 'tenrikyo' });
   tree(tx - 6, ty - 2, 'sakura', is(T.GARDEN)); tree(tx + 6, ty - 2, 'sakura', is(T.GARDEN));
+  put('toro', tx - 3, ty + 1, {}, is(T.GARDEN, T.PLAZA)); put('toro', tx + 3, ty + 1, {}, is(T.GARDEN, T.PLAZA));   // lanternas de pedra ladeando a escadaria
 
   // =================== Lagoa Kato ===================
   const [kx, ky] = P.kato;
