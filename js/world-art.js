@@ -192,25 +192,62 @@ function drawWorldTile(g, get, tx, ty, px, py) {
       break;
     }
     case WT.COTTON: {
-      wr(g, '#6e3a24', px, py, 16, 16);
-      for (let r = 0; r < 4; r++) {
-        wr(g, '#5b5a36', px, py + r * 4, 16, 3);
-        for (let k = 0; k < 5; k++) {
-          const bx = Math.floor(hash2(tx, ty * 4 + r, k) * 15);
-          wr(g, '#f8fafc', px + bx, py + r * 4, 2, 2);
-          wr(g, '#d7dde5', px + bx + 1, py + r * 4 + 1, 1, 1);
+      // Algodão: duas fileiras de pés por tile, contínuas de um tile para o outro, sobre sulcos de terra.
+      // Os capulhos são poucos e suaves; a densidade muda devagar pelo campo (manchas de ~8 tiles).
+      const dens = 0.3 + hash2(tx >> 3, ty >> 3, 91) * 0.3;
+      const shade = hash2(tx >> 2, ty >> 2, 92) > 0.5;
+      const leaf = shade ? '#5a7233' : '#55702f', leafHi = shade ? '#73903f' : '#6e8b3b', leafLo = '#3f5424';
+      wr(g, '#7d4a2e', px, py, 16, 16);
+      for (let r = 0; r < 2; r++) {
+        const y0 = py + r * 8;
+        wr(g, '#8e5838', px, y0 + 6, 16, 1);   // borda clara do sulco
+        wr(g, '#683b22', px, y0 + 7, 16, 1);   // fundo do sulco
+        for (let k = 0; k < 4; k++) {
+          const x = px + k * 4, hh = hash2(tx * 4 + k, ty * 2 + r, 93);
+          const top = hh > 0.7 ? 0 : 1;        // pés de alturas um pouco diferentes
+          wr(g, leaf, x, y0 + top, 4, 5 - top);
+          wr(g, leafHi, x + 1, y0 + top, 2, 1);
+          wr(g, leafLo, x, y0 + 5, 4, 1);
+          if (hh < 0.12) wr(g, leafLo, x + 3, y0 + 2, 1, 2);
+          // capulho de algodão
+          const hb = hash2(tx * 4 + k, ty * 2 + r, 94);
+          if (hb < dens) {
+            const bx = x + (hb * 7 | 0) % 3, by = y0 + top + ((hb * 13 | 0) % 2);
+            wr(g, '#f3f1e8', bx, by, 2, 2);
+            wr(g, '#cdc8b8', bx + 1, by + 1, 1, 1);
+          } else if (hb < dens + 0.15) {
+            wr(g, '#e6e3d6', x + 1 + ((hb * 11 | 0) % 2), y0 + top + 1, 1, 1);
+          }
         }
       }
       break;
     }
     case WT.COFFEE: {
-      wr(g, '#8a3d24', px, py, 16, 16);
-      wr(g, '#9d4a2c', px, py + 7, 16, 1);
-      for (const [bx, by] of [[4, 4], [12, 4], [4, 12], [12, 12]]) {
-        pxCircle(g, px + bx, py + by - 1, 3, '#24572a');
-        pxCircle(g, px + bx - 1, py + by - 2, 2, '#3a7a36');
-        wr(g, '#5a9a45', px + bx - 2, py + by - 3, 1, 1);
-        if (hash2(tx * 2 + bx, ty * 2 + by) > 0.7) wr(g, '#d63b2f', px + bx + 1, py + by, 1, 1);
+      // Café: renques verticais (copa contínua ao longo da coluna) separados por entrelinha de terra.
+      // Os pés têm ~8 px de altura, com a borda da copa irregular e frutinhos vermelhos/amarelos raros.
+      const tint = hash2(tx >> 1, ty >> 2, 95) > 0.5;
+      const c0 = tint ? '#2c5a2a' : '#2f5e2b', c1 = tint ? '#3d7536' : '#417a38', c2 = '#5b9446', cs = '#214620';
+      wr(g, '#8a4528', px, py, 16, 16);
+      wr(g, '#96502f', px, py, 1, 16); wr(g, '#96502f', px + 15, py, 1, 16);   // entrelinha mais batida
+      for (let i = 0; i < 2; i++) wr(g, '#74361e', px + (hash2(tx, ty, 96 + i) > 0.5 ? 0 : 15), py + Math.floor(hash2(tx, ty, 99 + i) * 15), 1, 1);
+      for (let y = 0; y < 16; y++) {
+        const plantY = y % 8;                 // dois pés por tile, copa arredondada
+        const pinch = plantY === 0 ? 2 : (plantY === 1 || plantY === 7 ? 1 : 0);
+        const seg = y >> 2;                   // irregularidade só a cada 4 px, para a borda não serrilhar
+        const jl = hash2(tx, ty * 4 + seg, 97) < 0.3 ? 1 : 0, jr = hash2(tx, ty * 4 + seg, 98) < 0.3 ? 1 : 0;
+        const l = 2 + pinch + jl, rr = 14 - pinch - jr;
+        wr(g, c0, px + l, py + y, rr - l, 1);
+        wr(g, c1, px + l, py + y, 3, 1);       // lado iluminado
+        wr(g, cs, px + rr - 1, py + y, 1, 1);  // lado na sombra
+      }
+      for (let i = 0; i < 4; i++) {
+        const lx = 4 + Math.floor(hash2(tx, ty, 110 + i) * 6), ly = 1 + Math.floor(hash2(tx, ty, 120 + i) * 14);
+        wr(g, c2, px + lx, py + ly, 2, 1);
+      }
+      for (let i = 0; i < 2; i++) {
+        const hc = hash2(tx, ty, 130 + i);
+        if (hc < 0.55) continue;
+        wr(g, hc > 0.85 ? '#e0b12a' : '#c9352b', px + 5 + Math.floor(hash2(tx, ty, 140 + i) * 6), py + 2 + Math.floor(hash2(tx, ty, 150 + i) * 12), 1, 1);
       }
       break;
     }
@@ -370,6 +407,37 @@ const DECAL_DRAW = {
     g.fillStyle = '#b08a55'; g.fillRect(d.x, d.y + 2, d.w, d.h - 4);
     g.fillStyle = '#e9d6a8'; g.fillRect(d.x + 1, d.y + 3, d.w - 2, d.h - 6);
     g.fillStyle = '#7c5a32'; g.fillRect(d.x + 6, d.y + Math.floor(d.h / 2) - 1, 2, 2); g.fillRect(d.x + d.w - 8, d.y + Math.floor(d.h / 2) - 1, 2, 2);
+  },
+  pier(g, d) { // píer de madeira da Lagoa Kato (tábuas atravessadas, guias laterais e estacas)
+    const { x, y, w, h } = d;
+    wr(g, 'rgba(10,40,70,0.3)', x + 2, y + 2, w, h);
+    wr(g, '#9a6a3c', x, y, w, h);
+    for (let r = 0; r < h; r += 4) {
+      wr(g, '#b7834f', x, y + r, w, 1);
+      wr(g, '#7a4f2a', x, y + r + 3, w, 1);
+      if (hash2(x, y + r, 5) > 0.6) wr(g, '#8a5d33', x + 3 + Math.floor(hash2(x, y + r, 6) * (w - 8)), y + r + 1, 3, 1);
+    }
+    wr(g, '#6b4423', x, y, 2, h); wr(g, '#6b4423', x + w - 2, y, 2, h);
+    for (let r = 6; r < h; r += 16) { wr(g, '#4a2f18', x - 1, y + r, 3, 3); wr(g, '#4a2f18', x + w - 2, y + r, 3, 3); }
+  },
+  pierend(g, d) { // plataforma na ponta do píer, com balde e corda enrolada
+    const { x, y, w, h } = d;
+    wr(g, 'rgba(10,40,70,0.3)', x + 2, y + 2, w, h);
+    wr(g, '#9a6a3c', x, y, w, h);
+    for (let r = 0; r < h; r += 4) { wr(g, '#b7834f', x, y + r, w, 1); wr(g, '#7a4f2a', x, y + r + 3, w, 1); }
+    wr(g, '#6b4423', x, y, w, 2); wr(g, '#6b4423', x, y, 2, h); wr(g, '#6b4423', x + w - 2, y, 2, h); wr(g, '#6b4423', x, y + h - 2, 16, 2); wr(g, '#6b4423', x + w - 16, y + h - 2, 16, 2);
+    for (const px of [x - 1, x + w - 2]) for (const py of [y - 1, y + h - 2]) wr(g, '#4a2f18', px, py, 3, 3);
+    wr(g, '#64748b', x + 5, y + 5, 5, 6); wr(g, '#94a3b8', x + 5, y + 5, 5, 1); wr(g, '#475569', x + 6, y + 4, 3, 1);
+    wr(g, '#d6c7a1', x + w - 11, y + 5, 6, 1); wr(g, '#d6c7a1', x + w - 12, y + 6, 1, 4); wr(g, '#d6c7a1', x + w - 5, y + 6, 1, 4); wr(g, '#d6c7a1', x + w - 11, y + 10, 6, 1); wr(g, '#b8a87f', x + w - 10, y + 7, 4, 2);
+  },
+  lilies(g, d) { // aguapés / vitórias-régias
+    const { x, y } = d;
+    for (let i = 0; i < 3; i++) {
+      const cx = x + 3 + Math.floor(hash2(x, y, 20 + i) * 10), cy = y + 3 + Math.floor(hash2(x, y, 30 + i) * 10), r = i === 0 ? 3 : 2;
+      pxCircle(g, cx, cy, r, '#2f7a34'); pxCircle(g, cx - 1, cy - 1, r - 1, '#4f9a45');
+      wr(g, '#4d97d1', cx, cy - r, 1, r);   // fenda da folha
+      if (i === 0 && hash2(x, y, 40) > 0.4) { wr(g, '#f9a8d4', cx - 1, cy - 1, 3, 2); wr(g, '#fbcfe8', cx, cy - 2, 1, 1); wr(g, '#fde047', cx, cy - 1, 1, 1); }
+    }
   },
   mosaic(g, d) { // sol estilizado no piso da praça (Asahi = sol nascente)
     const cx = d.x + Math.floor(d.w / 2), cy = d.y + Math.floor(d.h / 2);
@@ -533,25 +601,134 @@ const WORLD_KINDS = {
       const { x, y, pw, pd } = o;
       const wall = WALLS[o.seed % WALLS.length], roof = o.roof || ROOFS[(o.seed >> 3) % ROOFS.length];
       const wallH = 30;   // do tamanho dos personagens (~30 px)
+      // Variações de cada casa: sorteadas a partir do seed (não mexem na geração do mapa)
+      const v = (n) => hash2(o.seed, n, 777);
+      const plain = !!o.home;
+      const gx = x + pw - 26;                                  // garagem (22 px) encostada à direita
+      const garageKind = !o.garage ? null : (v(3) < 0.4 ? 'closed' : v(3) < 0.75 ? 'open' : 'carport');
+      const porch = !plain && pw >= 80 && v(1) < 0.4;
+      const muro = !plain && v(2) < 0.45 ? (v(2) < 0.2 ? 'grade' : 'alv') : null;
+      const garden = plain || v(4) < 0.55;
+      const shutters = !plain && v(6) < 0.35;
+      const tank = !plain && v(7) < 0.3;
+      const varal = !plain && !o.garage && v(5) < 0.3;
+      const doorCol = plain ? '#7a4f2a' : ['#7a4f2a', '#7a4f2a', '#1f4e79', '#3f6b3a', '#8b2e2e', '#d6d3d1'][Math.floor(v(8) * 6)];
+      const carCol = ['#dc2626', '#f8fafc', '#1f2937', '#9ca3af', '#2563eb', '#16a34a', '#f5b301'][Math.floor(v(9) * 7)];
       wr(g, 'rgba(15,30,15,0.28)', x + 3, y - 1, pw, 4);
       wr(g, wall, x, y - wallH, pw, wallH);
       wr(g, shadeHex(wall, -0.12), x, y - 4, pw, 4);
       wr(g, shadeHex(wall, -0.2), x + pw - 2, y - wallH, 2, wallH);
-      // porta de 10 x 21 px, com degrau
-      const doorX = x + 6 + ((o.seed >> 2) % Math.max(1, pw - 24));
+      // porta de 10 x 21 px, com degrau (nunca embaixo da garagem)
+      const doorSpan = Math.max(1, (o.garage ? gx - 14 : x + pw - 18) - (x + 6));
+      const doorX = x + 6 + ((o.seed >> 2) % doorSpan);
       wr(g, shadeHex(wall, -0.35), doorX - 1, y - 23, 12, 23);
-      wr(g, '#5b3a1f', doorX, y - 22, 10, 22); wr(g, '#7a4f2a', doorX + 1, y - 21, 8, 21);
-      wr(g, '#5b3a1f', doorX + 1, y - 15, 8, 1); wr(g, '#f5b301', doorX + 7, y - 11, 2, 2);
+      wr(g, shadeHex(doorCol, -0.25), doorX, y - 22, 10, 22); wr(g, doorCol, doorX + 1, y - 21, 8, 21);
+      wr(g, shadeHex(doorCol, -0.25), doorX + 1, y - 15, 8, 1); wr(g, '#f5b301', doorX + 7, y - 11, 2, 2);
       wr(g, '#a8a29e', doorX - 2, y - 1, 14, 2);
-      // janelas de 9 x 9
+      // janelas de 9 x 9 (com veneziana em algumas casas)
+      const shutCol = ['#2f6b3a', '#7a4f2a', '#1f4e79'][Math.floor(v(10) * 3)];
       for (let wx = x + 4; wx < x + pw - 11; wx += 15) {
         if (wx + 11 > doorX - 2 && wx < doorX + 13) continue;
+        if (o.garage && wx + 11 > gx) continue;
         drawWindow(g, wx, y - 21, 9, 9, env.night && (o.seed + wx) % 3 !== 0);
         wr(g, shadeHex(wall, -0.25), wx - 1, y - 11, 11, 1);
+        if (shutters) {
+          for (const sx of [wx - 3, wx + 10]) { wr(g, shutCol, sx, y - 22, 2, 11); wr(g, shadeHex(shutCol, -0.3), sx, y - 19, 2, 1); wr(g, shadeHex(shutCol, -0.3), sx, y - 15, 2, 1); }
+        }
       }
-      if (o.garage) { wr(g, '#9ca3af', x + pw - 26, y - 20, 22, 20); for (let r = 0; r < 20; r += 3) wr(g, '#7b8390', x + pw - 26, y - 20 + r, 22, 1); }
+      // garagem: portão fechado, aberta com carro, ou só a cobertura (carport) com carro
+      const carFront = (cx, cy) => {        // carro visto de frente, 18 px de largura
+        wr(g, shadeHex(carCol, -0.3), cx + 2, cy - 16, 14, 1);
+        wr(g, carCol, cx + 1, cy - 15, 16, 4); wr(g, '#9cc9e8', cx + 3, cy - 14, 12, 3); wr(g, '#d8ecf7', cx + 4, cy - 14, 3, 1);
+        wr(g, carCol, cx, cy - 11, 18, 7); wr(g, shadeHex(carCol, 0.2), cx, cy - 11, 18, 1);
+        wr(g, '#fde68a', cx + 1, cy - 9, 3, 2); wr(g, '#fde68a', cx + 14, cy - 9, 3, 2);
+        wr(g, '#374151', cx + 6, cy - 8, 6, 2); wr(g, '#1f2937', cx, cy - 4, 18, 1);
+        wr(g, '#111827', cx + 1, cy - 3, 3, 3); wr(g, '#111827', cx + 14, cy - 3, 3, 3);
+      };
+      if (garageKind === 'closed') {
+        const gc = ['#9ca3af', '#e5e7eb', '#8b6b4a'][Math.floor(v(11) * 3)];
+        wr(g, gc, gx, y - 20, 22, 20); for (let r = 0; r < 20; r += 3) wr(g, shadeHex(gc, -0.18), gx, y - 20 + r, 22, 1);
+      } else if (garageKind === 'open') {
+        wr(g, shadeHex(wall, -0.35), gx - 1, y - 21, 24, 21);
+        wr(g, '#2b2f36', gx, y - 20, 22, 20); wr(g, '#3a3f47', gx, y - 20, 22, 2);
+        wr(g, '#6b7280', gx, y - 2, 22, 2);
+        carFront(gx + 2, y);
+      } else if (garageKind === 'carport') {
+        wr(g, shadeHex(wall, -0.08), gx, y - 20, 22, 18);
+        wr(g, '#9ca3af', gx - 2, y - 24, 26, 3); wr(g, '#cbd5e1', gx - 2, y - 24, 26, 1);
+        wr(g, '#6b7280', gx - 1, y - 21, 2, 21); wr(g, '#6b7280', gx + 21, y - 21, 2, 21);
+        wr(g, '#c7c2bc', gx, y - 3, 22, 3);
+        carFront(gx + 2, y);
+      }
+      // varanda: piso, dois pilares, cobertura e um banquinho
+      if (porch) {
+        const p0 = Math.max(x + 2, doorX - 10), p1 = Math.min(o.garage ? gx - 3 : x + pw - 3, doorX + 20);
+        if (p1 - p0 >= 24) {
+          wr(g, '#d6cfc2', p0 - 1, y - 3, p1 - p0 + 2, 3); wr(g, '#bbb3a5', p0 - 1, y - 1, p1 - p0 + 2, 1);
+          wr(g, shadeHex(roof, -0.1), p0 - 2, y - 28, p1 - p0 + 4, 4); wr(g, shadeHex(roof, -0.3), p0 - 2, y - 25, p1 - p0 + 4, 1);
+          wr(g, '#f8fafc', p0, y - 24, 2, 21); wr(g, '#f8fafc', p1 - 2, y - 24, 2, 21);
+          wr(g, '#d6d3d1', p0 + 1, y - 24, 1, 21); wr(g, '#d6d3d1', p1 - 1, y - 24, 1, 21);
+          const bx = doorX - p0 > 12 ? p0 + 3 : doorX + 12;    // banquinho do lado que sobra espaço
+          if (bx + 7 <= p1 - 2) { wr(g, '#8b5a2b', bx, y - 8, 7, 2); wr(g, '#6b4423', bx, y - 6, 1, 3); wr(g, '#6b4423', bx + 6, y - 6, 1, 3); wr(g, '#8b5a2b', bx, y - 12, 7, 1); }
+        }
+      }
+      // jardim: canteiro com flores ao longo da fachada e arbustinhos nos cantos
+      if (garden) {
+        const flo = ['#f472b6', '#fde047', '#f8fafc', '#c4b5fd', '#fb923c'];
+        for (let fx = x + 2; fx < x + pw - 3; fx += 3) {
+          if (fx + 3 > doorX - 3 && fx < doorX + 13) continue;
+          if (o.garage && fx + 3 > gx - 1) continue;
+          wr(g, '#3f7a32', fx, y - 4, 3, 3);
+          if (hash2(o.seed, fx, 12) > 0.5) wr(g, flo[Math.floor(hash2(o.seed, fx, 13) * 5)], fx + 1, y - 5, 1, 1);
+        }
+        if (!o.garage || v(12) > 0.5) { pxCircle(g, x + 2, y - 5, 4, '#2c6a34'); pxCircle(g, x + 1, y - 6, 2, '#46913f'); }
+        if (!o.garage) { pxCircle(g, x + pw - 4, y - 5, 4, '#2c6a34'); pxCircle(g, x + pw - 5, y - 6, 2, '#46913f'); }
+      }
+      // muro baixo (alvenaria ou com grade) com portão na frente da porta e vão na garagem
+      if (muro) {
+        const mc = [shadeHex(wall, -0.06), '#e5e0d5', '#d6cfc2', '#c9b79c'][Math.floor(v(13) * 4)];
+        const gaps = [[doorX - 3, doorX + 13]];
+        if (o.garage) gaps.push([gx - 1, gx + 23]);
+        const tall = muro === 'alv' ? 10 : 13;
+        const seg = (a2, b2) => {
+          if (b2 - a2 < 4) return;
+          if (muro === 'alv') { wr(g, mc, a2, y - 8, b2 - a2, 8); wr(g, shadeHex(mc, 0.12), a2, y - 9, b2 - a2, 1); wr(g, shadeHex(mc, -0.15), a2, y - 1, b2 - a2, 1); }
+          else {
+            wr(g, mc, a2, y - 4, b2 - a2, 4); wr(g, shadeHex(mc, 0.12), a2, y - 5, b2 - a2, 1);
+            wr(g, '#374151', a2, y - 12, b2 - a2, 1);
+            for (let bx2 = a2 + 1; bx2 < b2; bx2 += 3) wr(g, '#4b5563', bx2, y - 12, 1, 7);
+          }
+          wr(g, shadeHex(mc, -0.2), a2, y - tall, 2, tall);   // pilarzinhos
+          wr(g, shadeHex(mc, -0.2), b2 - 2, y - tall, 2, tall);
+        };
+        let cx = x;
+        for (const [ga, gb] of gaps) { seg(cx, ga); cx = gb; }
+        seg(cx, x + pw);
+        // portão da frente, entreaberto
+        const [ga, gb] = gaps[0];
+        const pc = v(14) < 0.5 ? '#1f2937' : '#7a4f2a';
+        wr(g, pc, ga + 2, y - 10, gb - ga - 4, 1); wr(g, pc, ga + 2, y - 2, gb - ga - 4, 1);
+        for (let bx2 = ga + 2; bx2 < ga + 2 + Math.floor((gb - ga - 4) * 0.6); bx2 += 2) wr(g, pc, bx2, y - 10, 1, 9);
+      }
       drawRoof(g, x - 3, y - pd - 6, pw + 6, pd + 6 - wallH + 3, roof);
       wr(g, 'rgba(0,0,0,0.22)', x, y - wallH + 3, pw, 2);
+      // caixa-d'água azul no telhado
+      if (tank) {
+        const tx2 = x + 10 + Math.floor(v(15) * Math.max(1, pw - 20)), ty2 = y - pd - 1;
+        wr(g, 'rgba(0,0,0,0.25)', tx2 - 5, ty2 + 4, 12, 2);
+        wr(g, '#1e6f9f', tx2 - 5, ty2 - 2, 11, 7); wr(g, '#38a1db', tx2 - 5, ty2 - 4, 11, 3); wr(g, '#7cc8ee', tx2 - 3, ty2 - 4, 4, 1);
+      }
+      // varal no vão ao lado da casa
+      if (varal) {
+        const vx0 = x + pw, vx1 = x + pw + 13;
+        wr(g, '#6b7280', vx1, y - 22, 1, 22); wr(g, '#9ca3af', vx0, y - 21, 13, 1);
+        const cl = ['#f8fafc', '#60a5fa', '#f472b6', '#fde047', '#4ade80'];
+        for (let i = 0; i < 3; i++) {
+          const c = cl[Math.floor(hash2(o.seed, i, 16) * 5)], cxx = vx0 + 1 + i * 4, ch = i === 1 ? 6 : 4;
+          wr(g, c, cxx, y - 20, 3, ch);
+          wr(g, shadeHex(c, -0.2), cxx, y - 21 + ch, 3, 1);
+        }
+      }
       if (o.home) {
         wr(g, '#334155', x + pw + 1, y - 14, 1, 14); wr(g, '#0055a4', x + pw - 1, y - 19, 7, 6); wr(g, '#f5b301', x + pw, y - 17, 5, 1);
       }
@@ -1323,6 +1500,56 @@ const WORLD_KINDS = {
     act: 'portal',
     lights: (o) => [{ x: o.x, y: o.y - 20, r: 26 }],
   },
+  // Lagoa Kato: barco a remo amarrado ao píer (balança de leve na água)
+  boat: {
+    box: (o) => [o.x - 11, o.y - 8, 22, 8],
+    draw: (g, o, env) => {
+      const x = o.x, y = o.y - 3 + (Math.floor((env.frame || 0) / 40) % 2);
+      wr(g, 'rgba(10,40,70,0.3)', x - 11, y - 1, 24, 3);
+      wr(g, '#d6c7a1', x - 24, y - 7, 13, 1);                          // corda até o píer
+      pxEllipse(g, x, y - 5, 11, 4, '#5b3a1f');
+      pxEllipse(g, x, y - 6, 10, 3, '#8b5a2b');
+      pxEllipse(g, x, y - 6, 8, 2, '#b7834f');
+      wr(g, '#7a4f2a', x - 4, y - 8, 2, 5); wr(g, '#7a4f2a', x + 3, y - 8, 2, 5);   // bancos
+      for (let i = 0; i < 9; i++) wr(g, '#c8a27a', x - 2 + i, y - 10 + Math.floor(i / 3), 1, 1);   // remo
+      wr(g, '#a3d2f2', x - 13, y, 4, 1); wr(g, '#a3d2f2', x + 10, y - 1, 4, 1);
+    },
+  },
+  // taboas na beirada da água
+  reeds: {
+    draw: (g, o) => {
+      const { x, y } = o;
+      pxEllipse(g, x, y - 3, 7, 2, 'rgba(20,60,30,0.3)');
+      for (let i = 0; i < 6; i++) {
+        const bx = x - 6 + i * 2 + Math.floor(hash2(o.seed, i, 1) * 2), hgt = 8 + Math.floor(hash2(o.seed, i, 2) * 7);
+        wr(g, i % 2 ? '#5f8f35' : '#46752a', bx, y - 3 - hgt, 1, hgt);
+        if (hash2(o.seed, i, 3) > 0.55) { wr(g, '#6b4423', bx, y - 5 - hgt, 2, 4); wr(g, '#8b5a2b', bx, y - 5 - hgt, 1, 2); }
+      }
+    },
+  },
+  picnic: { // mesa de piquenique com bancos
+    box: (o) => [o.x - 11, o.y - 6, 22, 6],
+    draw: (g, o) => {
+      const { x, y } = o;
+      wr(g, 'rgba(15,30,15,0.28)', x - 11, y - 2, 24, 3);
+      wr(g, '#7a4520', x - 10, y - 17, 20, 2);                       // banco de trás
+      wr(g, '#5b3a1f', x - 8, y - 12, 2, 10); wr(g, '#5b3a1f', x + 6, y - 12, 2, 10);
+      wr(g, '#9a5a2c', x - 11, y - 14, 22, 5); wr(g, '#c08050', x - 11, y - 14, 22, 1); wr(g, '#7a4520', x - 11, y - 10, 22, 1);
+      wr(g, '#9a5a2c', x - 10, y - 5, 20, 2); wr(g, '#c08050', x - 10, y - 5, 20, 1);   // banco da frente
+      wr(g, '#5b3a1f', x - 9, y - 3, 1, 3); wr(g, '#5b3a1f', x + 8, y - 3, 1, 3);
+      wr(g, '#dc2626', x - 3, y - 13, 6, 3); wr(g, '#f8fafc', x - 2, y - 13, 1, 1); wr(g, '#f8fafc', x + 1, y - 12, 1, 1);   // toalhinha
+    },
+  },
+  rock: { // pedras da margem
+    box: (o) => [o.x - 6, o.y - 4, 12, 4],
+    draw: (g, o) => {
+      const { x, y } = o, k = o.seed % 2;
+      pxEllipse(g, x, y - 2, 7, 2, 'rgba(15,30,15,0.25)');
+      pxEllipse(g, x - 1, y - 5, 6, 4, '#7c7670'); pxEllipse(g, x - 2, y - 6, 4, 2, '#a8a29e'); wr(g, '#d6d3d1', x - 4, y - 8, 2, 1);
+      if (k) { pxEllipse(g, x + 6, y - 3, 3, 2, '#8b8580'); wr(g, '#b5afa8', x + 5, y - 5, 2, 1); }
+      else { wr(g, '#4f9a42', x - 7, y - 2, 1, 2); wr(g, '#4f9a42', x + 5, y - 3, 1, 3); }
+    },
+  },
   plant: { // plantas do jardim do templo (regar)
     box: (o) => [o.x - 4, o.y - 3, 8, 3],
     draw: (g, o, env) => {
@@ -1370,8 +1597,8 @@ const WORLD_KINDS = {
 };
 
 // ================= Personagens no mundo (4 direções) =================
-// O jogo já tem a sheet lateral do José e da Sakura. Para andar de costas, geramos uma
-// versão "de costas" trocando o rosto pela cor do cabelo (até chegar a sheet de 4 direções).
+// O jogo tem a sheet de 3/4 de frente do José e da Sakura; as costas são pintadas por código
+// (wcBuildBack, mais abaixo), no mesmo tamanho e com o mesmo contorno.
 // Moradores usam a mesma sheet recolorida (roupa, cabelo, pele e detalhes), mantendo o estilo.
 const WCHAR = { base: null, back: null, variants: {}, portraits: {} };
 
@@ -1400,33 +1627,176 @@ function wcSheetData() {
   return { c, g, d: g.getImageData(0, 0, c.width, c.height) };
 }
 
+// Costas do José e da Sakura, pintadas por código no mesmo tamanho e paleta da sheet original.
+// A sheet "de costas" tem os quadros nas MESMAS posições da char-sheet (CHAR_ANIMS vale para as duas),
+// então as animações e o recolorido dos moradores funcionam sem mudança.
+const WC_BACK_POSES = {
+  // quadro da sheet -> pose de costas (leg: pé levantado -1 esquerdo / 1 direito; arm: balanço; br: respiração)
+  male: [
+    { x: 448, leg: 0, arm: 0 },
+    { x: 526, leg: -1, arm: 1 },
+    { x: 599, leg: 1, arm: -1 },
+  ],
+  female: [
+    { x: 8, leg: 0, arm: 0 },
+    { x: 77, leg: 0, arm: 0, br: 1 },
+    { x: 146, leg: -1, arm: 1 },
+    { x: 217, leg: 0, arm: 0 },
+    { x: 289, leg: 1, arm: -1 },
+  ],
+};
+
+function wcPaint(g) {
+  const lin = (x0, y0, x1, y1, stops) => { const gr = g.createLinearGradient(x0, y0, x1, y1); stops.forEach((c, i) => gr.addColorStop(i / (stops.length - 1), c)); return gr; };
+  const ell = (cx, cy, rx, ry, fill) => { g.fillStyle = fill; g.beginPath(); g.ellipse(cx, cy, Math.max(0.5, rx), Math.max(0.5, ry), 0, 0, Math.PI * 2); g.fill(); };
+  const rr = (x, y, w, h, r, fill) => { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+  const poly = (pts, fill) => { g.fillStyle = fill; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); g.closePath(); g.fill(); };
+  const line = (pts, c, w = 1) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); g.stroke(); };
+  return { lin, ell, rr, poly, line };
+}
+
+// José de costas: chapéu de abas largas visto por trás, nuca, lenço vermelho no pescoço,
+// camisa clara com mangas dobradas, cinto, calça marrom e botas
+function wcDrawJoseBack(g, w, p) {
+  const { lin, ell, rr, poly, line } = wcPaint(g);
+  const skin = '#e2a983', skinD = '#c98a66';
+  // pernas e botas (o pé levantado sobe e mostra a sola)
+  for (const s of [-1, 1]) {
+    const up = p.leg === s ? 4 : 0, x = s * 8;
+    rr(x - 5.5, -33 - up * 0.3, 11, 23 - up, 3, lin(0, -33, 0, -10, ['#7d5a42', '#5e3f2c']));
+    line([[x + s * 2, -30], [x + s * 2, -14 - up]], '#4e3323', 1);
+    rr(x - 6.5, -13 - up, 13, 13 - (up ? 2 : 0), 3, lin(0, -13, 0, 0, ['#7a4a2e', '#4f2c1a']));
+    rr(x - 5.5, -13 - up, 11, 2, 1, '#93603e');
+    if (up) rr(x - 5.5, -3 - up, 11, 3, 1.5, '#a07a5a');
+    else rr(x - 6.5, -2, 13, 2, 1, '#2e1a10');
+  }
+  // braços (o que vai para frente sobe e encolhe; o outro desce)
+  for (const s of [-1, 1]) {
+    const dy = p.arm * s * 2.5 + 2, x = s * 20;
+    rr(x - 5, -63 + dy, 10, 16, 4, lin(0, -63, 0, -47, ['#f6f1e8', '#d9cfc1']));     // manga
+    rr(x - 5.5, -50 + dy, 11, 4, 2, '#e7dccd');                                       // barra dobrada
+    line([[x - 4.5, -48 + dy], [x + 4.5, -48 + dy]], '#bfb2a2', 1);
+    rr(x - 3.5, -46 + dy, 7, 11, 3, lin(0, -46, 0, -35, [skin, skinD]));             // antebraço
+    ell(x, -33 + dy, 4.2, 4, skin); ell(x + s * 1, -32 + dy, 2.5, 2.4, skinD);       // mão fechada
+  }
+  // camisa
+  poly([[-15, -62], [15, -62], [17, -49], [15, -35], [-15, -35], [-17, -49]], lin(-15, 0, 15, 0, ['#e9e1d4', '#f7f3ec', '#ddd3c5']));
+  ell(-15, -57, 6.5, 5.5, '#efe8dd'); ell(15, -57, 6.5, 5.5, '#e3d9cb');
+  line([[0, -60], [0, -38]], '#cbbfaf', 1);                                           // costura das costas
+  line([[-9, -54], [-6, -44]], '#d8cdbd', 1); line([[9, -54], [6, -44]], '#d8cdbd', 1);
+  poly([[-15, -58], [15, -58], [12, -55], [-12, -55]], '#e4dacb');                    // pala
+  // cinto
+  rr(-15.5, -37, 31, 5, 1.5, lin(0, -37, 0, -32, ['#5a3724', '#3e2416']));
+  rr(-4, -37, 3, 5, 0.5, '#6e4630'); rr(6, -37, 3, 5, 0.5, '#6e4630');                // passadores
+  // pescoço e lenço vermelho amarrado (só a faixa aparece por trás)
+  rr(-5, -68, 10, 6, 2, skinD);
+  rr(-10.5, -65, 21, 6, 3, lin(0, -65, 0, -59, ['#e0503e', '#b52222']));
+  line([[-8, -62], [8, -62]], '#8f1a1a', 1);
+  // cabeça: cabelo preto visto de trás e orelhas (cabeça grande, como no resto da arte)
+  ell(-21, -76, 3.4, 4.8, skin); ell(21, -76, 3.4, 4.8, skin);
+  ell(-21, -76, 1.6, 2.6, skinD); ell(21, -76, 1.6, 2.6, skinD);
+  ell(0, -78, 21, 17.5, '#2b1d18');
+  for (let i = -3; i <= 3; i++) poly([[i * 5.2 - 3.4, -67], [i * 5.2 + 3.4, -67], [i * 5.2 + (i % 2 ? 1 : -1), -61.5]], '#2b1d18');   // pontinhas da nuca
+  line([[-12, -84], [-14, -69]], '#4a3428', 1.2); line([[-3, -86], [-4, -67]], '#4a3428', 1.2); line([[9, -84], [11, -70]], '#3d2b22', 1.2);
+  // chapéu: aba larga e caída (borda de baixo mais escura) e copa bem redonda com fita
+  const br = Math.min(34, w / 2 - 1.5);
+  ell(0, -87, br, 12, '#6a2313');
+  ell(0, -89.5, br - 1, 11, lin(-br, -100, br, -80, ['#b44c2e', '#a3412a', '#8a3320']));
+  ell(0, -93, br - 8, 6, 'rgba(90,24,12,0.35)');                                     // sombra da copa na aba
+  g.save(); g.beginPath(); g.rect(-32, -130, 64, 37); g.clip();
+  ell(0, -97, 26, 19, lin(-16, -116, 16, -90, ['#d0704c', '#ad482c', '#7e2c19']));
+  g.restore();
+  rr(-25.5, -96, 51, 5, 2.5, '#6e2414'); line([[-24, -95], [24, -95]], '#8a3320', 1);
+  ell(-10, -107, 8, 4, 'rgba(240,150,110,0.45)'); ell(-12, -108, 3, 1.5, 'rgba(255,200,170,0.5)');
+}
+
+// Sakura de costas: cabelo preto até os ombros com a presilha de flor, quimono claro,
+// faixa (obi) vermelha com o laço nas costas, tabi branco e zori
+function wcDrawSakuraBack(g, w, p) {
+  const { lin, ell, rr, poly, line } = wcPaint(g);
+  const b = p.br || 0;
+  // pés: tabi branco e sandália (o pé levantado sobe e mostra a sola)
+  for (const s of [-1, 1]) {
+    const up = p.leg === s ? 4 : 0, x = s * 6.5;
+    if (!up) ell(x, -2, 6, 2.3, '#8a8490');
+    rr(x - 4, -11 - up, 8, 10, 3, lin(0, -11, 0, -1, ['#fbf9f5', '#dcd6d0']));
+    if (up) rr(x - 4.5, -3 - up, 9, 3, 1.5, '#9a94a0');
+    line([[x - 3, -4 - up], [x, -7 - up], [x + 3, -4 - up]], '#4a3a48', 1);
+  }
+  // quimono (a barra balança com o passo)
+  const sw = p.leg * 2;
+  poly([[-15, -46 + b], [15, -46 + b], [17 + sw, -9], [-17 + sw, -9]], lin(-17, 0, 17, 0, ['#e2dcd5', '#fbf8f3', '#ded7d0']));
+  line([[-6, -42], [-8 + sw, -10]], '#d3cbc3', 1); line([[5, -42], [7 + sw, -10]], '#d3cbc3', 1); line([[0, -40], [sw * 0.5, -10]], '#e6dfd8', 1);
+  rr(-17 + sw, -11, 34, 2.5, 1, '#d2c9c1');                                           // barra
+  rr(-14, -64 + b, 28, 20, 6, lin(0, -64, 0, -44, ['#fbf8f3', '#e4ddd6']));          // tronco
+  // mangas largas, caindo dos lados
+  for (const s of [-1, 1]) {
+    const dy = p.arm * s * 2;
+    poly([[s * 13, -62 + b], [s * 22, -58 + b + dy], [s * 25, -36 + dy], [s * 20, -33 + dy], [s * 14, -40 + b]], lin(s * 13, 0, s * 25, 0, ['#f3eee8', '#d8d0c8']));
+    line([[s * 21.5, -55 + b + dy], [s * 23.5, -37 + dy]], '#c7beb5', 1);
+    line([[s * 20, -34 + dy], [s * 24.5, -36.5 + dy]], '#cfc6bd', 1.5);
+  }
+  // obi vermelho com cordão dourado e o laço (taiko) nas costas
+  rr(-15, -52 + b, 30, 10, 2, lin(0, -52, 0, -42, ['#e2493a', '#b0281f']));
+  line([[-15, -47 + b], [15, -47 + b]], '#e9b43a', 1.2);
+  rr(-10, -57 + b, 20, 17, 3, lin(0, -57, 0, -40, ['#ef6650', '#c32f26', '#a52219']));
+  line([[-9, -42 + b], [9, -42 + b]], '#e9b43a', 1.2);
+  rr(-2.5, -50 + b, 5, 5, 1.5, '#f2c24a'); ell(-1, -49 + b, 1.2, 1, '#fff1b8');
+  line([[-8, -55 + b], [8, -55 + b]], 'rgba(255,190,170,0.6)', 1);
+  // gola com o forro vermelho aparecendo na nuca
+  rr(-6, -66 + b, 12, 4, 2, '#f3eee8'); rr(-4, -65 + b, 8, 2, 1, '#d9483a');
+  // cabelo: bem cheio, cobrindo a cabeça e caindo até os ombros, com pontas e brilho
+  ell(0, -80 + b, 25.5, 23, '#241a22');
+  poly([[-25.5, -82 + b], [25.5, -82 + b], [26.5, -60 + b], [-26.5, -60 + b]], '#241a22');
+  for (let i = -5; i <= 5; i++) poly([[i * 4.9 - 3, -61 + b], [i * 4.9 + 3, -61 + b], [i * 4.9 + (i % 2 ? 1 : -1), -55.5 + b - (Math.abs(i) >= 4 ? 1.5 : 0)]], '#241a22');
+  for (const [x0, x1] of [[-17, -22], [-9, -11], [0, 0], [9, 11], [17, 22]]) line([[x0, -96 + b], [x1, -60 + b]], '#3a2c38', 1.2);
+  ell(-6, -95 + b, 12, 4.5, 'rgba(110,90,120,0.55)'); ell(-8, -96 + b, 6, 2, 'rgba(170,150,180,0.5)');
+  // presilha de flor (do lado em que ela usa, visto por trás fica à esquerda)
+  const fx = -20, fy = -92 + b;
+  for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5 - Math.PI / 2; ell(fx + Math.cos(a) * 3.4, fy + Math.sin(a) * 3.4, 2.8, 2.8, '#f7a8c8'); }
+  ell(fx, fy, 2, 2, '#e2577f'); ell(fx - 1.5, fy - 3, 1.2, 0.9, '#fde2ec');
+}
+
 function wcBuildBack() {
-  const { c, g, d } = wcSheetData();
-  const W0 = c.width, px = d.data;
-  const hairOf = { male: [44, 28, 20], female: [34, 26, 40] };
+  const c = document.createElement('canvas');
+  c.width = charSheetImg.naturalWidth; c.height = charSheetImg.naturalHeight;
+  const g = c.getContext('2d');
+  // quadros que não têm versão de costas (ex.: "machucado") ficam iguais
+  for (const key of ['male', 'female']) for (const f of CHAR_ANIMS[key].hurt || []) g.drawImage(charSheetImg, f.x, f.y, f.w, f.h, f.x, f.y, f.w, f.h);
   for (const key of ['male', 'female']) {
-    const hc = hairOf[key];
-    for (const f of [...CHAR_ANIMS[key].idle, ...CHAR_ANIMS[key].walk]) {
-      if (f._back) continue;
-      const rows = Math.round(f.h * 0.53);
-      for (let ry = 0; ry < rows; ry++) {
-        const y = f.y + ry;
-        let mn = -1, mx = -1;
-        for (let x = f.x; x < f.x + f.w; x++) {
-          const i = (y * W0 + x) * 4;
-          if (px[i + 3] > 0 && wcIsSkin(px[i], px[i + 1], px[i + 2])) { if (mn < 0) mn = x; mx = x; }
-        }
-        if (mn < 0 || mx - mn < 4) continue;
-        for (let x = mn; x <= mx; x++) {
-          const i = (y * W0 + x) * 4;
-          if (px[i + 3] === 0) continue;
-          const strand = (x - mn) % 7 === 3 ? 22 : 0;
-          px[i] = hc[0] + strand; px[i + 1] = hc[1] + strand; px[i + 2] = hc[2] + strand;
+    const frames = [...CHAR_ANIMS[key].idle, ...CHAR_ANIMS[key].walk];
+    const done = new Set();
+    for (const f of frames) {
+      if (done.has(f.x)) continue;
+      done.add(f.x);
+      const pose = WC_BACK_POSES[key].find((q) => q.x === f.x) || { leg: 0, arm: 0 };
+      // pinta num rascunho, endurece a borda e põe contorno escuro de 1 px (como na sheet original)
+      const t = document.createElement('canvas');
+      t.width = f.w; t.height = f.h;
+      const tg = t.getContext('2d');
+      tg.save();
+      tg.translate(f.ax != null ? f.ax : f.w / 2, f.h - 1);
+      (key === 'male' ? wcDrawJoseBack : wcDrawSakuraBack)(tg, f.w, pose);
+      tg.restore();
+      const d = tg.getImageData(0, 0, f.w, f.h), px = d.data;
+      const solid = new Uint8Array(f.w * f.h);
+      for (let i = 0; i < f.w * f.h; i++) {
+        const a = px[i * 4 + 3];
+        if (a >= 110) { solid[i] = 1; if (a < 255) { const k = 255 / a; px[i * 4] = Math.min(255, px[i * 4] * k); px[i * 4 + 1] = Math.min(255, px[i * 4 + 1] * k); px[i * 4 + 2] = Math.min(255, px[i * 4 + 2] * k); px[i * 4 + 3] = 255; } }
+        else px[i * 4 + 3] = 0;
+      }
+      const oc = key === 'male' ? [42, 24, 16] : [38, 24, 42];
+      for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) {
+        const i = y * f.w + x;
+        if (solid[i]) continue;
+        if ((x > 0 && solid[i - 1]) || (x < f.w - 1 && solid[i + 1]) || (y > 0 && solid[i - f.w]) || (y < f.h - 1 && solid[i + f.w])) {
+          px[i * 4] = oc[0]; px[i * 4 + 1] = oc[1]; px[i * 4 + 2] = oc[2]; px[i * 4 + 3] = 255;
         }
       }
+      tg.putImageData(d, 0, 0);
+      g.drawImage(t, f.x, f.y);
     }
   }
-  g.putImageData(d, 0, 0);
   return c;
 }
 
@@ -1550,19 +1920,18 @@ function drawNpcChar(g, look, dir, lastH, moving, walkIdx, cx, by, frameNo) {
 
 function drawWorldChar(g, id, look, dir, lastH, moving, walkIdx, cx, by, frameNo, scale = 1) {
   if (look && look.npc) { drawNpcChar(g, look, dir, lastH, moving, walkIdx, cx, by, frameNo); return; }
-  // Não há sprite de costas desenhado: subindo, o personagem continua de lado (com o rosto à mostra),
-  // em vez de uma "nuca" improvisada que apagava o rosto.
-  const back = false;
-  const src = wcGetSheet(id, look, back);
-  if (!src) return;
   const isTuti = !!(look && look.custom === 'tuti');
   const key = look ? look.base : id;
+  // subindo (dir 3), José e Sakura (e os moradores feitos a partir deles) aparecem de costas
+  const back = dir === 3 && !isTuti && (key === 'male' || key === 'female');
+  const src = wcGetSheet(id, look, back);
+  if (!src) return;
   const set = CHAR_ANIMS[key];
   let f, bob = 0;
   if (moving) { f = set.walk[walkIdx % set.walk.length]; bob = f.bob || 0; }
   else if (isTuti && Math.floor(frameNo / 75) % 4 === 0) { f = set.wave[0]; }
   else { const list = set.idle; f = list[Math.floor(frameNo / 42) % list.length]; }
-  const flip = dir === 1 || ((dir === 0 || dir === 3) && lastH < 0);
+  const flip = !back && (dir === 1 || ((dir === 0 || dir === 3) && lastH < 0));
   const effScale = isTuti ? 1 : scale;
   const dw = (f.w / 4) * effScale, dh = (f.h / 4) * effScale;
   // sombra

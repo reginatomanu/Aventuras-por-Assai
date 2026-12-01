@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=49" />
+  <link rel="stylesheet" href="style.css?v=50" />
 </head>
 <body>
   <div id="game-wrapper" data-hud="normal">
@@ -218,9 +218,11 @@
           <button id="pm-close" class="chip-btn pm-close" aria-label="Fechar">✕</button>
         </div>
         <p class="pm-hint" data-i18n="w_map_hint"></p>
-        <div id="pm-map" class="pm-map">
-          <img id="pm-map-img" alt="Mapa de Assaí" />
-          <div id="pm-markers" class="pm-markers"></div>
+        <div id="pm-map-wrap" class="pm-map-wrap">
+          <div id="pm-map" class="pm-map">
+            <img id="pm-map-img" alt="Mapa de Assaí" />
+            <div id="pm-markers" class="pm-markers"></div>
+          </div>
         </div>
         <div id="pm-list" class="pm-list hidden"></div>
       </div>
@@ -319,13 +321,13 @@
   <script src="js/audio.js?v=36"></script>
   <script src="js/sprites.js?v=37"></script>
   <script src="js/game.js?v=49"></script>
-  <script src="js/world-art.js?v=49"></script>
+  <script src="js/world-art.js?v=51"></script>
   <script src="js/world-art-city.js?v=49"></script>
   <script src="js/world-map.js?v=38"></script>
   <script src="js/quests.js?v=37"></script>
   <script src="js/npc-anims.js?v=37"></script>
-  <script src="js/world-data.js?v=49"></script>
+  <script src="js/world-data.js?v=50"></script>
   <script src="js/joystick.js?v=49"></script>
-  <script src="js/world.js?v=49"></script>
+  <script src="js/world.js?v=50"></script>
 </body>
 </html>

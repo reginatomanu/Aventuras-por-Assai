@@ -234,7 +234,44 @@ function buildAssaiMap(m) {
 
   // =================== Lagoa Kato ===================
   const [kx, ky] = P.kato;
-  const kshore = ring(kx, ky, 14, (x, y) => land(m.get(x, y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => isWaterT(m.get(x + a, y + b))));
+  const pierSet = new Set();
+  {
+    // A trilha automática do gerador entra lagoa adentro até o ponto central: volta a ser água.
+    for (let it = 0; it < 4; it++) for (let y = ky - 8; y <= ky + 8; y++) for (let x = kx - 14; x <= kx + 14; x++) {
+      if (m.get(x, y) !== T.PATH) continue;
+      const wN = isWaterT(m.get(x, y - 1)), wS = isWaterT(m.get(x, y + 1)), wW = isWaterT(m.get(x - 1, y)), wE = isWaterT(m.get(x + 1, y));
+      if ((wW && wE) || (wN && wS) || (wN + wS + wW + wE) >= 3) m.set(x, y, T.WATER);
+    }
+    // Píer de madeira saindo da prainha do sul (onde ficam o banco e a placa), com plataforma na ponta
+    const px0 = kx - 3;
+    let land0 = ky;
+    while (land0 < ky + 14 && (isWaterT(m.get(px0, land0)) || isWaterT(m.get(px0 + 1, land0)))) land0++;
+    const pierTiles = [];
+    for (let y = land0 - 1; y >= land0 - 6; y--) for (let x = px0; x <= px0 + 1; x++) if (isWaterT(m.get(x, y))) pierTiles.push([x, y]);
+    if (pierTiles.length >= 8) {
+      const top = land0 - 6;
+      for (const x of [px0 - 1, px0 + 2]) if (isWaterT(m.get(x, top))) pierTiles.push([x, top]);
+      for (const [x, y] of pierTiles) { m.set(x, y, T.PATH); pierSet.add(x + ',' + y); }
+      m.decal(px0, top, px0 + 1, land0 - 1, 'pier');
+      m.decal(px0 - 1, top, px0 + 2, top, 'pierend');
+      // barco a remo amarrado ao lado do píer
+      if (isWaterT(m.get(px0 + 3, top + 2)) && isWaterT(m.get(px0 + 4, top + 2))) m.obj('boat', px0 + 3, top + 2, {});
+    }
+    const nearPier = (x, y) => x >= px0 - 3 && x <= px0 + 6 && y >= land0 - 8 && y <= land0;
+    // distância (em tiles) até a margem, para escolher onde ficam as plantas aquáticas
+    const shoreDist = (x, y) => { for (let d = 1; d <= 3; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) if (!isWaterT(m.get(x + dx, y + dy))) return d; return 4; };
+    // aguapés e vitórias-régias a 2 tiles da margem
+    const lilies = ring(kx, ky, 14, (x, y) => m.get(x, y) === T.WATER && !nearPier(x, y) && shoreDist(x, y) === 2 && (x * 7 + y * 13) % 3 === 0);
+    for (const [x, y] of spread(lilies, Math.min(14, lilies.length))) m.decal(x, y, x, y, 'lilies');
+    // taboas na beirada das margens leste e oeste
+    const reeds = ring(kx, ky, 14, (x, y) => m.get(x, y) === T.WATER && !nearPier(x, y) && Math.abs(x - kx) >= 6 && shoreDist(x, y) === 1);
+    for (const [x, y] of spread(reeds, Math.min(9, reeds.length))) m.obj('reeds', x, y, { seed: x * 31 + y });
+    // margem oeste: mesa de piquenique e pedras
+    put('picnic', kx - 14, ky - 1, {}, is(T.GRASS, T.MEADOW));
+    put('rock', kx - 12, ky + 4, { seed: 1 }, is(T.GRASS, T.MEADOW, T.SAND));
+    put('rock', kx - 12, ky - 5, { seed: 2 }, is(T.GRASS, T.MEADOW, T.SAND));
+  }
+  const kshore = ring(kx, ky, 14, (x, y) => land(m.get(x, y)) && !pierSet.has(x + ',' + y) && !pierSet.has(x + ',' + (y - 1)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => isWaterT(m.get(x + a, y + b))));
   spread(kshore, 6).forEach(([x, y], i) => tree(x, y, ['green', 'ipe-rosa', 'green', 'ipe-amarelo', 'green', 'sakura'][i]));
   const katoObjs = [put('bench', kx, ky + 9, {}), put('plaque', kx - 3, ky + 9, { id: 'pl_kato' }), put('busstop', kx + 3, ky + 11, { stop: 'kato' })].filter(Boolean);
 

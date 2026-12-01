@@ -629,16 +629,22 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
 .pm-tab.active { opacity: 1; background: var(--amarelo); color: var(--azul-escuro); }
 .pm-close { margin-left: auto; }
 .pm-hint { color: #cbd5e1; font-size: max(7px, 0.95cqw); margin: 0; }
-.pm-map { position: relative; width: 100%; aspect-ratio: var(--map-ratio, 1); max-width: calc(42cqw * var(--map-ratio, 1)); margin: 0 auto; border: 0.3cqw solid var(--amarelo); background: #0b1d3a; }
+#place-modal .place-panel { height: 96%; overflow: hidden; }
+/* o mapa ocupa a altura que sobra no painel, sem rolagem */
+.pm-map-wrap { flex: 1 1 0; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: center; }
+.pm-map { position: relative; height: 100%; aspect-ratio: var(--map-ratio, 1); max-width: 100%; box-sizing: border-box; border: 0.3cqw solid var(--amarelo); background: #0b1d3a; }
 .pm-map img { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 .pm-markers { position: absolute; inset: 0; }
-.pm-marker { position: absolute; transform: translate(-50%, -50%); background: none; border: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 0.2cqw; cursor: pointer; }
-.pm-dot { width: 1.4cqw; height: 1.4cqw; min-width: 8px; min-height: 8px; border-radius: 50%; background: var(--amarelo); border: 0.25cqw solid var(--azul-escuro); box-shadow: 0 0 0 0.15cqw #fff; }
-.pm-label { background: rgba(0, 30, 70, 0.85); color: #fff; font-size: max(6px, 0.8cqw); padding: 0.15cqw 0.4cqw; white-space: nowrap; border-radius: 0.2cqw; }
+.pm-marker { position: absolute; transform: translate(-50%, -50%); background: none; border: none; padding: 0; display: block; cursor: pointer; line-height: 0; }
+.pm-dot { display: block; width: 1.1cqw; height: 1.1cqw; min-width: 7px; min-height: 7px; box-sizing: border-box; border-radius: 50%; background: var(--amarelo); border: 0.25cqw solid var(--azul-escuro); box-shadow: 0 0 0 0.15cqw #fff; }
+.pm-label { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 2px; line-height: 1.3; background: rgba(0, 30, 70, 0.88); color: #fff; font-size: max(6px, 0.8cqw); padding: 0.15cqw 0.4cqw; white-space: nowrap; border-radius: 0.2cqw; pointer-events: none; }
+.pm-label.pos-t { top: auto; bottom: 100%; margin: 0 0 2px; }
+.pm-label.pos-r { left: 100%; top: 50%; transform: translateY(-50%); margin: 0 0 0 3px; }
+.pm-label.pos-l { left: auto; right: 100%; top: 50%; transform: translateY(-50%); margin: 0 3px 0 0; }
 .pm-marker:hover .pm-dot, .pm-marker:focus .pm-dot { background: #fff; transform: scale(1.3); }
 .pm-marker.unknown .pm-dot { background: #94a3b8; }
 .pm-me { position: absolute; width: 1.2cqw; height: 1.2cqw; min-width: 7px; min-height: 7px; transform: translate(-50%, -50%); background: #e11d48; border: 0.2cqw solid #fff; animation: twinkle 0.6s infinite alternate; pointer-events: none; }
-.pm-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(17cqw, 1fr)); gap: 1.2cqw; width: 100%; overflow-y: auto; max-height: 44cqw; padding: 0.4cqw; }
+.pm-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(17cqw, 1fr)); gap: 1.2cqw; width: 100%; overflow-y: auto; flex: 1 1 0; min-height: 0; padding: 0.4cqw; }
 .pm-card { display: flex; flex-direction: column; background: #0f2042; border: 0.25cqw solid var(--amarelo); padding: 0; cursor: pointer; text-align: left; transition: transform 0.12s; }
 .pm-card:hover, .pm-card:focus { transform: translateY(-0.3cqw); border-color: #fff; }
 .pm-photo { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
@@ -647,7 +653,7 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
 .pm-go { color: var(--amarelo-claro); font-size: max(6px, 0.8cqw); padding: 0 0.7cqw 0.6cqw; }
 
 .pm-label.off { display: none; }
-.pm-marker:hover .pm-label.off, .pm-marker:focus .pm-label.off { display: block; position: absolute; top: 100%; z-index: 2; }
+.pm-marker:hover .pm-label.off, .pm-marker:focus .pm-label.off { display: block; z-index: 2; }
 .pm-marker:hover, .pm-marker:focus { z-index: 3; }
 .pm-target .pm-dot { background: #e11d48; box-shadow: 0 0 0 0.2cqw #fff, 0 0 1.2cqw #e11d48; animation: twinkle 0.5s infinite alternate; }
 

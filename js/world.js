@@ -1027,7 +1027,9 @@ const World = (() => {
       if (!b) b = [o.x - 8, o.y - 10, 16, 10];
       const cx = Math.max(b[0], Math.min(fx, b[0] + b[2])), cy = Math.max(b[1], Math.min(fy, b[1] + b[3]));
       const d = Math.hypot(cx - fx, cy - fy);
-      if (d < bd) { bd = d; best = { obj: o, x: Math.max(b[0] + 6, Math.min(fx, b[0] + b[2] - 6)), y: b[1] - 6 }; }
+      // o balão fica ao lado da cabeça do jogador (do lado oposto ao objeto), e não no prédio,
+      // para não tapar letreiros, placas nem o próprio objeto
+      if (d < bd) { bd = d; best = { obj: o, x: pl.x, y: pl.y - 20, side: b[0] + b[2] / 2 > pl.x + 2 ? -1 : 1 }; }
     }
     return best;
   }
@@ -1186,6 +1188,62 @@ const World = (() => {
     g.drawImage(miniCanvas, Math.round((z.x0 + z.x1) / 2 - w / 2), Math.round((z.y0 + z.y1) / 2 - h / 2), w, h, 0, 0, w, h);
     return c.toDataURL();
   }
+  // Arruma os marcadores do mapa-múndi: afasta bolinhas empilhadas e acha, para cada nome,
+  // um lado livre (embaixo, em cima, à direita, à esquerda). Se nenhum lado serve, o nome
+  // fica escondido e aparece só ao passar o mouse/tocar.
+  function layoutMarkers(mk) {
+    const box = mk.getBoundingClientRect();
+    if (!box.width) return;
+    const marks = [...mk.querySelectorAll('.pm-marker')];
+    const dotR = (marks[0] && marks[0].querySelector('.pm-dot').getBoundingClientRect().width) || 8;
+    const pts = marks.map((b) => ({ b, x: parseFloat(b.style.left) / 100 * box.width, y: parseFloat(b.style.top) / 100 * box.height }));
+    // 1) bolinhas: separa as que se encostam (no máximo alguns pixels de deslocamento)
+    const minD = dotR + 3;
+    for (let it = 0; it < 20; it++) {
+      let moved = false;
+      for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+        const a = pts[i], c = pts[j];
+        let dx = c.x - a.x, dy = c.y - a.y;
+        let d = Math.hypot(dx, dy);
+        if (d >= minD) continue;
+        if (d < 0.01) { dx = 1; dy = 0.3; d = Math.hypot(dx, dy); }
+        const push = (minD - d) / 2;
+        a.x -= dx / d * push; a.y -= dy / d * push;
+        c.x += dx / d * push; c.y += dy / d * push;
+        moved = true;
+      }
+      if (!moved) break;
+    }
+    for (const p of pts) {
+      p.b.style.left = (p.x / box.width * 100).toFixed(2) + '%';
+      p.b.style.top = (p.y / box.height * 100).toFixed(2) + '%';
+    }
+    // 2) nomes: na ordem de importância, cada um procura um lado que não encoste em nada
+    const taken = pts.map((p) => ({ left: p.x - dotR / 2, right: p.x + dotR / 2, top: p.y - dotR / 2, bottom: p.y + dotR / 2 }));
+    // o marcador do jogador e o losango da missão também ocupam espaço
+    for (const e of mk.querySelectorAll('.pm-me, .pm-quest')) {
+      const q = e.getBoundingClientRect();
+      taken.push({ left: q.left - box.left, right: q.right - box.left, top: q.top - box.top, bottom: q.bottom - box.top });
+    }
+    const hit = (r, own) => r.left < 1 || r.top < 1 || r.right > box.width - 1 || r.bottom > box.height - 1 ||
+      taken.some((q) => q !== own && r.left < q.right + 3 && r.right > q.left - 3 && r.top < q.bottom + 2 && r.bottom > q.top - 2);
+    pts.forEach((p, i) => {
+      const l = p.b.querySelector('.pm-label');
+      l.classList.remove('off', 'pos-t', 'pos-r', 'pos-l');
+      const lr = l.getBoundingClientRect();
+      const w = lr.width, h = lr.height, g = dotR / 2 + 2;
+      const cands = [
+        ['', { left: p.x - w / 2, right: p.x + w / 2, top: p.y + g, bottom: p.y + g + h }],
+        ['pos-t', { left: p.x - w / 2, right: p.x + w / 2, top: p.y - g - h, bottom: p.y - g }],
+        ['pos-r', { left: p.x + g, right: p.x + g + w, top: p.y - h / 2, bottom: p.y + h / 2 }],
+        ['pos-l', { left: p.x - g - w, right: p.x - g, top: p.y - h / 2, bottom: p.y + h / 2 }],
+      ];
+      const ok = cands.find(([, r]) => !hit(r, taken[i]));
+      if (!ok) { l.classList.add('off'); return; }
+      if (ok[0]) l.classList.add(ok[0]);
+      taken.push(ok[1]);
+    });
+  }
   function renderPlaces() {
     if (!miniCanvas) buildMini();
     const list = placeZones();
@@ -1204,20 +1262,7 @@ const World = (() => {
       b.addEventListener('click', (e) => { e.stopPropagation(); teleportZone(z); });
       mk.appendChild(b);
     }
-    // nomes sem amontoar: na ordem de importância, um nome só aparece se não encostar em outro já mostrado
-    requestAnimationFrame(() => {
-      const shown = [];
-      // os pontos (bolinhas) também contam como ocupados, para nenhum nome cobrir outro marcador
-      for (const b of mk.querySelectorAll('.pm-dot')) shown.push(b.getBoundingClientRect());
-      for (const b of mk.querySelectorAll('.pm-marker')) {
-        const l = b.querySelector('.pm-label');
-        l.classList.remove('off');
-        const r = l.getBoundingClientRect();
-        const own = b.querySelector('.pm-dot').getBoundingClientRect();
-        if (shown.some((q) => q !== own && !(q.left === own.left && q.top === own.top) && r.left < q.right + 3 && r.right > q.left - 3 && r.top < q.bottom + 2 && r.bottom > q.top - 2)) l.classList.add('off');
-        else shown.push(r);
-      }
-    });
+    requestAnimationFrame(() => layoutMarkers(mk));
     const qt = questTarget(S.track);
     if (qt) {
       const qm = document.createElement('div');
@@ -1245,7 +1290,7 @@ const World = (() => {
     }
     $('pm-tab-map').classList.toggle('active', placeTab === 'map');
     $('pm-tab-list').classList.toggle('active', placeTab === 'list');
-    $('pm-map').classList.toggle('hidden', placeTab !== 'map');
+    $('pm-map-wrap').classList.toggle('hidden', placeTab !== 'map');
     ul.classList.toggle('hidden', placeTab !== 'list');
   }
   function openMap(tab) {
@@ -1426,10 +1471,17 @@ const World = (() => {
       const verb = prompt.npc ? t('w_talk_verb') : t('w_use_verb');
       const txt = `${label} ${verb}`;
       const w = pixelTextWidth(txt) + 8;
-      const bx = Math.round(prompt.x), by = Math.round(prompt.y - 6 + Math.sin(frame * 0.15) * 1.5);
+      // se a estrela da missão estiver em cima do mesmo morador, o balão sobe para não cobrir a estrela
+      const qtp = prompt.npc && questTarget(S.track);
+      const lift = qtp && Math.abs(qtp.x - prompt.x) < 12 && Math.abs(qtp.y - 30 - prompt.y) < 20 ? 14 : 0;
+      const side = prompt.side || 0;
+      const bx = Math.round(prompt.x + side * (w / 2 + 9)), by = Math.round(prompt.y - 6 - lift + Math.sin(frame * 0.15) * 1.5);
       ctx.fillStyle = '#002a5c'; ctx.fillRect(bx - w / 2, by - 10, w, 11);
       ctx.fillStyle = '#f5b301'; ctx.fillRect(bx - w / 2, by - 10, w, 1); ctx.fillRect(bx - w / 2, by, w, 1);
-      ctx.fillStyle = '#002a5c'; ctx.fillRect(bx - 1, by + 1, 3, 2);
+      ctx.fillStyle = '#002a5c';
+      if (side > 0) { ctx.fillRect(bx - w / 2 - 2, by - 6, 2, 3); ctx.fillRect(bx - w / 2 - 3, by - 5, 1, 1); }       // setinha apontando para o jogador
+      else if (side < 0) { ctx.fillRect(bx + w / 2, by - 6, 2, 3); ctx.fillRect(bx + w / 2 + 2, by - 5, 1, 1); }
+      else ctx.fillRect(bx - 1, by + 1, 3, 2);
       ctx.fillStyle = '#f5b301'; ctx.fillRect(bx - w / 2 + 2, by - 8, pixelTextWidth(label) + 3, 7);
       drawPixelText(ctx, label, bx - w / 2 + 3, by - 7, '#002a5c');
       drawPixelText(ctx, verb, bx - w / 2 + 6 + pixelTextWidth(label), by - 7, '#ffffff');
@@ -1598,6 +1650,7 @@ const World = (() => {
   $('btn-places').addEventListener('click', () => { if (state === 'world') openMap('list'); else if (state === 'worldmap') closeMap(); });
   $('pm-tab-map').addEventListener('click', () => { placeTab = 'map'; renderPlaces(); });
   $('pm-tab-list').addEventListener('click', () => { placeTab = 'list'; renderPlaces(); });
+  window.addEventListener('resize', () => { if (state === 'worldmap' && placeTab === 'map') renderPlaces(); });
   $('pm-close').addEventListener('click', () => closeMap());
   $('qb-close').addEventListener('click', () => closeBoard());
   $('btn-quests').addEventListener('click', () => { if (state === 'world') showBoard(); else if (!$('quest-modal').classList.contains('hidden')) closeBoard(); });
