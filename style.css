@@ -607,18 +607,16 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
 .world-talk .dialogue-text { min-height: 4.2cqw; }
 .dialogue-medallion.hidden { display: none; }
 
-.world-controls .wdpad {
-  display: grid;
-  grid-template-columns: repeat(3, calc(var(--ctrl-size) * 0.78));
-  grid-template-rows: repeat(3, calc(var(--ctrl-size) * 0.78));
-  gap: calc(var(--ctrl-size) * 0.04);
+.world-controls .wjoy {
+  width: calc(var(--ctrl-size) * 1.9);
+  height: calc(var(--ctrl-size) * 1.9);
   pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
-.world-controls .wdpad .touch-btn { width: 100%; height: 100%; border-radius: 22%; }
-.world-controls .wd-up { grid-column: 2; grid-row: 1; }
-.world-controls .wd-left { grid-column: 1; grid-row: 2; }
-.world-controls .wd-right { grid-column: 3; grid-row: 2; }
-.world-controls .wd-down { grid-column: 2; grid-row: 3; }
+.world-controls .wjoy canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 0.3em 0 rgba(0, 0, 0, 0.4)); }
 .world-controls .touch-btn .lucide { width: 55%; height: 55%; }
 .world-controls .mobile-actions { align-items: flex-end; }
 #wbtn-run { width: calc(var(--ctrl-size) * 0.8); height: calc(var(--ctrl-size) * 0.8); }

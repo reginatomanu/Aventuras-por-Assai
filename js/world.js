@@ -1602,10 +1602,9 @@ const World = (() => {
   $('qb-close').addEventListener('click', () => closeBoard());
   $('btn-quests').addEventListener('click', () => { if (state === 'world') showBoard(); else if (!$('quest-modal').classList.contains('hidden')) closeBoard(); });
   $('btn-wpause').addEventListener('click', () => togglePause());
-  bindTouch($('wbtn-up'), 'ArrowUp');
-  bindTouch($('wbtn-down'), 'ArrowDown');
-  bindTouch($('wbtn-left'), 'ArrowLeft');
-  bindTouch($('wbtn-right'), 'ArrowRight');
+  // joystick de toque: cada direção ligada vira a tecla de seta correspondente
+  const JOY_KEY = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+  const joystick = createJoystick($('wjoy'), (dir, on) => { keys[JOY_KEY[dir]] = on; });
   bindTouch($('wbtn-act'), 'KeyE');
   $('wbtn-run').addEventListener('pointerdown', (e) => { e.preventDefault(); runToggle = !runToggle; $('wbtn-run').classList.toggle('pressed', runToggle); });
 
