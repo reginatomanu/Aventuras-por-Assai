@@ -236,7 +236,11 @@ $('btn-fullscreen').addEventListener('click', () => {
   } else if (document.exitFullscreen) document.exitFullscreen();
 });
 
-const isTouchDevice = () => 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+// Telas de toque, ponteiro "grosso" ou janela estreita (celular, simulação do navegador) mostram os controles.
+const isTouchDevice = () =>
+  'ontouchstart' in window || navigator.maxTouchPoints > 0 ||
+  (window.matchMedia && (matchMedia('(pointer: coarse)').matches || matchMedia('(hover: none)').matches || matchMedia('(max-width: 900px)').matches));
+window.addEventListener('resize', () => updateMobileControls());
 function updateMobileControls() {
   const touchOn = settings.touch === 'always' || (settings.touch === 'auto' && isTouchDevice());
   const show = touchOn && state === 'playing';

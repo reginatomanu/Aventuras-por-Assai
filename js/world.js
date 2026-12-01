@@ -38,6 +38,10 @@ const World = (() => {
   const CANOPY = { tree: [1, 2], palm: [1, 2], bush: [0, 1] };
   function addObj(k, tx, ty, props = {}) {
     const kind = WORLD_KINDS[k];
+    if (CANOPY[k]) {   // árvore, palmeira e arbusto nunca nascem na mata, na estrada, na água ou no barranco
+      const tt = mget(tx, ty);
+      if (WT_SOLID.has(tt) || isRoadT(tt)) return null;
+    }
     if (CANOPY[k] && reserved) {
       const [rx, ry] = CANOPY[k];
       for (let y = ty - ry; y <= ty; y++) for (let x = tx - rx; x <= tx + rx; x++) if (inb(x, y) && reserved[y * MW + x]) return null;
@@ -150,7 +154,7 @@ const World = (() => {
     const home = objects.find((o) => o.id === 'home');
     return {
       v: 1, x: home ? home.x + home.pw / 2 : 92 * TILE, y: home ? home.y + 10 : 64 * TILE, dir: 0, day: 1, min: DAY_START + 30,
-      hearts: 0, score: 0, missions: {}, inv: {}, flags: {}, found: {}, bonus: {}, trash: [], watered: {}, ipeDay: null, stages: {},
+      hearts: 0, score: 0, flags: {}, found: {}, bonus: {}, watered: {}, stages: {},
       q: {}, track: null, got: {},
     };
   }
@@ -206,11 +210,10 @@ const World = (() => {
   }
 
   function applyFlags() {
-    const gate = objects.find((o) => o.id === 'gate');
-    if (gate) { gate.open = !!S.flags.gateOpen; gate.boxC = undefined; }
     for (const o of objects) if (o.k === 'item') o.gone = true;
     objects.splice(0, objects.length, ...objects.filter((o) => o.k !== 'item'));
     S.q = S.q || {}; S.got = S.got || {};
+    autoStartQuests(true);   // saves antigos que já passaram da missão anterior
     for (const q of QUESTS) { const st = S.q[q.id]; if (st && !st.done) spawnStepItems(q, st.step); }
     if (!S.track) S.track = nextMainId();
     const kiy = npcById('kiyoko');
@@ -261,6 +264,14 @@ const World = (() => {
     return q ? q.id : null;
   }
   function curStep(q) { const st = S.q[q.id]; return st && !st.done ? q.steps[st.step] : (!st ? q.steps[0] : null); }
+  // Missões cujo primeiro passo não é uma conversa (ex.: "volte à praça") começam sozinhas assim que ficam disponíveis
+  function autoStartQuests(quiet) {
+    for (const q of QUESTS) {
+      if (!qAvailable(q) || (q.steps[0] && q.steps[0].talk)) continue;
+      if (quiet) { S.q[q.id] = { step: 0, done: false }; if (!S.track || !qById(S.track) || (S.q[S.track] && S.q[S.track].done)) S.track = q.id; }
+      else startQuest(q);
+    }
+  }
   function startQuest(q) {
     S.q[q.id] = { step: 0, done: false };
     S.track = q.id;
@@ -321,6 +332,7 @@ const World = (() => {
     Audio8.sfx.achievement();
     toast(`${lucideSvg('heart')} <b>${t('w_q_done')}</b> ${q.title}`);
     if (S.track === q.id) S.track = nextMainId();
+    autoStartQuests(false);
     save(); updateHud(true);
     const nx = qById(S.track);
     if (nx && !q.bonus) setTimeout(() => tutiSays(t('w_tuti_next', { q: nx.title })), 1400);
@@ -461,37 +473,14 @@ const World = (() => {
     save();
   }
 
-  function spawnTrash(restore) {
-    WORLD_TRASH.forEach(([x, y], i) => {
-      if (S.trash.includes(i)) return;
-      addObj('item', x, y, { item: 'lixo', id: 'lixo' + i, idx: i, var: i % 3 });
-    });
-    if (!restore) save();
-  }
-
+  // API que os diálogos (WORLD_TALK em world-data.js) usam
   const api = {
     get isJose() { return selectedCharacter === 'male'; },
     get hearts() { return S.hearts || 0; },
     get day() { return S.day; },
     say: (lines, opts) => say(lines, opts),
-    m: (id) => S.missions[id] || 0,
-    setM: (id, v) => {
-      S.missions[id] = v;
-      if (id === 'chapeu' && v === 1 && !S.inv.chapeu && !objects.some((o) => o.id === 'chapeu')) addObj('item', WORLD_SPOTS.chapeu[0], WORLD_SPOTS.chapeu[1], { item: 'chapeu', id: 'chapeu' });
-      save(); updateHud(true);
-    },
-    has: (item) => (S.inv[item] || 0) > 0 || (item in S.inv && S.inv[item] === 0 && item === 'regador'),
-    give: (item, n = 1) => { S.inv[item] = (S.inv[item] || 0) + n; updateHud(true); },
-    take: (item, n = 1) => { S.inv[item] = Math.max(0, (S.inv[item] || 0) - n); if (!S.inv[item]) delete S.inv[item]; updateHud(true); },
-    flag: (k) => !!S.flags[k],
-    setFlag: (k, v = true) => { S.flags[k] = v; },
-    pick: (arr) => arr[(S.day + (talkNpc ? talkNpc.id.length : 0)) % arr.length],
     heart,
     bonus: (k, n) => { if (S.bonus[k]) return; S.bonus[k] = 1; score += n; toast(`${lucideSvg('star')} ${t('w_duo_bonus')} +${n}`); },
-    spawnTrash: () => spawnTrash(false),
-    trashLeft: () => WORLD_TRASH.length - S.trash.length,
-    wateredCount: () => Object.keys(S.watered).length,
-    follow: (id) => { const n = npcs.find((x) => x.id === id); if (n) { n.follow = true; trail = []; } },
     stageStars: (id) => S.stages[id] || 0,
     isGuiding: () => { const n = npcs.find((x) => x.id === 'tuti'); return !!(n && n.guiding); },
     guideToggle: () => {
@@ -524,7 +513,6 @@ const World = (() => {
         if (arrivalLine && tuti) { talkNpc = tuti; say(arrivalLine); }
       });
     },
-    openGate: () => { S.flags.gateOpen = true; const g = objects.find((o) => o.id === 'gate'); if (g) { g.open = true; g.boxC = undefined; } Audio8.sfx.secret(); save(); },
     chapters: () => showChapters(),
     questTip: () => {
       const q = qById(S.track) || qById(nextMainId());
@@ -756,8 +744,7 @@ const World = (() => {
       case 'read': sayPlaque(o.id); break;
       case 'fountain':
         if (questUse(o)) break;
-        if (false) { S.inv.regador = 3; Audio8.sfx.coin(); burstW(o.x, o.y - 14, 10, ['#93c5fd', '#e0f2fe']); say(t('w_fill_can'), { speaker: '', portrait: '' }); updateHud(true); }
-        else say(t('w_fountain'), { speaker: t('w_fountain_title'), portrait: '' });
+        say(t('w_fountain'), { speaker: t('w_fountain_title'), portrait: '' });
         break;
       case 'plant': {
         if (S.watered[o.id]) { say(t('w_plant_ok'), { speaker: '', portrait: '' }); break; }
@@ -784,21 +771,6 @@ const World = (() => {
         say([t('w_portal', { name: t(key) }) + best], { speaker: `${t('stage_word')} ${STAGES[o.stage].code}`, portrait: '', choices: [[t('w_portal_go'), () => enterStage(o.stage)], [t('w_portal_no'), null]] });
         break;
       }
-      case 'plantspot':
-        if (S.flags.ipePlanted) { say(t('w_ipe_growing', { d: Math.max(0, 3 - (S.day - S.ipeDay)) }), { speaker: '', portrait: '' }); break; }
-        if (false) {
-          delete S.inv.muda; S.flags.ipePlanted = true; S.ipeDay = S.day; S.missions.ipe = 3; Audio8.sfx.coin(); burstW(o.x, o.y - 6, 14, ['#86efac', '#fde047']);
-          heart('ipe'); say(t('w_ipe_planted'), { speaker: '', portrait: '' });
-        } else say(t('w_plantspot'), { speaker: '', portrait: '' });
-        break;
-      case 'hammock':
-        if (S.min < 20 * 60) { fadeTo(() => { S.min = Math.min(DAY_END - 30, S.min + 120); }); toast(t('w_hammock')); }
-        else say(t('w_hammock_late'), { speaker: '', portrait: '' });
-        break;
-      case 'gate':
-        if (o.open) break;
-        say(t('w_gate'), { speaker: '', portrait: '' });
-        break;
       default:
         if (questUse(o)) break;
         if (o.id === 'matriz') sayPlaque('pl_matriz');
@@ -1114,7 +1086,6 @@ const World = (() => {
   function updateTime() {
     S.min += MIN_PER_FRAME;
     if (S.min >= DAY_END) { S.min = DAY_END; sleep(true); return; }
-    if (S.flags.ipePlanted) S.ipeStage = Math.min(2, S.day - S.ipeDay);
     if (frame % 120 === 0) music();
   }
 
@@ -1386,7 +1357,7 @@ const World = (() => {
 
   function env() {
     const h = S.min / 60;
-    return { night: h >= 18.5 || h < 6.5, frame, ipeStage: S.flags.ipePlanted ? Math.min(2, S.day - S.ipeDay) : -1, watered: S.watered };
+    return { night: h >= 18.5 || h < 6.5, frame, watered: S.watered };
   }
 
   function darkness() {
@@ -1645,6 +1616,8 @@ const World = (() => {
     teleport(tx, ty, hour) { if (!pl) return; pl.x = tx * TILE + 8; pl.y = (ty + 1) * TILE - 2; if (hour != null) S.min = hour * 60; snapCam(); music(); },
     // Coloca o jogador logo acima de um morador, virado para ele (teste)
     pos() { return pl ? { x: pl.x / TILE, y: pl.y / TILE } : null; },
+    // Ferramenta de teste: acesso de leitura aos dados do mapa montado (auditoria de colisões e caminhos)
+    debug() { build(); return { map, reserved, objects, zones, npcs, MW, MH }; },
     target() { return S ? questTarget(S.track) : null; },
     meet(id) { const n = npcs.find((x) => x.id === id); if (!n || !pl) return false; pl.x = n.x; pl.y = n.y - 12; pl.dir = 0; n.wait = 600; n.target = null; snapCam(); return true; },
   };

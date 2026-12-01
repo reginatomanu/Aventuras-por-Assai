@@ -1028,15 +1028,6 @@ const WORLD_KINDS = {
     box: (o) => [o.x - 3, o.y - 3, 6, 3],
     draw: (g, o) => { wr(g, '#2f7d4a', o.x - 2, o.y - 16, 4, 16); wr(g, '#4aa36a', o.x - 1, o.y - 16, 1, 15); wr(g, '#2f7d4a', o.x - 6, o.y - 11, 3, 2); wr(g, '#2f7d4a', o.x - 6, o.y - 14, 2, 4); wr(g, '#2f7d4a', o.x + 3, o.y - 9, 3, 2); wr(g, '#2f7d4a', o.x + 4, o.y - 12, 2, 4); wr(g, '#f472b6', o.x - 1, o.y - 18, 2, 2); },
   },
-  hammock: {
-    box: (o) => [o.x - 14, o.y - 4, 28, 4],
-    draw: (g, o) => {
-      const { x, y } = o;
-      wr(g, '#5b3a1f', x - 14, y - 18, 2, 18); wr(g, '#5b3a1f', x + 12, y - 18, 2, 18);
-      for (let i = 0; i <= 24; i++) { const sag = Math.round(Math.sin((i / 24) * Math.PI) * 5); wr(g, ['#e11d48', '#f59e0b', '#16a34a', '#2563eb'][Math.floor(i / 6) % 4], x - 12 + i, y - 15 + sag, 1, 3); }
-    },
-    act: 'hammock',
-  },
   fence: {
     init: (o) => { o.pw = (o.w || 1) * TILE; o.x = o.tx * TILE; },
     box: (o) => [o.x, o.y - 4, o.pw, 4],
@@ -1044,14 +1035,6 @@ const WORLD_KINDS = {
       wr(g, '#7a4f2a', o.x, o.y - 9, o.pw, 2); wr(g, '#7a4f2a', o.x, o.y - 5, o.pw, 2);
       for (let c = 1; c < o.pw; c += 8) { wr(g, '#5b3a1f', o.x + c, o.y - 11, 2, 11); }
     },
-  },
-  gate: { // tronco caído que fecha a trilha da Mata do Tibagi
-    box: (o) => (o.open ? null : [o.x - 10, o.y - 32, 20, 32]),
-    draw: (g, o) => {
-      if (o.open) { wr(g, '#5e3720', o.x - 14, o.y - 30, 8, 6); wr(g, '#7a492b', o.x - 14, o.y - 30, 8, 2); return; }
-      for (let i = 0; i < 3; i++) { wr(g, '#5e3720', o.x - 10, o.y - 30 + i * 10, 20, 8); wr(g, '#7a492b', o.x - 10, o.y - 30 + i * 10, 20, 2); pxCircle(g, o.x + 9, o.y - 26 + i * 10, 3, '#c8a27a'); pxCircle(g, o.x + 9, o.y - 26 + i * 10, 1, '#8a6a4a'); }
-    },
-    act: 'gate',
   },
   // Parquinho do Parque Ikeda (fotos 28 e 29): torre-foguete amarela com cone vermelho, escorregadores
   // azul e amarelo, tubo laranja e gangorras.
@@ -1165,26 +1148,6 @@ const WORLD_KINDS = {
     act: 'portal',
     lights: (o) => [{ x: o.x, y: o.y - 20, r: 26 }],
   },
-  plantspot: { // canteiro para plantar o ipê
-    flat: true,
-    box: null,
-    draw: (g, o, env) => {
-      const st = env.ipeStage;
-      wr(g, '#7a3a22', o.x - 7, o.y - 7, 14, 6); wr(g, '#9c4a2c', o.x - 6, o.y - 7, 12, 1);
-      if (st < 0 && Math.floor(env.frame / 30) % 2) { wr(g, '#ffd84d', o.x - 1, o.y - 14, 2, 4); }
-    },
-    act: 'plantspot',
-  },
-  ipe: { // ipê plantado pelo jogador (cresce em 3 dias)
-    box: (o) => [o.x - 3, o.y - 3, 6, 3],
-    draw: (g, o, env) => {
-      const st = env.ipeStage;
-      if (st < 0) return;
-      if (st === 0) { wr(g, '#4caf50', o.x, o.y - 8, 1, 6); wr(g, '#7cd35a', o.x - 2, o.y - 9, 2, 2); wr(g, '#7cd35a', o.x + 1, o.y - 10, 2, 2); return; }
-      if (st === 1) { wr(g, '#5e3720', o.x - 1, o.y - 14, 2, 12); pxCircle(g, o.x, o.y - 18, 6, '#d69000'); pxCircle(g, o.x - 1, o.y - 19, 4, '#f5b800'); wr(g, '#ffe36e', o.x - 3, o.y - 21, 2, 1); return; }
-      drawTree(g, o.x, o.y, 'ipe-amarelo');
-    },
-  },
   plant: { // plantas do jardim do templo (regar)
     box: (o) => [o.x - 4, o.y - 3, 8, 3],
     draw: (g, o, env) => {
@@ -1210,8 +1173,6 @@ const WORLD_KINDS = {
         if (v === 0) { wr(g, '#d1d5db', x - 2, y - 7, 4, 7); wr(g, '#dc2626', x - 2, y - 5, 4, 2); }
         else if (v === 1) { wr(g, '#86efac', x - 1, y - 8, 3, 8); wr(g, '#16a34a', x - 1, y - 9, 3, 1); }
         else { pxCircle(g, x, y - 4, 3, '#f1f5f9'); wr(g, '#cbd5e1', x - 1, y - 4, 3, 1); }
-      } else if (o.item === 'chapeu') {
-        pxEllipse(g, x, y - 3, 7, 2, '#e2b84a'); pxEllipse(g, x, y - 5, 4, 2, '#f0cf6a'); wr(g, '#b91c1c', x - 4, y - 4, 8, 1);
       } else if (o.item === 'gato') {
         // gatinho sentado, com o rabo balançando (4 cores diferentes)
         const fur = ['#f59e0b', '#9ca3af', '#f8fafc', '#44403c'][o.var % 4 || (o.idx || 0) % 4];
@@ -1227,8 +1188,6 @@ const WORLD_KINDS = {
         // engrenagem dourada
         pxCircle(g, x, y - 5, 4, '#ca8a04'); pxCircle(g, x, y - 5, 3, '#facc15'); pxCircle(g, x, y - 5, 1, '#78350f');
         for (const [dx, dy] of [[0, -5], [0, 5], [-5, 0], [5, 0]]) wr(g, '#ca8a04', x + dx - 1, y - 5 + dy - 1, 2, 2);
-      } else if (o.item === 'muda') {
-        wr(g, '#b45309', x - 3, y - 5, 6, 5); wr(g, '#4caf50', x, y - 11, 1, 6); wr(g, '#7cd35a', x - 2, y - 12, 2, 2); wr(g, '#7cd35a', x + 1, y - 13, 2, 2);
       }
       if (Math.floor(env.frame / 20) % 3 === 0) wr(g, '#ffffff', x + 3, y - 9, 1, 1);
     },

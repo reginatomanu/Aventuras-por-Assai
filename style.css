@@ -148,9 +148,9 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
 
 #hud {
   position: absolute;
-  top: 1cqw;
-  left: 1.2cqw;
-  right: 1.2cqw;
+  top: max(1cqw, 9px);
+  left: max(1.2cqw, 32px);   /* longe das quinas douradas da moldura */
+  right: max(1.2cqw, 32px);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -566,9 +566,9 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
 /* ---------- Mapa aberto ---------- */
 #world-hud {
   position: absolute;
-  top: 1cqw;
-  left: 1.2cqw;
-  right: 1.2cqw;
+  top: max(1cqw, 9px);
+  left: max(1.2cqw, 32px);   /* longe das quinas douradas da moldura */
+  right: max(1.2cqw, 32px);
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -584,6 +584,22 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
 .wh-task { max-width: 22em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fde68a; }
 .wh-place { max-width: 15em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #wh-clock { font-size: 1.25em; color: #fff; }
+
+/* HUD em telas estreitas: quebra em duas linhas em vez de sair da tela */
+#hud .hud-group, #world-hud .hud-group { min-width: 0; max-width: 100%; }
+@container (max-width: 760px) {
+  #hud, #world-hud { flex-wrap: wrap; row-gap: 0.6cqw; gap: 0.6cqw; justify-content: flex-start; }
+  #hud .hud-group, #world-hud .hud-group { gap: 0.8em; padding: 0.35em 0.6em; flex: 0 1 auto; }
+  #world-hud .hud-group:last-child, #hud .hud-group:last-child { margin-left: auto; }
+  .wh-task { max-width: 9em; }
+  .wh-place { max-width: 7em; }
+  #hud .hud-item .hud-label, #world-hud .hud-item .hud-label { font-size: 0.62em; }
+  .hud-hearts svg { width: 1.4em; height: 1.4em; }
+}
+@container (max-width: 480px) {
+  #world-hud .wh-task-item { display: none; }
+  #world-hud .wh-place { max-width: 5em; }
+}
 
 .dialogue-choices { display: flex; flex-wrap: wrap; gap: 0.7cqw; justify-content: flex-end; }
 .dialogue-choices .choice-btn { font-size: max(8px, 0.95cqw); }

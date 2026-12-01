@@ -38,6 +38,22 @@ function buildAssaiMap(m) {
   };
   const put = (k, x, y, props = {}, ok) => { const [xx, yy] = near(x, y, ok); return m.obj(k, xx, yy, props); };
   const tree = (x, y, type, ok) => put('tree', x, y, { type }, ok);
+  // Casa de sítio: o terreno inteiro sob a casa (3 fileiras de fundo) precisa ser gramado livre, sem mata, estrada ou árvore
+  const farm = (x, y, w, roof) => {
+    const fits = (cx, cy) => {
+      const x0 = Math.floor((cx * 16 + 8 - w * 16 / 2) / 16), x1 = Math.floor((cx * 16 + 8 + w * 16 / 2 - 1) / 16);
+      for (let yy = cy - 3; yy <= cy; yy++) for (let xx = x0; xx <= x1; xx++) {
+        const t = m.get(xx, yy);
+        if (!m.isFree(xx, yy) || (yy >= cy - 2 && t !== T.GRASS && t !== T.MEADOW)) return false;
+      }
+      return true;
+    };
+    for (let d = 0; d <= 16; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== d || !fits(x + dx, y + dy)) continue;
+      return m.obj('farmhouse', x + dx, y + dy, { w, roof });
+    }
+    return null;   // sem lugar bom por perto: melhor sem casa do que casa em cima da mata
+  };
   const sidewalk = is(T.SIDEWALK, T.PLAZA);
   const zone = (id, name, cx, cy, rx, ry, opts) => m.zone(id, name, cx - rx, cy - ry, cx + rx, cy + ry, opts);
   // tiles de um tipo num raio (para enfeitar parques e margens de lago)
@@ -64,7 +80,8 @@ function buildAssaiMap(m) {
   put('fountain', px, py, {}, is(T.PLAZA));
   put('board', px - 3, py + 2, { id: 'board' }, is(T.PLAZA));
   put('totem', px + 3, py + 2, { id: 'totem' }, is(T.PLAZA));
-  put('plaque', cx + 5, cy + 2, { id: 'pl_matriz' }, is(T.PLAZA));
+  // placa na frente da igreja (lado da entrada, ao sul), onde dá para chegar de qualquer lado
+  put('plaque', cx + 3, cy + 4, { id: 'pl_matriz' }, is(T.PLAZA, T.GRASS, T.MEADOW));
   for (const [x, y] of [[px - 5, py - 4], [px + 5, py - 4], [px - 5, py + 4], [px + 5, py + 4], [px - 2, py - 5], [px + 2, py + 5]]) put('palm', x, y, {}, is(T.MEADOW));
   for (const [x, y] of [[px - 2, py + 2], [px + 2, py - 2], [px - 4, py], [px + 4, py]]) put('bench', x, y, {}, is(T.PLAZA));
   put('busstop', px + 9, py + 1, { stop: 'praca' }, sidewalk);
@@ -143,15 +160,17 @@ function buildAssaiMap(m) {
   for (const side of [-1, 1]) {
     let y = WORLD_AV_ROWS.length ? WORLD_AV_ROWS[0][0] : 0;
     const yEnd = WORLD_AV_ROWS.length ? WORLD_AV_ROWS[WORLD_AV_ROWS.length - 1][0] : -1;
+    let nextTop = -1;   // primeira fileira livre para o topo da próxima loja (deixa 1 fileira de respiro: o telhado é desenhado 4px acima)
     while (y <= yEnd) {
       const r = rowsBy.get(y);
       if (!r) { y++; continue; }
       const h = 3 + (shopN % 2), w = 4;
       const x0 = side < 0 ? r[0] - 1 - w : r[1] + 2;        // encostada na calçada da avenida
-      if (freeRect(x0, y - h + 1, x0 + w - 1, y)) {
+      if (y - h + 1 >= nextTop && freeRect(x0, y - h + 1, x0 + w - 1, y)) {
         m.obj('shopside', x0, y, { w, h, face: side < 0 ? 'e' : 'w', seed: shopOrder[shopN % shopOrder.length] + (side > 0 ? 3 : 0) });
         shopN++;
-        y += h + 1;
+        nextTop = y + 2;
+        y += 2;
       } else y++;
     }
   }
@@ -189,8 +208,6 @@ function buildAssaiMap(m) {
   put('schoolbus', vx - 9, vy + 7, {}, is(T.PLAZA));
   for (const [fx2, cols] of [[vx - 12, ['#16a34a', '#f5b301']], [vx - 13, ['#0b4ea2', '#16a34a']], [vx - 14, ['#0055a4', '#f5b301']]]) put('flag', fx2, vy + 2, { colors: cols }, is(T.PLAZA, T.MEADOW));
   put('plaque', vx - 4, vy + 2, { id: 'pl_valedosol' }, is(T.PLAZA));
-  const spot = near(vx - 14, vy - 1, is(T.MEADOW));
-  m.obj('plantspot', spot[0], spot[1], { id: 'plantspot' }); m.obj('ipe', spot[0], spot[1], { id: 'ipe' });
   put('busstop', vx, vy + 9, { stop: 'valedosol' }, sidewalk);
 
   // =================== Igreja Tenrikyo Três Barras ===================
@@ -204,16 +221,14 @@ function buildAssaiMap(m) {
   const [kx, ky] = P.kato;
   const kshore = ring(kx, ky, 14, (x, y) => land(m.get(x, y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => isWaterT(m.get(x + a, y + b))));
   spread(kshore, 6).forEach(([x, y], i) => tree(x, y, ['green', 'ipe-rosa', 'green', 'ipe-amarelo', 'green', 'sakura'][i]));
-  put('bench', kx, ky + 9, {}); put('plaque', kx - 3, ky + 9, { id: 'pl_kato' });
-  put('busstop', kx + 3, ky + 11, { stop: 'kato' });
-  WORLD_SPOTS.chapeu = near(kx - 9, ky + 3);
+  const katoObjs = [put('bench', kx, ky + 9, {}), put('plaque', kx - 3, ky + 9, { id: 'pl_kato' }), put('busstop', kx + 3, ky + 11, { stop: 'kato' })].filter(Boolean);
 
   // =================== Zona rural: sítios do roteiro de turismo ===================
 
   // Lavouras: algodão (fardos), cafezal e o trator
   const F = WORLD_FIELDS;
   if (F.algodao) { const [ax, ay] = F.algodao.at; put('bale', ax, ay); put('bale', ax + 2, ay); put('bale', ax + 1, ay - 1); put('tractor', ax + 6, ay + 2); }
-  if (F.cafe) { const [qx, qy] = F.cafe.at; put('farmhouse', qx + 3, qy + 9, { w: 4, roof: '#c2563a' }); }
+  if (F.cafe) { const [qx, qy] = F.cafe.at; farm(qx + 3, qy + 9, 4, '#c2563a'); }
   if (F.soja) { const [ox, oy] = F.soja.at; put('hay', ox, oy - 8); }
 
   // Templo Budista Nitirem Chu Jionim (borda noroeste)
@@ -240,8 +255,48 @@ function buildAssaiMap(m) {
   }
   WORLD_FARMS.forEach(([x, y], i) => {
     if (i % 2 || poiList.some(([px2, py2]) => Math.abs(px2 - x) < 16 && Math.abs(py2 - y) < 12)) return;
-    put('farmhouse', x, y, { w: 4 + (i % 3), roof: ['#b5502f', '#a8442f', '#7b8794', '#c2563a'][i % 4] }, is(T.GRASS, T.MEADOW));
+    farm(x, y, 4 + (i % 3), ['#b5502f', '#a8442f', '#7b8794', '#c2563a'][i % 4]);
   });
+
+  // =================== Trilha até a Lagoa Kato ===================
+  // A margem sul da lagoa fica cercada de mata. Se o ponto de ônibus, a placa ou o banco não tiverem caminho a pé
+  // até a cidade, abre uma trilha de terra (2 tiles de largura) pela mata até o primeiro chão alcançável.
+  {
+    const start = near(px, py + 3, is(T.PLAZA, T.SIDEWALK));
+    const key = (x, y) => y * 4096 + x;
+    const open = (x, y) => { const t = m.get(x, y); return !WT_SOLID.has(t) && m.isFree(x, y); };
+    const reach = new Set([key(start[0], start[1])]);
+    for (const q = [start]; q.length;) {
+      const [x, y] = q.pop();
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const X = x + a, Y = y + b;
+        if (!reach.has(key(X, Y)) && X >= 0 && Y >= 0 && X < WORLD_MW && Y < WORLD_MH && open(X, Y)) { reach.add(key(X, Y)); q.push([X, Y]); }
+      }
+    }
+    const touches = (o) => { for (let r = 1; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (reach.has(key(o.tx + dx, o.ty + dy))) return true; return false; };
+    for (const o of katoObjs) {
+      if (touches(o)) continue;
+      // busca em largura a partir do objeto, atravessando mata (mas não água, rio, barranco nem prédios)
+      const prev = new Map([[key(o.tx, o.ty), null]]);
+      let hit = null;
+      for (const q = [[o.tx, o.ty]]; q.length && !hit;) {
+        const [x, y] = q.shift();
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const X = x + a, Y = y + b, k = key(X, Y), t = m.get(X, Y);
+          if (prev.has(k) || X < 1 || Y < 1 || X >= WORLD_MW - 1 || Y >= WORLD_MH - 1) continue;
+          if (t === T.WATER || t === T.RIVER || t === T.CLIFF || !m.isFree(X, Y)) continue;
+          prev.set(k, key(x, y));
+          if (reach.has(k)) { hit = k; break; }
+          q.push([X, Y]);
+        }
+      }
+      for (let k = hit; k != null; k = prev.get(k)) {
+        const x = k % 4096, y = (k - x) / 4096;
+        for (const [a, b] of [[0, 0], [1, 0], [0, 1]]) if (m.get(x + a, y + b) === T.FOREST) m.set(x + a, y + b, T.PATH);
+      }
+      for (let y = o.ty - 1; y <= o.ty + 1; y++) for (let x = o.tx - 2; x <= o.tx + 2; x++) if (m.get(x, y) === T.FOREST) m.set(x, y, T.MEADOW);
+    }
+  }
 
   // =================== Zonas (nome que aparece ao entrar; "main" contam para "Conhecer Assaí") ===================
   zone('memorial', 'Memorial da Imigração Japonesa', mx, my, 10, 9, { main: true, short: 'CASTELO', bus: 'memorial' });
@@ -373,24 +428,15 @@ const WORLD_TALK = {
     const giveSmartTip = () => {
       const q = w.questTip();
       if (q) { w.say(q); return; }
+      // Sem missão ativa (todas feitas ou nenhuma aceita): dicas sobre as fases e os passeios
       if (!w.stageStars(1)) {
         w.say(['Boa pedida! Para começar com o pé direito, que tal encarar o desafio da Avenida dos Ipês (Fase 1-1)?', 'Posso te levar direto até o portal se escolher "Me leve a um ponto da cidade"!']);
-      } else if (w.m('travessia') < 3) {
-        w.say(['A Dona Kiyoko está ali na Praça da Matriz querendo atravessar com segurança até o Templo Shoshinji.', 'Ajudar os moradores rende Corações da Comunidade!']);
-      } else if (w.m('lixo') < 3) {
-        w.say(['Lá no Parque Mitsuo Ikeda, a guarda Rosa precisa de ajuda para recolher 6 pedacinhos de lixo na beira do lago.', 'E aproveite para jogar a Fase 1-2 no portal do parque — dica de ouro: acenda todas as lanternas!']);
-      } else if (w.m('jardim') < 3) {
-        w.say(['O Sr. Hideo, no Templo Budista Shoshinji, precisa regar 3 plantas do jardim usando água da fonte da Praça da Matriz.']);
-      } else if (w.m('ipe') < 3) {
-        w.say(['Passa lá na Agência Vale do Sol para falar com o Prof. Júlio! Ele quer plantar uma muda de ipê-amarelo que está no Rancho Suculentas.']);
-      } else if (w.m('chapeu') < 3) {
-        w.say(['O Seu Severino, lá nas lavouras de algodão ao sul, perdeu o chapéu de palha perto da Lagoa Kato!']);
-      } else if (!w.flag('gateOpen')) {
-        w.say([`Você já conquistou ${w.hearts} Corações da Comunidade!`, 'Fale com a guarda florestal Ana na entrada da Mata do Tibagi, a nordeste, para liberar a trilha até o Mirante!']);
+      } else if (!w.stageStars(2)) {
+        w.say(['Que tal a Fase 1-2, no portal do Parque Mitsuo Ikeda? Dica de ouro: acenda todas as lanternas!']);
       } else if (!w.stageStars(3)) {
         w.say(['Agora falta o grande desafio rumo ao Castelo Japonês (Fase 1-3), lá no alto do Memorial da Imigração Japonesa!']);
       } else {
-        w.say(['Você já conhece Assaí de ponta a ponta! Continue passeando pelos sítios rurais, batendo seus recordes nas fases e salvando sua pontuação no totem da praça!']);
+        w.say([`Você já conquistou ${w.hearts} Corações da Comunidade e conhece Assaí de ponta a ponta!`, 'Continue passeando pelos sítios rurais, batendo seus recordes nas fases e salvando sua pontuação no totem da praça!']);
       }
     };
 
