@@ -4,7 +4,8 @@
 // saem de duas direções ao mesmo tempo, como as setas do teclado. Ao soltar, a mola devolve a bola ao centro.
 //
 //   const joy = createJoystick(elemento, (direcao, ligada) => { ... });   // direcao: 'up' | 'down' | 'left' | 'right'
-//   joy.release();   // solta tudo (ao trocar de tela, por exemplo)
+//   joy.release();       // solta o dedo (a mola devolve a bola ao centro)
+//   joy.release(true);   // solta tudo na hora e desliga as direções (ao trocar de tela, por exemplo)
 (function () {
   const N = 48;                 // tamanho da arte em pixels (a tela é ampliada sem suavizar)
   const C = N / 2;
@@ -107,14 +108,18 @@
       tx = x; ty = y;
     }
 
-    function release() {
+    // release(): solta o dedo e a mola devolve a bola ao centro. release(true): zera na hora (troca de tela, blur, controle
+    // escondido), sem esperar quadros de animação, e já avisa o jogo que todas as direções desligaram.
+    function release(now) {
       dragging = false; pid = null; tx = ty = 0;
-      kick();
+      if (now === true) { jx = jy = vx = vy = 0; update(); draw(); }
+      else kick();
     }
 
     root.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      if (pid !== null) return;
+      // um toque novo sempre assume o joystick: se o pointerup do anterior se perdeu (elemento escondido, janela sem foco),
+      // o pid velho não pode travar o controle para sempre
       pid = e.pointerId; dragging = true;
       try { root.setPointerCapture(e.pointerId); } catch (_) {}
       aim(e); kick();
@@ -125,7 +130,10 @@
     root.addEventListener('pointercancel', up);
     root.addEventListener('lostpointercapture', up);
     root.addEventListener('contextmenu', (e) => e.preventDefault());
-    window.addEventListener('blur', release);
+    // sem captura (ou com o elemento escondido) o pointerup pode não chegar ao joystick: a janela também escuta
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    window.addEventListener('blur', () => release(true));
 
     draw();
     return { release };

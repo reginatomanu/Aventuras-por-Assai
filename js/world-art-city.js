@@ -324,4 +324,79 @@
       wr(g, '#f1ead7', x - 1, y - 66, 2, 8); wr(g, '#f1ead7', x - 4, y - 63, 8, 2);
     },
   };
+  // ---------- Igreja Matriz São José, fachada para OESTE (para a praça) ----------
+  // Planta OSM ~55x31 m -> 9x5 tiles. Nave longa na horizontal; o bloco da fachada, com as DUAS torres
+  // quadradas iguais (cúpula cinza-esverdeada e cruz), fica na ponta ESQUERDA, e a escadaria desce para a
+  // esquerda. Fachada creme, frontão entre as torres, porta e janelas em arco, óculo; telhado terracota em
+  // duas águas. Como a câmera olha do sul, a fachada oeste aparece como uma faixa iluminada (luz vem da
+  // esquerda) à esquerda do bloco das torres.
+  // Âncora: o.x = centro horizontal da planta (9 tiles: o.x-72 .. o.x+72), o.y = base (lado sul).
+  // Colisão: o.x-56 .. o.x+72, o.y-58 .. o.y-4. A escadaria (o.x-72 .. o.x-57) fica fora da caixa (pisável);
+  // a porta fica em (o.x-59, o.y-30), na face oeste.
+  K.church_w = {
+    box: (o) => [o.x - 56, o.y - 58, 128, 54],
+    // jogador a oeste do prédio (escadaria/fachada) e ao sul da base da torre norte fica na frente
+    sortY: (o, px, py) => (px < o.x - 56 && py > o.y - 58 ? py - 1 : o.y),
+    draw: (g, o, env) => {
+      const X = o.x, Y = o.y, n = env.night;
+      const cream = '#efe3c4', creamL = '#fbf4e0', creamD = '#d9c89f', gold = '#e9c46a', goldD = '#c9a24a';
+      const dome = '#7d8a83', domeD = '#5c6862', domeL = '#a9b5ae';
+      const roof = '#b5553a', roofD = '#933f2b', roofL = '#cf6f52', roofN = '#a24a33';
+      const glass = n ? '#ffd66b' : '#4b5563', glassB = n ? '#fde68a' : '#3b6ea8';
+      const wood = '#5b3a1f', step = '#d6d0c6', stepD = '#bdb6ab';
+      wr(g, 'rgba(15,30,15,0.28)', X - 54, Y - 4, 130, 4);
+      // torre: frente sul em (tx, base), altura h
+      const tower = (tx, base, h) => {
+        const top = base - h;
+        wr(g, cream, tx, top, 16, h); wr(g, creamD, tx + 13, top, 3, h); wr(g, creamL, tx, top, 1, h);
+        for (const ry of [top, top + 22, base - 26]) wr(g, gold, tx - 1, ry, 18, 2);
+        // sineira em arco e janela alta
+        wr(g, goldD, tx + 4, top + 5, 7, 13); pxCircle(g, tx + 7, top + 6, 3, goldD); wr(g, glass, tx + 5, top + 6, 5, 11); pxCircle(g, tx + 7, top + 6, 2, glass);
+        wr(g, goldD, tx + 5, top + 28, 5, 10); wr(g, glass, tx + 6, top + 29, 3, 8);
+        // coroamento: base, cúpula cinza-esverdeada, lanterna e cruz
+        wr(g, cream, tx + 1, top - 5, 14, 5); wr(g, creamD, tx + 12, top - 5, 3, 5);
+        pxCircle(g, tx + 8, top - 7, 6, domeD); pxCircle(g, tx + 7, top - 8, 5, dome); wr(g, domeL, tx + 4, top - 11, 2, 3);
+        wr(g, domeD, tx + 6, top - 16, 3, 4);
+        wr(g, '#f5b301', tx + 7, top - 23, 1, 8); wr(g, '#f5b301', tx + 5, top - 20, 5, 1);
+      };
+      // torre norte (atrás)
+      tower(X - 61, Y - 58, 44);
+      // nave: parede sul com janelas em arco e telhado de duas águas
+      const nx = X - 38, nw = 110;
+      wr(g, roofN, nx, Y - 62, nw, 16);                       // água norte
+      wr(g, roof, nx, Y - 46, nw, 20);                        // água sul
+      for (let c = 1; c < nw; c += 3) { wr(g, roofD, nx + c, Y - 62, 1, 15); wr(g, roofD, nx + c, Y - 45, 1, 18); }
+      wr(g, roofL, nx, Y - 47, nw, 2);                        // cumeeira
+      wr(g, roofD, nx + nw - 2, Y - 62, 2, 36);               // empena leste
+      wr(g, roofD, nx, Y - 27, nw, 1);                        // beiral
+      wr(g, cream, nx, Y - 26, nw, 22); wr(g, gold, nx, Y - 26, nw, 2); wr(g, creamD, nx, Y - 6, nw, 2);
+      for (let c = 10; c < nw - 6; c += 14) {
+        wr(g, creamD, nx + c - 4, Y - 24, 1, 18);             // pilastra
+        wr(g, goldD, nx + c, Y - 20, 6, 11); pxCircle(g, nx + c + 3, Y - 20, 3, goldD);
+        wr(g, glass, nx + c + 1, Y - 19, 4, 9); pxCircle(g, nx + c + 3, Y - 20, 2, glass);
+      }
+      // bloco da fachada (entre as torres) visto de cima, com o frontão em perfil
+      wr(g, cream, X - 54, Y - 64, 16, 30); wr(g, creamD, X - 54, Y - 34, 16, 2);
+      wr(g, gold, X - 54, Y - 64, 16, 1);
+      // torre sul (na frente)
+      tower(X - 56, Y - 4, 64);
+      // face oeste (fachada principal), iluminada: frontão, óculo, janelas e porta em arco
+      const fx = X - 62;
+      wr(g, creamL, fx, Y - 58, 6, 54); wr(g, gold, fx, Y - 58, 6, 1); wr(g, creamD, fx + 5, Y - 58, 1, 54);
+            // frontão triangular entre as torres (visto de lado, sobe acima da face oeste) com cruz
+      for (let i = 0; i < 4; i++) wr(g, i === 0 ? goldD : creamL, fx + 3 - i, Y - 62 + i, 1 + i * 2 > 6 ? 6 : 1 + i * 2, 1);
+      wr(g, '#f5b301', fx + 3, Y - 67, 1, 5); wr(g, '#f5b301', fx + 2, Y - 66, 3, 1);
+      pxCircle(g, fx + 3, Y - 47, 2, goldD); wr(g, glassB, fx + 2, Y - 48, 2, 2);            // óculo
+      wr(g, goldD, fx + 1, Y - 42, 4, 6); wr(g, glass, fx + 2, Y - 41, 2, 4);                 // janela em arco
+      wr(g, '#3b2412', fx, Y - 35, 5, 11); wr(g, n ? '#f59e0b' : wood, fx + 1, Y - 34, 3, 10); // porta
+      wr(g, goldD, fx, Y - 36, 5, 1);
+      wr(g, gold, fx, Y - 22, 6, 1);
+      // adro e escadaria descendo para a esquerda (pisável)
+      wr(g, '#d8cbb0', X - 66, Y - 50, 4, 38);
+      for (let s = 0; s < 4; s++) wr(g, s % 2 ? stepD : step, X - 68 - s * 2, Y - 48 + s, 2, 34 - s * 2);
+      wr(g, '#b9ab8e', X - 72, Y - 50, 10, 2); wr(g, '#b9ab8e', X - 72, Y - 14, 10, 2);   // muretas das rampas
+      wr(g, '#a1957b', X - 72, Y - 48, 1, 34);
+    },
+    lights: (o, env) => env.night ? [{ x: o.x - 60, y: o.y - 30, r: 30 }, { x: o.x + 16, y: o.y - 16, r: 40 }, { x: o.x - 48, y: o.y - 60, r: 14 }, { x: o.x - 48, y: o.y - 114, r: 12 }] : [],
+  };
 })();

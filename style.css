@@ -27,6 +27,11 @@ body {
   -webkit-tap-highlight-color: transparent;
   touch-action: none;
 }
+/* iOS/Safari: o user-select:none do body é herdado pelos campos e o de nome não aceita digitação. Só campo de texto volta a selecionar. */
+input:not([type]), input[type='text'], textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
 
 #game-wrapper {
   position: relative;
@@ -42,8 +47,11 @@ body {
 
 @media (pointer: coarse), (max-width: 900px) {
   #game-wrapper { border: none; box-shadow: none; width: min(100vw, calc(100dvh * 16 / 9)); }
-  .desktop-only { display: none !important; }
 }
+/* Dicas de teclado: quem decide é o JS (inputCaps -> <html data-input>), não a largura da janela.
+   Até o JS rodar (sem data-input), o ponteiro principal grosso já esconde a dica, como antes. */
+html[data-input='touch'] .desktop-only { display: none !important; }
+@media (pointer: coarse) { html:not([data-input]) .desktop-only { display: none !important; } }
 
 #gameCanvas {
   width: 100%;
@@ -596,6 +604,10 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
   #hud .hud-item .hud-label, #world-hud .hud-item .hud-label { font-size: 0.62em; }
   .hud-hearts svg { width: 1.4em; height: 1.4em; }
 }
+/* HUD "Grande" acima de 760px (onde a quebra de linha acima não vale): sem quebrar, o grupo dos botões passava da borda direita da tela
+   e o botão de pausa ficava fora dela. Só o tamanho Grande é afetado; Normal e Pequeno não casam com este seletor. */
+#game-wrapper[data-hud='large'] #world-hud { flex-wrap: wrap; row-gap: 0.6cqw; justify-content: flex-start; }
+#game-wrapper[data-hud='large'] #world-hud .hud-group:last-child { margin-left: auto; }
 @container (max-width: 480px) {
   #world-hud .wh-task-item { display: none; }
   #world-hud .wh-place { max-width: 5em; }

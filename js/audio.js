@@ -9,17 +9,23 @@ const Audio8 = (() => {
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
-      ctx = new AC();
-      master = ctx.createGain();
-      master.gain.value = 0.9;
-      master.connect(ctx.destination);
-      musicGain = ctx.createGain();
-      sfxGain = ctx.createGain();
-      musicGain.connect(master);
-      sfxGain.connect(master);
-      apply();
+      try {
+        ctx = new AC();
+        master = ctx.createGain();
+        master.gain.value = 0.9;
+        master.connect(ctx.destination);
+        musicGain = ctx.createGain();
+        sfxGain = ctx.createGain();
+        musicGain.connect(master);
+        sfxGain.connect(master);
+        apply();
+      } catch (e) {   // sem áudio (limite de contextos, política do navegador): o jogo segue mudo em vez de lançar
+        ctx = null;
+        return null;
+      }
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    // 'interrupted' é o estado do Safari/iOS após ligação, Siri ou troca de app: também precisa de resume()
+    if ((ctx.state === 'suspended' || ctx.state === 'interrupted') && !document.hidden) try { const r = ctx.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* retoma no próximo gesto */ }
     return ctx;
   }
 
@@ -29,7 +35,9 @@ const Audio8 = (() => {
     sfxGain.gain.value = sfxVol;
   }
 
-  function setVolumes(m, s) { musicVol = m; sfxVol = s; apply(); }
+  // Volume fora de 0..1 ou não numérico (NaN, texto, undefined) nunca chega ao AudioParam: ele lança TypeError com valor não finito
+  const vol = (v, def) => (typeof v === 'number' && isFinite(v) ? Math.min(1, Math.max(0, v)) : def);
+  function setVolumes(m, s) { musicVol = vol(m, 0.5); sfxVol = vol(s, 0.7); apply(); }
 
   function note(freq, start, dur, type, vol, dest) {
     const o = ctx.createOscillator();
@@ -105,6 +113,9 @@ const Audio8 = (() => {
   function schedule() {
     if (!track || !ctx) return;
     const spb = 60 / track.bpm / 2;
+    // Contexto parado (aba oculta, iOS interrompido) ou timer atrasado: as notas que "venceram" seriam todas tocadas de
+    // uma vez ao voltar. Pula para agora em vez de despejar a rajada.
+    if (nextTime < ctx.currentTime) nextTime = ctx.currentTime + 0.05;
     while (nextTime < ctx.currentTime + 0.15) {
       const i = step % track.melody.length;
       const m = track.melody[i];
@@ -132,6 +143,16 @@ const Audio8 = (() => {
     timer = null;
     track = null;
   }
+
+  // Aba oculta: suspende o contexto em QUALQUER estado do jogo (menu, fase, mundo, pausa); ao voltar, retoma. Antes só o
+  // jogo em andamento pausava e o menu continuava tocando música em segundo plano.
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    try {
+      const r = document.hidden ? (ctx.state === 'running' ? ctx.suspend() : null) : (ctx.state !== 'running' && ctx.state !== 'closed' ? ctx.resume() : null);
+      if (r && r.catch) r.catch(() => {});
+    } catch (e) { /* navegador sem suspend/resume: segue como está */ }
+  });
 
   return { ensure, setVolumes, sfx, playMusic, stopMusic };
 })();

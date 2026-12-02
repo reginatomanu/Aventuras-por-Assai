@@ -17,6 +17,7 @@ const World = (() => {
   let pl = null; // jogador
   const cam = { x: 0, y: 0 };
   let actHeld = true, mapHeld = false, runToggle = false;
+  let talkCooldownUntil = 0;   // performance.now() até quando a interação fica bloqueada depois de fechar um diálogo
   let talk = null, talkNpc = null, typeTimer = null, typing = false, choiceIdx = 0;
   let fade = 0, fadeTarget = 0, fadeCb = null;
   let zoneLabel = '', zoneTimer = 0, curZoneId = null;
@@ -28,6 +29,8 @@ const World = (() => {
   let autosave = 0;
   let pendingStart = false;
   let viewing = false;
+  let solidGrid = null;   // grade espacial das caixas de colisão dos objetos (ver buildSolidGrid): blockedStatic só olha as células tocadas
+  let session = 0;   // sobe a cada start()/leave(): timers de uma partida anterior (ex.: oferta de bônus) se invalidam sozinhos
   const tutiZoneCooldown = {};
 
   // ================= Construção do mapa =================
@@ -36,6 +39,22 @@ const World = (() => {
 
   // Copa das árvores ocupa 3x3 tiles acima do tronco: reserva esse espaço para nada nascer dentro dela
   const CANOPY = { tree: [1, 2], palm: [1, 2], bush: [0, 1] };
+  // kind.box(o) pode devolver um retângulo [x,y,w,h] ou uma lista [[x,y,w,h],...] (prédio com vão pisável, ex.: escadaria entre
+  // dois muros). Aqui normalizamos uma única vez por objeto para lista e guardamos em o.boxC; quem lê caixa passa sempre por aqui.
+  function objBoxes(o) {
+    if (o.boxC !== undefined) return o.boxC;
+    const b = o.kind.box ? o.kind.box(o) : null;
+    return (o.boxC = !b || !b.length ? null : (Array.isArray(b[0]) ? b : [b]));
+  }
+  // retângulo que envolve todas as caixas (minimapa); com caixa única é a própria caixa, sem alocar
+  function objBounds(o) {
+    const L = objBoxes(o);
+    if (!L) return null;
+    if (L.length === 1) return L[0];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const b of L) { x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[0] + b[2]); y1 = Math.max(y1, b[1] + b[3]); }
+    return [x0, y0, x1 - x0, y1 - y0];
+  }
   function addObj(k, tx, ty, props = {}) {
     const kind = WORLD_KINDS[k];
     if (CANOPY[k]) {   // árvore, palmeira e arbusto nunca nascem na mata, na estrada, na água ou no barranco
@@ -50,14 +69,15 @@ const World = (() => {
     const o = { k, tx, ty, x: tx * TILE + 8, y: (ty + 1) * TILE, ...props };
     if (kind.init) kind.init(o);
     o.kind = kind;
-    const b = kind.box ? kind.box(o) : null;
+    const bl = objBoxes(o);
     if (['house', 'shop', 'shopside', 'farmhouse'].includes(k)) {
       const pw = Math.ceil((o.pw || (o.w || 6) * TILE) / TILE), pd = Math.ceil((o.pd || 4 * TILE) / TILE) + 1;
       const x0 = Math.floor((o.k === 'farmhouse' ? o.x : o.x) / TILE);
       for (let y = ty - pd; y <= ty; y++) for (let x = x0; x < x0 + pw; x++) if (inb(x, y)) reserved[y * MW + x] = 1;
     }
-    if (b) {
-      for (let y = Math.floor(b[1] / TILE); y <= Math.floor((b[1] + b[3] - 1) / TILE); y++)
+    if (bl) {
+      if (built) solidGrid = null;   // objeto com caixa criado depois do build() (hoje só itens, que não têm caixa): reconstrói a grade
+      for (const b of bl) for (let y = Math.floor(b[1] / TILE); y <= Math.floor((b[1] + b[3] - 1) / TILE); y++)
         for (let x = Math.floor(b[0] / TILE); x <= Math.floor((b[0] + b[2] - 1) / TILE); x++) if (inb(x, y)) reserved[y * MW + x] = 1;
     } else if (inb(tx, ty)) reserved[ty * MW + tx] = 1;
     objects.push(o);
@@ -145,8 +165,23 @@ const World = (() => {
         }
       }
     }
-    npcs = WORLD_NPCS.map((n) => ({ ...n, look: WORLD_LOOKS[n.id], hx: n.x * TILE + 8, hy: (n.y + 1) * TILE - 2, x: n.x * TILE + 8, y: (n.y + 1) * TILE - 2, dir: 0, lastH: 1, walkIdx: 0, walkT: 0, moving: false, wait: 60 + (n.x * 7) % 120, target: null }));
+    npcs = WORLD_NPCS.map(makeNpc);
+    solidGrid = null;
     built = true;
+  }
+  // Estado inicial de um morador a partir da definição (WORLD_NPCS). Fonte única: build() cria com ela e resetNpcs() volta a ela.
+  function makeNpc(n) {
+    return { ...n, look: WORLD_LOOKS[n.id], hx: n.x * TILE + 8, hy: (n.y + 1) * TILE - 2, x: n.x * TILE + 8, y: (n.y + 1) * TILE - 2, dir: 0, lastH: 1, walkIdx: 0, walkT: 0, moving: false, wait: 60 + (n.x * 7) % 120, target: null };
+  }
+  // Os moradores são criados uma vez só; sem isto, "NOVO JOGO" na mesma sessão herdava posição, follow, guiding e casa da partida
+  // anterior (ex.: Kiyoko já no templo fazia a missão "leve a Kiyoko ao templo" se cumprir sozinha). Mexe nos objetos existentes
+  // (a identidade importa: talkNpc e diálogos guardam referências).
+  function resetNpcs() {
+    npcs.forEach((n, i) => {
+      for (const k in n) delete n[k];
+      Object.assign(n, makeNpc(WORLD_NPCS[i]));
+    });
+    talkNpc = null;
   }
 
   // ================= Estado salvo =================
@@ -156,21 +191,84 @@ const World = (() => {
       v: 1, x: home ? home.x + home.pw / 2 : 92 * TILE, y: home ? home.y + 10 : 64 * TILE, dir: 0, day: 1, min: DAY_START + 30,
       hearts: 0, score: 0, flags: {}, found: {}, bonus: {}, watered: {}, stages: {},
       q: {}, track: null, got: {},
+      totalStars: 0, tookDamage: false,   // da sessão (game.js); 'character' só existe depois do primeiro save (ver normalizeSave)
     };
   }
-  function hasSave() { return !!loadJSON(SAVE_KEY, null); }
+  function hasSave() { const s = loadJSON(SAVE_KEY, null); return isObj(s) && s.v === 1; }   // mesmo critério de start(): lixo no storage não mostra "Novo Jogo"
   function save() {
     if (!S || !pl) return;
     S.x = pl.x; S.y = pl.y; S.dir = pl.dir; S.score = score;
+    S.character = selectedCharacter; S.totalStars = totalStars; S.tookDamage = tookDamage;   // continuar volta com o mesmo personagem e as mesmas estrelas
     saveJSON(SAVE_KEY, S);
+  }
+
+  // ================= Validação do save =================
+  // O localStorage pode ter sido editado, truncado ou vir de outra versão: nada daqui pode lançar nem deixar o jogador preso.
+  // Campo com tipo errado ou número inválido (NaN, null, texto, fora da faixa) volta ao valor padrão de newState().
+  // Campo novo em S: acrescente em newState() E aqui, senão ele é descartado ao continuar.
+  const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const isNum = (v) => typeof v === 'number' && isFinite(v);
+  const intIn = (v, lo, hi, def) => (isNum(v) && v >= lo && v <= hi ? Math.floor(v) : def);
+  // mapa { chave: 1 } só com chaves aceitas pelo filtro; o valor vira 1 (todos os usos são "existe?")
+  function flagMap(v, keyOk) {
+    const out = {};
+    if (isObj(v)) for (const k of Object.keys(v)) if (k !== '__proto__' && v[k] && keyOk(k)) out[k] = 1;
+    return out;
+  }
+  function normalizeSave(raw) {
+    const d = newState(), r = isObj(raw) ? raw : {};
+    const s = {
+      v: 1, x: d.x, y: d.y,
+      dir: intIn(r.dir, 0, 3, 0), day: intIn(r.day, 1, 100000, d.day),
+      min: isNum(r.min) && r.min >= DAY_START && r.min < DAY_END ? r.min : d.min,
+      hearts: intIn(r.hearts, 0, 99, 0), score: intIn(r.score, 0, 1e9, 0),
+      flags: {}, found: flagMap(r.found, (k) => zones.some((z) => z.id === k)), bonus: flagMap(r.bonus, (k) => k.length <= 60),
+      watered: flagMap(r.watered, (k) => objects.some((o) => o.k === 'plant' && o.id === k)),
+      stages: {}, q: {}, track: typeof r.track === 'string' && qById(r.track) ? r.track : null, got: {},
+      totalStars: intIn(r.totalStars, 0, 9999, 0), tookDamage: r.tookDamage === true,
+    };
+    if (isObj(r.flags)) for (const k of Object.keys(r.flags)) if (k !== '__proto__' && typeof r.flags[k] === 'boolean') s.flags[k] = r.flags[k];
+    if (isObj(r.stages)) for (const k of Object.keys(r.stages)) if (Object.prototype.hasOwnProperty.call(STAGES, k) && intIn(r.stages[k], 0, 3, -1) >= 0) s.stages[k] = Math.floor(r.stages[k]);
+    if (isObj(r.q)) for (const q of QUESTS) {
+      const e = r.q[q.id];
+      if (!isObj(e)) continue;   // entrada inválida: a missão volta a "não iniciada" (autoStartQuests/qAvailable a reavaliam)
+      const done = e.done === true;
+      s.q[q.id] = { step: done ? q.steps.length : intIn(e.step, 0, q.steps.length - 1, 0), done };
+    }
+    if (isObj(r.got)) for (const k of Object.keys(r.got)) if (k !== '__proto__' && Array.isArray(r.got[k])) s.got[k] = r.got[k].filter((i) => Number.isInteger(i) && i >= 0 && i < 1000);
+    if (isObj(r.ret) && isNum(r.ret.x) && isNum(r.ret.y)) s.ret = { x: r.ret.x, y: r.ret.y };
+    if (intIn(r.bonusPlays, 0, 100000, -1) >= 0) s.bonusPlays = Math.floor(r.bonusPlays);
+    if (r.character === 'male' || r.character === 'female') s.character = r.character;   // ausente = save antigo: o jogo mantém o personagem do menu
+    // posição: NaN/null/fora do mapa/dentro de parede, água ou prédio vai para o ponto livre mais próximo (ou para casa)
+    [s.x, s.y] = resolveSpot(r.x, r.y, [d.x, d.y]);
+    return s;
+  }
+  // Os pés (caixa do jogador) cabem aqui? Dentro do mapa, sem tile sólido nem objeto bloqueante, e ligado ao resto do município
+  function validSpot(x, y) {
+    if (!isNum(x) || !isNum(y) || x < 0 || y < 0 || x >= MW * TILE || y >= MH * TILE) return false;
+    if (blockedStatic(...playerBox(x, y))) return false;
+    if (!reach) buildReach();
+    return !!reach[Math.floor((y - 1) / TILE) * MW + Math.floor(x / TILE)];
+  }
+  function resolveSpot(x, y, home) {
+    if (validSpot(x, y)) return [x, y];
+    if (isNum(x) && isNum(y)) {   // número válido mas em lugar impossível: ponto livre mais próximo
+      const sp = safeSpot(Math.max(0, Math.min(MW - 1, Math.floor(x / TILE))), Math.max(0, Math.min(MH - 1, Math.floor((y - 1) / TILE))));
+      if (validSpot(sp[0], sp[1])) return sp;
+    }
+    if (validSpot(home[0], home[1])) return home;
+    return WORLD_SPOTS.praca ? safeSpot(WORLD_SPOTS.praca[0], WORLD_SPOTS.praca[1]) : home;
   }
   function wipe() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* sem storage */ } }
 
   // ================= Início / fim =================
   function start(fresh) {
     build();
-    const saved = fresh ? null : loadJSON(SAVE_KEY, null);
-    S = saved && saved.v === 1 ? { ...newState(), ...saved } : newState();
+    session++;
+    resetNpcs();   // cada partida (novo jogo OU continuar) parte dos moradores originais; applyFlags reaplica o que o save diz
+    const loaded = fresh ? null : loadJSON(SAVE_KEY, null);
+    const saved = isObj(loaded) && loaded.v === 1 ? loaded : null;   // lixo no lugar do save (número, texto, array) = como se não existisse
+    S = saved ? normalizeSave(saved) : newState();
     score = S.score || 0;
     lives = 3;
     pl = { x: S.x, y: S.y, dir: S.dir || 0, lastH: 1, walkIdx: 0, walkT: 0, moving: false };
@@ -183,6 +281,7 @@ const World = (() => {
 
   // Liga o mundo (depois do diálogo de abertura)
   function begin() {
+    closeAllModals();
     pendingStart = false;
     viewing = true;
     state = 'world';
@@ -201,11 +300,16 @@ const World = (() => {
       S.flags.tutiMet = true; S.flags.tutiGuiding = true;
       tuti.guiding = true; tuti.x = pl.x + 16; tuti.y = pl.y; tuti.dir = 1; tuti.lastH = -1;
       trail = [];
-      setTimeout(() => {
-        if (state !== 'world') return;
+      // A flag tutiMet já foi gravada: se a apresentação se perdesse (pausa, mapa ou modal aberto nos 0,9 s), o Tuti nunca
+      // mais a faria. Então espera o mundo ficar livre e tenta de novo; troca de partida (session) cancela.
+      const mySession = session;
+      const intro = () => {
+        if (session !== mySession || !S || S.q.q1) return;
+        if (state !== 'world' || fadeCb || anyModalOpen()) { setTimeout(intro, 300); return; }
         const q = qById('q1');
-        if (q && !S.q.q1) { talkNpc = tuti; startQuest(q); say(q.steps[0].lines, { then: () => advanceQuest(q) }); }
-      }, 900);
+        if (q) { talkNpc = tuti; startQuest(q); say(q.steps[0].lines, { then: () => advanceQuest(q) }); }
+      };
+      setTimeout(intro, 900);
     }
   }
 
@@ -233,6 +337,7 @@ const World = (() => {
   }
 
   function leave() {
+    session++;
     if (talk) closeTalk(false);
     talkNpc = null;
     showMap = false;
@@ -240,9 +345,12 @@ const World = (() => {
     save();
     viewing = false;
     pendingStart = false;
+    fadeCb = null; fadeTarget = 0;   // uma transição pendente não pode sobreviver à volta ao menu (busy() travaria a próxima partida)
     $('world-hud').classList.add('hidden');
   }
   function isViewing() { return viewing; }
+  // true entre pedir uma transição (fadeTo) e ela acontecer: pausa, mapa e quadro ficam bloqueados nesse intervalo
+  function busy() { return !!fadeCb; }
   function isActive() { return state === 'world' || state === 'talk' || state === 'worldmap'; }
   function pending() { return pendingStart; }
 
@@ -274,7 +382,10 @@ const World = (() => {
   }
   function startQuest(q) {
     S.q[q.id] = { step: 0, done: false };
-    S.track = q.id;
+    // Missão secundária não rouba o rastreamento de uma principal em andamento (antes a seta e o HUD sumiam da história
+    // ao aceitar um favor); o jogador pode rastreá-la pelo quadro de missões.
+    const tr = S.track && qById(S.track), trActive = !!(tr && tr.main && !(S.q[tr.id] && S.q[tr.id].done));
+    if (q.main || !trActive) S.track = q.id;
     toast(`${lucideSvg('star')} <b>${q.main ? t('w_q_main') : t('w_q_side')}</b> ${q.title}`);
     save(); updateHud(true);
   }
@@ -336,11 +447,14 @@ const World = (() => {
     save(); updateHud(true);
     const nx = qById(S.track);
     if (nx && !q.bonus) setTimeout(() => tutiSays(t('w_tuti_next', { q: nx.title })), 1400);
-    if (q.bonus) setTimeout(() => offerBonus(q), 600);
+    if (q.bonus) { const ses = session; setTimeout(() => offerBonus(q, ses), 600); }
   }
   // Ao fim de algumas missões: fase de plataforma bônus (pontos extras)
-  function offerBonus(q) {
-    if (state !== 'world') { setTimeout(() => offerBonus(q), 400); return; }
+  // Espera o mundo livre (fala, pausa e mapa terminam sozinhos), mas desiste se o jogador saiu ao menu ou começou outra partida
+  // (session mudou): antes sondava a cada 400 ms para sempre e podia oferecer o bônus de um jogo anterior.
+  function offerBonus(q, ses) {
+    if (ses !== session) return;
+    if (state !== 'world') { setTimeout(() => offerBonus(q, ses), 400); return; }
     talkNpc = null;
     say([t('w_bonus_offer')], { speaker: t('w_bonus_title'), portrait: '', choices: [[t('w_bonus_go'), () => enterStage('B')], [t('w_portal_no'), null]] });
   }
@@ -422,7 +536,8 @@ const World = (() => {
       if (!step) continue;
       if (step.goto) {
         const z = zones.find((zz) => zz.id === step.goto);
-        const h = Math.floor(S.min / 60) % 24;
+        // S.min vai de 6:00 a 26:00 (o dia de jogo passa da meia-noite); com "% 24" a 1h virava 1 e "depois das 17h" falhava de 0h as 2h
+        const h = S.min / 60;
         if (z && inZone(z, pl.x, pl.y) && (!step.after || h >= step.after)) { burstW(pl.x, pl.y - 20, 12, ['#ffd84d', '#ffffff']); advanceQuest(q); }
       } else if (step.follow) {
         const n = npcById(step.follow);
@@ -629,7 +744,8 @@ const World = (() => {
     $('dialogue-choices').classList.add('hidden');
     if (state === 'talk') state = 'world';
     actHeld = true;
-    for (const k of ['Space', 'Enter', 'KeyE']) keys[k] = false;
+    talkCooldownUntil = performance.now() + 250;   // Enter/toque repetido para passar a fala não pode reabrir a conversa
+    consumeKeys('Space', 'Enter', 'KeyE');
     if (runThen && cur && cur.opts.then) cur.opts.then();
     if (cur && cur.queue && cur.queue.length && !talk) {
       const [l, o] = cur.queue.shift();
@@ -692,11 +808,23 @@ const World = (() => {
     say([t('w_home')], { speaker: t('w_home_title'), portrait: '', choices: [[t('w_sleep_yes'), () => sleep(false)], [t('w_sleep_no'), null]] });
   }
 
+  // Põe o guia (Tuti) ao lado do jogador e refaz o rastro depois de qualquer reposicionamento do jogador (dormir, voltar de fase).
+  // Sem isto o guia ficava onde estava (centenas de pixels longe) e, ao andar, pulava para o rastro antigo. O rastro nasce com os 30
+  // passos de atraso que updateNpcs usa, indo do "assento" até o jogador, para o guia deslizar até o caminho em vez de saltar.
+  function seatGuide() {
+    trail = [];
+    const g = npcs.find((n) => n.guiding);
+    if (!g) return;
+    g.x = pl.x + 14; g.y = pl.y; g.dir = 1; g.lastH = -1;
+    for (let i = 0; i < 30; i++) { const f = i / 29; trail.push([g.x + (pl.x - g.x) * f, g.y + (pl.y - g.y) * f, 1, -1]); }
+  }
+
   function sleep(passedOut) {
     fadeTo(() => {
       newDay();
       const home = objects.find((o) => o.id === 'home');
       if (home) { pl.x = home.x + home.pw / 2; pl.y = home.y + 10; pl.dir = 0; }
+      seatGuide();
       snapCam();
       save();
     }, () => {
@@ -783,6 +911,7 @@ const World = (() => {
   }
 
   function showBoard() {
+    if (fadeCb) return;   // em transição (fade) o HUD não abre painéis
     renderQuestBoard();
     $('quest-modal').classList.remove('hidden');
     state = 'worldmap';
@@ -833,13 +962,14 @@ const World = (() => {
     save();
     S.ret = { x: pl.x, y: pl.y };
     fadeTo(() => {
+      closeAllModals();   // nenhum modal pode atravessar a transição para a fase
       $('world-hud').classList.add('hidden');
       viewing = false;
       lives = 3;
       loadStage(id);
       $('hud').classList.remove('hidden');
       state = 'playing';
-      keys.Space = false; jumpHeld = true;
+      consumeKeys('Space'); jumpHeld = true;
       updateMobileControls();
       showBanner();
       fade = 0; fadeTarget = 0;
@@ -848,10 +978,15 @@ const World = (() => {
 
   function returnFromStage() {
     ['result-screen', 'end-screen', 'hud', 'pause-modal', 'stage-banner'].forEach((id) => $(id).classList.add('hidden'));
-    if (S.ret) { pl.x = S.ret.x; pl.y = S.ret.y + 4; delete S.ret; }
+    if (S.ret) {
+      // +4 afasta o jogador do portal, mas de trás do portal (ou colado em árvore/poste) esse passo cai dentro da caixa do objeto:
+      // nesse caso volta ao ponto exato de onde ele saiu (e, se o save trouxe um ret impossível, ao ponto livre mais próximo)
+      const rx = S.ret.x, ry = S.ret.y;
+      [pl.x, pl.y] = validSpot(rx, ry + 4) ? [rx, ry + 4] : resolveSpot(rx, ry, [pl.x, pl.y]);
+      delete S.ret;
+    }
     pl.dir = 0;
-    for (const n of npcs) if (n.guiding) { n.x = pl.x + 14; n.y = pl.y; n.dir = 1; n.lastH = -1; }
-    trail = [];
+    seatGuide();
     snapCam();
     begin();
     save();
@@ -865,16 +1000,47 @@ const World = (() => {
   // ================= Atualização =================
   function playerBox(x, y) { return [x - 5, y - 5, 10, 5]; }
 
-  function blocked(bx, by, bw, bh, self) {
+  // Grade espacial: células de 8x8 tiles com os objetos cuja caixa as toca. Antes cada teste de colisão percorria os ~2.800 objetos
+  // do mapa (20-30 testes por quadro com os moradores); agora vê só os poucos da vizinhança. Resultado idêntico: as faixas de células
+  // são sempre um superconjunto e o teste de sobreposição final é o mesmo de antes.
+  const GRID_CELL = 8 * TILE;
+  function buildSolidGrid() {
+    const gw = Math.ceil(MW * TILE / GRID_CELL), gh = Math.ceil(MH * TILE / GRID_CELL);
+    const cells = new Array(gw * gh);
+    for (let i = 0; i < cells.length; i++) cells[i] = [];
+    for (const o of objects) {
+      const bl = objBoxes(o);
+      if (!bl) continue;
+      for (const b of bl) {   // cada parte entra sozinha na grade: o vão entre elas continua livre
+      const cx0 = Math.max(0, Math.floor(b[0] / GRID_CELL)), cx1 = Math.min(gw - 1, Math.floor((b[0] + b[2]) / GRID_CELL));
+      const cy0 = Math.max(0, Math.floor(b[1] / GRID_CELL)), cy1 = Math.min(gh - 1, Math.floor((b[1] + b[3]) / GRID_CELL));
+      for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) cells[cy * gw + cx].push(b);
+      }
+    }
+    solidGrid = { gw, gh, cells };
+  }
+
+  // Só o cenário (tiles sólidos, limites do mapa, objetos bloqueantes); ninguém em movimento
+  function blockedStatic(bx, by, bw, bh) {
     const tx0 = Math.floor(bx / TILE), tx1 = Math.floor((bx + bw - 0.01) / TILE);
     const ty0 = Math.floor(by / TILE), ty1 = Math.floor((by + bh - 0.01) / TILE);
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (WT_SOLID.has(mget(tx, ty))) return true;
     if (bx < 0 || by < 0 || bx + bw > MW * TILE || by + bh > MH * TILE) return true;
-    for (const o of objects) {
-      const b = o.boxC !== undefined ? o.boxC : (o.boxC = o.kind.box ? o.kind.box(o) : null);
-      if (!b) continue;
-      if (bx < b[0] + b[2] && bx + bw > b[0] && by < b[1] + b[3] && by + bh > b[1]) return true;
+    if (!solidGrid) buildSolidGrid();
+    const { gw, gh, cells } = solidGrid;
+    const cx0 = Math.max(0, Math.floor(bx / GRID_CELL)), cx1 = Math.min(gw - 1, Math.floor((bx + bw) / GRID_CELL));
+    const cy0 = Math.max(0, Math.floor(by / GRID_CELL)), cy1 = Math.min(gh - 1, Math.floor((by + bh) / GRID_CELL));
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+      const cell = cells[cy * gw + cx];
+      for (let i = 0; i < cell.length; i++) {
+        const b = cell[i];
+        if (bx < b[0] + b[2] && bx + bw > b[0] && by < b[1] + b[3] && by + bh > b[1]) return true;
+      }
     }
+    return false;
+  }
+  function blocked(bx, by, bw, bh, self) {
+    if (blockedStatic(bx, by, bw, bh)) return true;
     if (self !== 'npc') {
       for (const n of npcs) {
         if (!n.vis || n.follow || n.guiding) continue;
@@ -1011,26 +1177,38 @@ const World = (() => {
 
   function findTarget() {
     const [fx, fy] = frontPoint();
-    let best = null, bd = 24;
+    let best = null, bd = 24, guide = null, guideFront = 99;
     for (const n of npcs) {
       if (!n.vis || n.follow) continue;
-      const d = Math.min(Math.hypot(n.x - fx, n.y - 4 - fy), Math.hypot(n.x - pl.x, n.y - pl.y) + 4);
+      const df = Math.hypot(n.x - fx, n.y - 4 - fy);
+      const d = Math.min(df, Math.hypot(n.x - pl.x, n.y - pl.y) + 4);
+      // O guia anda colado no jogador (14 px) e ganhava de portal, placa, quadro, totem e cama: ele só entra depois dos objetos
+      if (n.guiding) { if (d < 24) { guide = { npc: n, x: n.x, y: n.y - 30 }; guideFront = df; } continue; }
       if (d < bd) { bd = d; best = { npc: n, x: n.x, y: n.y - 30 }; }
     }
-    if (best) return best;
+    if (best) return guide && guideFront < bd ? guide : best;   // de frente para o guia e mais perto dele do que do outro morador: é o guia
     bd = 18;
     for (const o of objects) {
       const act = o.act || o.kind.act || o.id === 'home' || o.id === 'memorial' || o.id === 'matriz' || o.id === 'shoshinji' || o.id === 'tenrikyo' || o.id === 'ceep' || o.id === 'nitirem' || o.id === 'sino';
       if (!act) continue;
       if (Math.abs(o.x - fx) > 130 || Math.abs(o.y - fy) > 80) continue;
-      let b = o.boxC !== undefined ? o.boxC : (o.boxC = o.kind.box ? o.kind.box(o) : null);
-      if (!b) b = [o.x - 8, o.y - 10, 16, 10];
-      const cx = Math.max(b[0], Math.min(fx, b[0] + b[2])), cy = Math.max(b[1], Math.min(fy, b[1] + b[3]));
-      const d = Math.hypot(cx - fx, cy - fy);
+      // distância até a parte mais próxima (objeto de várias caixas); sem caixa, um retângulo padrão no pé do objeto
+      const bl = objBoxes(o);
+      let d = Infinity, b = null;
+      if (bl) for (const bb of bl) {
+        const cx = Math.max(bb[0], Math.min(fx, bb[0] + bb[2])), cy = Math.max(bb[1], Math.min(fy, bb[1] + bb[3]));
+        const dd = Math.hypot(cx - fx, cy - fy);
+        if (dd < d) { d = dd; b = bb; }
+      } else {
+        const cx = Math.max(o.x - 8, Math.min(fx, o.x + 8)), cy = Math.max(o.y - 10, Math.min(fy, o.y));
+        d = Math.hypot(cx - fx, cy - fy); b = [o.x - 8, o.y - 10, 16, 10];
+      }
       // o balão fica ao lado da cabeça do jogador (do lado oposto ao objeto), e não no prédio,
       // para não tapar letreiros, placas nem o próprio objeto
       if (d < bd) { bd = d; best = { obj: o, x: pl.x, y: pl.y - 20, side: b[0] + b[2] / 2 > pl.x + 2 ? -1 : 1 }; }
     }
+    // objeto ao alcance vence, a não ser que o jogador esteja de frente para o guia e mais perto dele do que do objeto
+    if (guide && (!best || guideFront < bd)) return guide;
     return best;
   }
 
@@ -1092,17 +1270,21 @@ const World = (() => {
   }
 
   function update() {
-    if (anyModalOpen()) return;
-    updateParts();
-    if (fade !== fadeTarget) {
+    // Modal de menu congela o mundo; no mapa-múndi o M ainda fecha. Exceção: uma transição pendente (fadeCb) precisa
+    // terminar mesmo com modal aberto, senão busy() ficaria true para sempre e pausa/mapa/quadro nunca mais abririam.
+    const frozen = anyModalOpen() && state !== 'worldmap';
+    if (frozen && !fadeCb) return;
+    if (!frozen) updateParts();
+    if (fade !== fadeTarget || fadeCb) {   // com fadeCb pendente roda mesmo se a tela já está toda escura (fade === alvo); senão o callback nunca disparava e a pausa/mapa ficariam travados
       fade += Math.sign(fadeTarget - fade) * 0.08;
       if (Math.abs(fade - fadeTarget) < 0.08) {
         fade = fadeTarget;
         if (fadeCb) { const cb = fadeCb; fadeCb = null; cb(); }
       }
     }
+    if (frozen) return;   // o resto do mundo continua parado atrás do modal
     if (state === 'worldmap') {
-      const m = keys.KeyM || keys.Escape;
+      const m = keys.KeyM;   // o Esc é tratado no keydown global (game.js: onEscape)
       if (m && !mapHeld) { closeMap(); closeBoard(); }
       mapHeld = !!m;
       return;
@@ -1118,7 +1300,7 @@ const World = (() => {
     checkQuestSteps();
     prompt = findTarget();
     const act = keys.Space || keys.KeyE || keys.Enter;
-    if (act && !actHeld && prompt) interact(prompt);
+    if (act && !actHeld && prompt && performance.now() >= talkCooldownUntil) interact(prompt);
     actHeld = !!act;
     const m = keys.KeyM;
     if (m && !mapHeld) openMap();
@@ -1285,6 +1467,10 @@ const World = (() => {
       card.className = 'pm-card';
       const photo = PLACE_PHOTOS[z.id] ? `assets/places/${PLACE_PHOTOS[z.id]}.jpg?v=35` : zoneThumb(z);
       card.innerHTML = `<img class="pm-photo${PLACE_PHOTOS[z.id] ? '' : ' pixel'}" src="${photo}" alt="" loading="lazy"><span class="pm-name">${z.name}</span><span class="pm-go">${t('w_go_there')}</span>`;
+      if (PLACE_PHOTOS[z.id]) {   // foto que não carregou (arquivo faltando, rede): usa o recorte do mapa em vez do ícone quebrado
+        const img = card.querySelector('img');
+        img.addEventListener('error', () => { img.classList.add('pixel'); img.src = zoneThumb(z); }, { once: true });
+      }
       card.addEventListener('click', () => teleportZone(z));
       ul.appendChild(card);
     }
@@ -1294,7 +1480,7 @@ const World = (() => {
     ul.classList.toggle('hidden', placeTab !== 'list');
   }
   function openMap(tab) {
-    if (state !== 'world') return;
+    if (state !== 'world' || fadeCb) return;   // só do mundo livre e fora de transição
     placeTab = tab || 'map';
     state = 'worldmap'; showMap = false; mapHeld = true;
     renderPlaces();
@@ -1318,6 +1504,7 @@ const World = (() => {
   }
 
   function fadeTo(mid, after, keepDark) {
+    releaseAllInputs();   // durante o escurecer o jogador não se move: o que estava apertado não pode "sobrar"
     fadeTarget = 1;
     fadeCb = () => {
       if (mid) mid();
@@ -1374,10 +1561,14 @@ const World = (() => {
   }
 
   // ================= Desenho =================
+  // O mapa tem ~225 chunks de 512x512 (~1 MiB cada): guardar todos chegava a ~212 MiB de canvas num celular. O Map guarda a ordem de
+  // inserção, então "apagar e inserir de novo" a cada uso deixa os mais recentes no fim e os menos usados no começo (LRU). A tela
+  // mostra no máximo 4 chunks por vez, todos tocados neste mesmo quadro, então nunca são os evictados.
+  const MAX_CHUNKS = 48;
   function getChunk(cx, cy) {
     const key = cx + ',' + cy;
     let c = chunks.get(key);
-    if (c) return c;
+    if (c) { chunks.delete(key); chunks.set(key, c); return c; }
     c = document.createElement('canvas');
     c.width = CHP; c.height = CHP;
     const g = c.getContext('2d');
@@ -1397,6 +1588,11 @@ const World = (() => {
       if (mget(tx, ty) === WT.FOREST) drawForestCanopy(g, mget, tx, ty, (tx - tx0) * TILE, (ty - ty0) * TILE);
     }
     chunks.set(key, c);
+    while (chunks.size > MAX_CHUNKS) {
+      const oldKey = chunks.keys().next().value, old = chunks.get(oldKey);
+      chunks.delete(oldKey);
+      old.width = old.height = 0;   // devolve a memória do canvas na hora, sem esperar o coletor de lixo
+    }
     return c;
   }
 
@@ -1420,6 +1616,11 @@ const World = (() => {
     return 0;
   }
 
+  const drawVis = [], drawFlat = [], drawLights = [];   // buffers de draw()/drawLighting(), limpos com length = 0 a cada quadro
+  // ordem de desenho: y da base, ou o sy calculado pelo hook kind.sortY (função fixa, sem alocar por quadro)
+  const depthKey = (v) => (v.sy !== undefined ? v.sy : v.y);
+  const depthCmp = (a, b) => depthKey(a) - depthKey(b);
+
   function draw() {
     const cx = Math.round(cam.x), cy = Math.round(cam.y);
     ctx.imageSmoothingEnabled = false;
@@ -1441,16 +1642,21 @@ const World = (() => {
       }
 
     const e = env();
-    const vis = [];
-    const flat = [];
+    const qt = questTarget(S.track);   // uma vez por quadro (antes: de novo no balão e no marcador, cada uma com um find)
+    const vis = drawVis, flat = drawFlat;   // arrays reaproveitados: nada de alocar dois arrays novos a cada quadro
+    vis.length = 0; flat.length = 0;
     for (const o of objects) {
       if (o.x < cx - 140 || o.x > cx + W + 140 || o.y < cy - 10 || o.y > cy + H + 140) continue;
-      if (o.kind.flat) flat.push(o); else vis.push(o);
+      if (o.kind.flat) { flat.push(o); continue; }
+      // sortY opcional: prédio cuja frente não é a base (ex.: fachada oeste da Matriz) decide a própria
+      // profundidade conforme o jogador; os demais objetos não pagam nada (sy fica indefinido)
+      if (o.kind.sortY) o.sy = o.kind.sortY(o, pl.x, pl.y);
+      vis.push(o);
     }
     for (const o of flat) o.kind.draw(ctx, o, e);
     for (const n of npcs) if (n.vis && n.x > cx - 30 && n.x < cx + W + 30 && n.y > cy - 10 && n.y < cy + H + 40) vis.push({ npc: n, y: n.y });
     vis.push({ player: true, y: pl.y });
-    vis.sort((a, b) => a.y - b.y);
+    vis.sort(depthCmp);
     for (const v of vis) {
       if (v.player) drawWorldChar(ctx, selectedCharacter, null, pl.dir, pl.lastH, pl.moving, pl.walkIdx, pl.x, pl.y, frame);
       else if (v.npc) drawWorldChar(ctx, v.npc.id, v.npc.look, v.npc.dir, v.npc.lastH, v.npc.moving, v.npc.walkIdx, v.npc.x, v.npc.y, frame, 0.95);
@@ -1466,14 +1672,12 @@ const World = (() => {
 
     // balão de interação com a tecla: "E" no PC, mãozinha no celular
     if (prompt && state === 'world') {
-      const touch = document.body.classList.contains('touch') || matchMedia('(pointer: coarse)').matches;
-      const label = touch ? t('w_tap') : 'E';
+      const label = inputCaps.mode === 'touch' ? t('w_tap') : 'E';   // inputCaps (game.js) é a única fonte de "toque ou teclado?"
       const verb = prompt.npc ? t('w_talk_verb') : t('w_use_verb');
       const txt = `${label} ${verb}`;
       const w = pixelTextWidth(txt) + 8;
       // se a estrela da missão estiver em cima do mesmo morador, o balão sobe para não cobrir a estrela
-      const qtp = prompt.npc && questTarget(S.track);
-      const lift = qtp && Math.abs(qtp.x - prompt.x) < 12 && Math.abs(qtp.y - 30 - prompt.y) < 20 ? 14 : 0;
+      const lift = prompt.npc && qt && Math.abs(qt.x - prompt.x) < 12 && Math.abs(qt.y - 30 - prompt.y) < 20 ? 14 : 0;
       const side = prompt.side || 0;
       const bx = Math.round(prompt.x + side * (w / 2 + 9)), by = Math.round(prompt.y - 6 - lift + Math.sin(frame * 0.15) * 1.5);
       ctx.fillStyle = '#002a5c'; ctx.fillRect(bx - w / 2, by - 10, w, 11);
@@ -1487,7 +1691,6 @@ const World = (() => {
       drawPixelText(ctx, verb, bx - w / 2 + 6 + pixelTextWidth(label), by - 7, '#ffffff');
     }
     // marcador da missão acompanhada (estrela dourada pulando em cima do objetivo)
-    const qt = questTarget(S.track);
     if (qt && state !== 'talk') {
       const yy = Math.round(qt.y - 22 + Math.sin(frame * 0.12) * 2.5);
       ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(Math.round(qt.x) - 4, Math.round(qt.y) - 1, 9, 2);
@@ -1505,7 +1708,7 @@ const World = (() => {
         const ang = Math.atan2(sy - H / 2, sx - W / 2);
         const ex = Math.max(16, Math.min(W - 16, W / 2 + Math.cos(ang) * (W / 2 - 18)));
         const ey = Math.max(46, Math.min(H - 16, H / 2 + Math.sin(ang) * (H / 2 - 18)));
-        drawGuideArrow(ctx, ex, ey, ang, Math.round(Math.hypot(qt.x - pl.x, qt.y - pl.y) / TILE * WORLD_SCALE_M));
+        drawGuideArrow(ctx, ex, ey, ang, Math.round(guideMeters(pl.x, pl.y, qt.x, qt.y)));
       }
     }
 
@@ -1560,7 +1763,8 @@ const World = (() => {
     g.fillStyle = `rgba(10,16,48,${dk.toFixed(3)})`;
     g.fillRect(0, 0, W, H);
     g.globalCompositeOperation = 'destination-out';
-    const lights = [];
+    const lights = drawLights;
+    lights.length = 0;
     for (const o of objects) {
       if (!o.kind.lights || o.x < cx - 160 || o.x > cx + W + 160 || o.y < cy - 60 || o.y > cy + H + 160) continue;
       for (const l of o.kind.lights(o, e)) lights.push(l);
@@ -1591,8 +1795,8 @@ const World = (() => {
     const g = miniCanvas.getContext('2d');
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { g.fillStyle = WT_MINI[mget(x, y)]; g.fillRect(x, y, 1, 1); }
     for (const o of objects) {
-      if (o.k === 'house' || o.k === 'farmhouse' || o.k === 'shop' || o.k === 'shopside') { g.fillStyle = (o.k === 'shop' || o.k === 'shopside') ? '#9ca3af' : (o.k === 'house' && o.home ? '#0055a4' : '#c2563a'); const b = o.kind.box(o); g.fillRect(Math.floor(b[0] / TILE), Math.floor(b[1] / TILE), Math.max(1, Math.round(b[2] / TILE)), Math.max(1, Math.round(b[3] / TILE))); }
-      else if (['castle', 'church', 'shoshinji', 'tenrikyo', 'ceep', 'nitirem'].includes(o.k)) { g.fillStyle = '#f8fafc'; const b = o.kind.box(o); g.fillRect(Math.floor(b[0] / TILE), Math.floor(b[1] / TILE), Math.round(b[2] / TILE), Math.max(1, Math.round(b[3] / TILE))); }
+      if (o.k === 'house' || o.k === 'farmhouse' || o.k === 'shop' || o.k === 'shopside') { g.fillStyle = (o.k === 'shop' || o.k === 'shopside') ? '#9ca3af' : (o.k === 'house' && o.home ? '#0055a4' : '#c2563a'); const b = objBounds(o); g.fillRect(Math.floor(b[0] / TILE), Math.floor(b[1] / TILE), Math.max(1, Math.round(b[2] / TILE)), Math.max(1, Math.round(b[3] / TILE))); }
+      else if (['castle', 'church', 'church_w', 'shoshinji', 'tenrikyo', 'ceep', 'nitirem'].includes(o.k)) { g.fillStyle = '#f8fafc'; const b = objBounds(o); g.fillRect(Math.floor(b[0] / TILE), Math.floor(b[1] / TILE), Math.round(b[2] / TILE), Math.max(1, Math.round(b[3] / TILE))); }
     }
   }
 
@@ -1636,10 +1840,29 @@ const World = (() => {
     drawPixelText(ctx, hint, Math.round(W / 2 - pixelTextWidth(hint) / 2), oy + MH + 5, '#cbd5e1');
   }
 
+  // Distância em metros para a seta-guia. O mapa tem escala variável (6 m/tile no miolo da cidade, 13 m/tile na zona
+  // rural, por eixo). Se o gerador do mapa exportar WORLD_SCALE_AXES = { u: [[t0, t1, m], ...], v: [...] } (faixas de
+  // tiles com metros por tile), cada eixo é integrado faixa a faixa; senão cai na escala única WORLD_SCALE_M.
+  function axisMeters(bands, a, b) {
+    if (a > b) { const t = a; a = b; b = t; }
+    let m = 0;
+    for (let i = 0; i < bands.length; i++) {
+      const lo = Math.max(a, bands[i][0]), hi = Math.min(b, bands[i][1]);
+      if (hi > lo) m += (hi - lo) * bands[i][2];
+    }
+    return m;
+  }
+  const SCALE_AXES = typeof WORLD_SCALE_AXES !== 'undefined' && WORLD_SCALE_AXES && WORLD_SCALE_AXES.u && WORLD_SCALE_AXES.v ? WORLD_SCALE_AXES : null;
+  function guideMeters(x0, y0, x1, y1) {
+    if (!SCALE_AXES) return Math.hypot(x1 - x0, y1 - y0) / TILE * WORLD_SCALE_M;
+    return Math.hypot(axisMeters(SCALE_AXES.u, x0 / TILE, x1 / TILE), axisMeters(SCALE_AXES.v, y0 / TILE, y1 / TILE));
+  }
+
   // ================= Entrada específica do mundo =================
   window.addEventListener('keydown', (e) => {
-    if (e.target && e.target.tagName === 'INPUT') return;
-    if (state === 'talk' && !e.repeat) {
+    const kind = keyTargetKind(e);
+    if (kind === 'text') return;
+    if (state === 'talk' && !e.repeat && !isNativeActivation(e, kind)) {   // botão em foco: Espaço/Enter já o ativam (clique)
       if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') { e.preventDefault(); advance(); }
       else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowLeft') moveChoice(-1);
       else if (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ArrowRight') moveChoice(1);
@@ -1657,13 +1880,19 @@ const World = (() => {
   $('btn-wpause').addEventListener('click', () => togglePause());
   // joystick de toque: cada direção ligada vira a tecla de seta correspondente
   const JOY_KEY = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
-  const joystick = createJoystick($('wjoy'), (dir, on) => { keys[JOY_KEY[dir]] = on; });
+  const joystick = createJoystick($('wjoy'), (dir, on) => { touchKeys[JOY_KEY[dir]] = on; });   // estado próprio do toque: não apaga a seta física
+  onReleaseAllInputs(() => joystick.release(true));   // transição/blur: solta o dedo virtual e zera as direções na hora
   bindTouch($('wbtn-act'), 'KeyE');
   $('wbtn-run').addEventListener('pointerdown', (e) => { e.preventDefault(); runToggle = !runToggle; $('wbtn-run').classList.toggle('pressed', runToggle); });
+  // A corrida de toque é uma trava: toda soltura geral (transição de estado, menu, Novo Jogo, blur) a desliga, senão o
+  // jogador voltava ao mundo correndo sem ter pedido e com o botão aceso.
+  onReleaseAllInputs(() => { if (runToggle) { runToggle = false; $('wbtn-run').classList.remove('pressed'); } });
 
   return {
-    start, begin, leave, isViewing, save, hasSave, wipe, isActive, pending, update, draw, music, returnFromStage, stageCleared,
+    start, begin, leave, isViewing, busy, closeMap, closeBoard, save, hasSave, wipe, isActive, pending, update, draw, music, returnFromStage, stageCleared,
     get state() { return S; },
+    // Reescreve o HUD do mundo já (troca de idioma nas Configurações): o cache de texto impediria a atualização
+    refreshHud() { if (S && pl) updateHud(true); },
     // Ferramenta de teste (console): World.teleport(tx, ty, hora)
     teleport(tx, ty, hour) { if (!pl) return; pl.x = tx * TILE + 8; pl.y = (ty + 1) * TILE - 2; if (hour != null) S.min = hour * 60; snapCam(); music(); },
     // Coloca o jogador logo acima de um morador, virado para ele (teste)

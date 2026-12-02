@@ -515,7 +515,7 @@ function shoshinjiDraw(g, o, env) {
     }
 
 // ================= Objetos (prédios, árvores, mobiliário) =================
-// Cada tipo: box(o) -> [x,y,w,h] de colisão em px · draw(g,o,env) · lights(o,env) -> [{x,y,r}]
+// Cada tipo: box(o) -> [x,y,w,h] ou lista [[x,y,w,h],...] de colisão em px · draw(g,o,env) · lights(o,env) -> [{x,y,r}]
 // o.x = centro (px), o.y = base (px) — exceto casas, onde o.x é a borda esquerda.
 const WALLS = ['#f1e9da', '#f4d6a0', '#cfe3f0', '#e8c7c0', '#d7ead0', '#f7f1e3', '#e9d8b4', '#f3e1c7', '#dfe7ef'];
 // Comércios da Avenida Rio de Janeiro
@@ -968,7 +968,9 @@ const WORLD_KINDS = {
   // telhado de barro de quatro águas, frontão creme e varanda com frontão menor; à direita, o anexo de
   // dois andares com portões vermelhos.
   shoshinji: {
-    box: (o) => [o.x - 102, o.y - 90, 204, 90],
+    // Três caixas: salão (fundo) + muro esquerdo + muro direito. O vão de 22 px entre os muros
+    // (x-35..x-13, desenho x0,75) é a escadaria vermelha, a única entrada pisável até o salão.
+    box: (o) => [[o.x - 102, o.y - 90, 204, 66], [o.x - 102, o.y - 24, 67, 24], [o.x - 13, o.y - 24, 115, 24]],
     draw: (g, o, env) => {
       // desenhado em 3/4 do tamanho: no canvas 4x cada pixel vira 3 pixels exatos (continua nítido)
       g.save(); g.translate(o.x, o.y); g.scale(0.75, 0.75); g.translate(-o.x, -o.y);

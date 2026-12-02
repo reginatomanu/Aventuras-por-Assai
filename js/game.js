@@ -11,10 +11,28 @@ const wrapper = $('game-wrapper');
 
 // ================= Persistência =================
 function loadJSON(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
-function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem storage */ } }
+function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; /* sem storage */ } }
 
 const DEFAULT_SETTINGS = { lang: 'pt', music: 50, sfx: 70, hud: 'normal', touch: 'auto', ctrlSize: 'large', ctrlOpacity: 85, leftHanded: false };
-let settings = { ...DEFAULT_SETTINGS, ...loadJSON('assai_settings', {}) };
+// O localStorage pode trazer qualquer coisa (editado, de outra versão, JSON truncado): cada campo é conferido, e o que for
+// inválido vira o padrão. Número fora da faixa é limitado à faixa do controle (volume 0..100, opacidade 20..100) e nunca chega
+// ao áudio como NaN (AudioParam.value lança TypeError com valor não finito).
+function normalizeSettings(raw) {
+  const r = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const d = DEFAULT_SETTINGS;
+  const pick = (v, list, def) => (list.includes(v) ? v : def);
+  const num = (v, lo, hi, def) => (typeof v === 'number' && isFinite(v) ? Math.round(Math.min(hi, Math.max(lo, v))) : def);
+  return {
+    lang: typeof r.lang === 'string' && Object.prototype.hasOwnProperty.call(I18N, r.lang) ? r.lang : d.lang,
+    music: num(r.music, 0, 100, d.music), sfx: num(r.sfx, 0, 100, d.sfx),
+    hud: pick(r.hud, ['small', 'normal', 'large'], d.hud),
+    touch: pick(r.touch, ['auto', 'always', 'never'], d.touch),
+    ctrlSize: pick(r.ctrlSize, ['normal', 'large', 'huge'], d.ctrlSize),
+    ctrlOpacity: num(r.ctrlOpacity, 20, 100, d.ctrlOpacity),
+    leftHanded: typeof r.leftHanded === 'boolean' ? r.leftHanded : d.leftHanded,
+  };
+}
+let settings = normalizeSettings(loadJSON('assai_settings', {}));
 let achievements = loadJSON('assai_ach', {});
 let bestStars = loadJSON('assai_stars', {});
 
@@ -25,15 +43,19 @@ let bestStars = loadJSON('assai_stars', {});
 //   AventurasAssai.onGameEnd = (resultado) => {...}
 //   AventurasAssai.onAchievement = (id) => {...}
 let hostPlayer = null;
+// Ranking local: o que estiver no localStorage pode ter sido editado/corrompido; só entra o que é objeto, o resto recomeça do vazio
+function readLocalRanking() {
+  const list = loadJSON('assai_ranking', []);
+  return Array.isArray(list) ? list.filter((e) => e && typeof e === 'object') : [];
+}
 const localRanking = {
   async submit(entry) {
-    const list = loadJSON('assai_ranking', []);
+    const list = readLocalRanking();
     list.push(entry);
-    list.sort((a, b) => b.score - a.score);
-    saveJSON('assai_ranking', list.slice(0, 50));
-    return true;
+    list.sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+    return saveJSON('assai_ranking', list.slice(0, 50));   // false se o navegador não deixou gravar (saveScore só mostra sucesso se salvou)
   },
-  async fetchTop(n = 10) { return loadJSON('assai_ranking', []).slice(0, n); },
+  async fetchTop(n = 10) { return readLocalRanking().slice(0, n); },
 };
 let rankingProvider = localRanking;
 window.AventurasAssai = {
@@ -43,6 +65,25 @@ window.AventurasAssai = {
   onAchievement: null,
   getAchievements: () => ({ ...achievements }),
 };
+// Erros que o jogo engole de propósito (hospedeiro, ranking, quadro do loop) vão para o console no máximo 1 vez por segundo
+// por origem+mensagem, para um erro que se repete a cada quadro não inundar o console.
+const errLog = {};
+function reportError(where, err, now = Date.now()) {
+  const key = where + ':' + (err && err.message);
+  if (errLog[key] !== undefined && now - errLog[key] < 1000) return;
+  errLog[key] = now;
+  try { console.error('[Aventuras por Assaí] erro em ' + where + ':', err); } catch (e) { /* console indisponível */ }
+}
+// Chama um gancho do app hospedeiro (AventurasAssai.onGameEnd / onAchievement). Exceção síncrona ou Promise rejeitada
+// do aplicativo de fora vira só um aviso no console: nunca pode derrubar a partida nem deixar uma promessa sem tratamento.
+function callHost(what, method, ...args) {
+  const host = window.AventurasAssai;
+  try {
+    if (typeof host[method] !== 'function') return;
+    const r = host[method](...args);
+    if (r && typeof r.then === 'function') r.then(undefined, (e) => reportError('host ' + what, e));
+  } catch (e) { reportError('host ' + what, e); }
+}
 
 // ================= Fases =================
 const P = (x, y, w, mx = 0, my = 0, sp = 0) => ({ x, y, w, mx, my, sp });
@@ -154,7 +195,27 @@ let platforms = [], lanterns = [], enemies = [], flowers = [], particles = [], p
 let score = 0, lives = 3, sakuraCount = 0, totalStars = 0, totalFrames = 0;
 let secretFound = false, tookDamage = false, nextStageId = 2, scoreSaved = false;
 let st = {};
+// Entrada em três fontes separadas, combinadas por OU em syncKeys() no começo de cada update():
+//   kbKeys    -> teclado físico (keydown/keyup)
+//   touchKeys -> joystick e botões virtuais (pointer)
+//   pressLatch-> "foi apertado" desde o último quadro: um toque/tecla mais rápido que um quadro (16 ms) ainda é visto
+// Antes tudo escrevia direto em keys: soltar o joystick zerava ArrowLeft com a seta física ainda apertada, e um toque
+// rápido no botão de ação (pointerdown+pointerup entre dois quadros) se perdia. O jogo só LÊ keys (a foto do quadro).
 const keys = {};
+const kbKeys = {}, touchKeys = {}, pressLatch = {};
+function pressKey(src, code) { src[code] = true; pressLatch[code] = true; }
+function syncKeys() {
+  for (const k in keys) keys[k] = false;
+  for (const k in kbKeys) if (kbKeys[k]) keys[k] = true;
+  for (const k in touchKeys) if (touchKeys[k]) keys[k] = true;
+  for (const k in pressLatch) if (pressLatch[k]) { keys[k] = true; pressLatch[k] = false; }
+}
+// "Consome" teclas de ação (ex.: o Enter que fechou um diálogo não pode valer como ação no mundo). Quem segue apertado
+// volta no próximo syncKeys, mas as bordas (actHeld/jumpHeld) impedem que isso conte como novo toque.
+function consumeKeys(...codes) { for (const c of codes) { keys[c] = false; pressLatch[c] = false; } }
+// Quem guarda estado de entrada além de keys (joystick, botões virtuais pressionados) registra aqui como se solta.
+const inputReleasers = [];
+const onReleaseAllInputs = (fn) => { inputReleasers.push(fn); };
 let jumpHeld = false, jumpBuffer = 0, coyote = 0;
 let typewriterTimer = null, bannerTimer = null, pausedFrom = null, settingsReturn = null;
 
@@ -162,10 +223,74 @@ const GRAV = 0.22, MAXFALL = 5.2, SPEED = 1.75, ACC = 0.3, JUMP = -5.25, JUMP_CU
 
 const STARS_BG = Array.from({ length: 70 }, (_, i) => ({ x: (i * 137 + 11) % W, y: 4 + ((i * 89) % 120), big: i % 7 === 0, ph: i * 0.7 }));
 
+// ================= Capacidades de entrada (fonte única de verdade) =================
+// Só aqui se decide "há toque?", "há teclado/mouse?" e qual interface mostrar (joystick e botões virtuais,
+// dicas de teclado, rótulo do balão de interação). Antes, game.js, world.js e o CSS usavam critérios diferentes
+// (largura da janela, 'pointer: coarse', classe 'touch' que nunca existia) e se contradiziam.
+//   inputCaps.touch / .fine  -> o aparelho tem tela de toque / tem mouse ou touchpad (any-pointer / any-hover)
+//   inputCaps.mode           -> 'touch' ou 'kbd': que tipo de dica mostrar. Só-toque = sempre 'touch'; sem toque = sempre 'kbd';
+//                               híbrido (notebook com tela de toque) segue o último tipo de entrada realmente usado.
+//   inputCaps.virtualControls() -> joystick e botões virtuais devem aparecer? (nunca sem toque, mesmo em "Sempre")
+// O resultado vai para <html data-input="touch|kbd"> e o CSS esconde as dicas de teclado (.desktop-only) por ele.
+const inputCaps = (() => {
+  const QUERIES = ['(any-pointer: coarse)', '(any-pointer: fine)', '(any-hover: hover)', '(pointer: coarse)'];
+  const keep = [];                 // mantém os MediaQueryList vivos (senão o navegador pode descartar os ouvintes)
+  let hasTouch = false, hasFine = false, primaryCoarse = false, touchSeen = false;
+  let last = null;                 // último tipo de entrada usado: 'touch' | 'kbd' | null (nenhum ainda)
+  let mode = 'kbd';
+  const mq = (q) => { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } };
+
+  function recompute() {
+    hasTouch = touchSeen || (navigator.maxTouchPoints || 0) > 0 || mq('(any-pointer: coarse)');
+    hasFine = mq('(any-pointer: fine)') || mq('(any-hover: hover)');
+    primaryCoarse = mq('(pointer: coarse)');
+    const next = !hasTouch ? 'kbd' : !hasFine ? 'touch' : (last || (primaryCoarse ? 'touch' : 'kbd'));
+    const changed = next !== mode;
+    mode = next;
+    document.documentElement.dataset.input = mode;
+    return changed;
+  }
+  // Relê o aparelho e, se algo que importa mudou, atualiza os controles na tela
+  function refresh() {
+    const before = hasTouch;
+    const changed = recompute();
+    if (changed || before !== hasTouch) updateMobileControls();
+  }
+  // Registra o tipo de entrada que o jogador acabou de usar (só muda a interface em aparelho híbrido)
+  function note(kind) {
+    if (kind === 'touch') touchSeen = true;   // um toque de verdade prova que há tela de toque, mesmo que o navegador não declare
+    if (kind === last) return;
+    last = kind;
+    refresh();
+  }
+  const api = {
+    get touch() { return hasTouch; },
+    get fine() { return hasFine; },
+    get mode() { return mode; },
+    // "Automático" segue o aparelho; "Sempre" mantém na tela (em aparelho com toque) mesmo se o último uso foi o teclado; "Nunca" esconde.
+    virtualControls() {
+      if (!hasTouch || settings.touch === 'never') return false;
+      return settings.touch === 'always' || mode === 'touch';
+    },
+    refresh, note,
+  };
+  QUERIES.forEach((q) => {
+    try {
+      const m = window.matchMedia(q);
+      keep.push(m);
+      if (m.addEventListener) m.addEventListener('change', refresh); else if (m.addListener) m.addListener(refresh);
+    } catch (e) { /* navegador sem matchMedia: fica só com maxTouchPoints */ }
+  });
+  recompute();
+  // pointerdown: toque/caneta => 'touch'; mouse => 'kbd' (teclado e mouse são o mesmo "lado" PC)
+  window.addEventListener('pointerdown', (e) => note(e.pointerType === 'touch' || e.pointerType === 'pen' ? 'touch' : 'kbd'), true);
+  return api;
+})();
+
 // ================= Configurações =================
 function updateTouchControlSize() {
   const mc = $('mobile-controls');
-  if (!mc) return;
+  if (!mc || !inputCaps.touch) return;   // sem toque os controles nunca aparecem: não há o que dimensionar
   const sizeKey = settings.ctrlSize || 'large';
   mc.dataset.ctrlSize = sizeKey;
   const factor = { normal: 0.11, large: 0.145, huge: 0.18 }[sizeKey] || 0.145;
@@ -188,8 +313,12 @@ function updateTouchControlSize() {
     jb.style.fontSize = Math.round(jumpPx * 0.44) + 'px';
   }
 }
-window.addEventListener('resize', updateTouchControlSize);
-window.addEventListener('orientationchange', () => setTimeout(updateTouchControlSize, 120));
+// (resize: o ouvinte único lá embaixo chama inputCaps.refresh + updateMobileControls, que redimensiona quando os controles estão na tela)
+// Girar a tela muda o tamanho útil e às vezes as capacidades (teclado/dock conectado): relê tudo depois que o navegador assentar
+window.addEventListener('orientationchange', () => {
+  forgetAllInputs();   // o dedo que estava no botão não vai receber pointerup depois da rotação
+  setTimeout(() => { inputCaps.refresh(); updateTouchControlSize(); }, 120);
+});
 
 function applySettings() {
   LANG = settings.lang;
@@ -209,6 +338,7 @@ function applySettings() {
   $('set-left').checked = !!settings.leftHanded;
   saveJSON('assai_settings', settings);
   updateMobileControls();
+  if (worldReady()) World.refreshHud();   // HUD do mundo tem cache de texto: sem isto o dia da semana/rótulos ficavam no idioma antigo
   if (state === 'intro') $('dialogue-text').textContent = t((introBack ? 'dialogue_back_' : 'dialogue_') + selectedCharacter);
 }
 
@@ -218,13 +348,27 @@ function bindSetting(id, key, transform = (v) => v, evt = 'input') {
     applySettings();
   });
 }
+// Controle deslizante: arrastar dispara dezenas de 'input' por segundo. Enquanto arrasta, só aplica o efeito leve
+// (volume/opacidade e o rótulo de %); o applySettings completo (applyI18n, localStorage) roda uma vez no 'change'.
+function bindSlider(id, key, live) {
+  const el = $(id);
+  el.addEventListener('input', () => {
+    settings[key] = Number(el.value);
+    $(id + '-val').textContent = settings[key] + '%';
+    live();
+  });
+  el.addEventListener('change', () => { settings[key] = Number(el.value); applySettings(); });
+}
 bindSetting('set-lang', 'lang', String, 'change');
-bindSetting('set-music', 'music', Number);
-bindSetting('set-sfx', 'sfx', Number);
+bindSlider('set-music', 'music', () => Audio8.setVolumes(settings.music / 100, settings.sfx / 100));
+bindSlider('set-sfx', 'sfx', () => Audio8.setVolumes(settings.music / 100, settings.sfx / 100));
 bindSetting('set-hud', 'hud', String, 'change');
 bindSetting('set-touch', 'touch', String, 'change');
 bindSetting('set-ctrl-size', 'ctrlSize', String, 'change');
-bindSetting('set-ctrl-opacity', 'ctrlOpacity', Number);
+bindSlider('set-ctrl-opacity', 'ctrlOpacity', () => {
+  $('mobile-controls').style.opacity = settings.ctrlOpacity / 100;
+  const wc = $('world-controls'); if (wc) wc.style.opacity = settings.ctrlOpacity / 100;
+});
 bindSetting('set-left', 'leftHanded', Boolean, 'change');
 $('set-sfx').addEventListener('change', () => Audio8.sfx.coin());
 
@@ -236,41 +380,118 @@ $('btn-fullscreen').addEventListener('click', () => {
   } else if (document.exitFullscreen) document.exitFullscreen();
 });
 
-// Telas de toque, ponteiro "grosso" ou janela estreita (celular, simulação do navegador) mostram os controles.
-const isTouchDevice = () =>
-  'ontouchstart' in window || navigator.maxTouchPoints > 0 ||
-  (window.matchMedia && (matchMedia('(pointer: coarse)').matches || matchMedia('(hover: none)').matches || matchMedia('(max-width: 900px)').matches));
-window.addEventListener('resize', () => updateMobileControls());
+// Mostra o joystick/botões virtuais só quando inputCaps manda (aparelho com toque) e o estado pede.
+window.addEventListener('resize', () => { inputCaps.refresh(); updateMobileControls(); });
 function updateMobileControls() {
-  const touchOn = settings.touch === 'always' || (settings.touch === 'auto' && isTouchDevice());
+  const touchOn = inputCaps.virtualControls();
   const show = touchOn && state === 'playing';
   const showW = touchOn && state === 'world';
+  const flip = $('mobile-controls').classList.contains('hidden') === show || $('world-controls').classList.contains('hidden') === showW;
   $('mobile-controls').classList.toggle('hidden', !show);
   $('world-controls').classList.toggle('hidden', !showW);
+  if (flip) releaseAllInputs();   // controle que aparece/some não pode deixar direção ou botão preso
   if (show || showW) updateTouchControlSize();
 }
 
 // ================= Entrada =================
 const GAME_KEYS = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+// Quem recebeu a tecla? Campo de texto/seleção é do navegador (setas, Espaço e letras mexem no campo: nem preventDefault,
+// nem ação do jogo). Em botão, Espaço/Enter já o ativam nativamente (o clique cuida da ação), então o jogo não age junto;
+// o resto das teclas (setas, WASD, E, P, Esc...) continua sendo do jogo. world.js usa os mesmos dois helpers.
+function keyTargetKind(e) {
+  const el = e.target;
+  if (!el || !el.tagName) return null;
+  const tag = el.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || el.isContentEditable) return 'text';
+  return tag === 'BUTTON' ? 'button' : null;
+}
+const isNativeActivation = (e, kind) => kind === 'button' && (e.code === 'Space' || e.code === 'Enter');
+
+// Esc: primeiro fecha o que está por cima (modal, painel); só sem nada aberto alterna a pausa
+function onEscape() {
+  const top = topModal();
+  if (top) { closeModal(top); return; }
+  if (state === 'panel') { leaveEndScreen(); return; }
+  if (state === 'playing' || state === 'world' || state === 'paused') togglePause();
+}
+
 window.addEventListener('keydown', (e) => {
-  if (e.target && e.target.tagName === 'INPUT') return;
-  if (!e.repeat) keys[e.code] = true;
+  const kind = keyTargetKind(e);
+  if (kind === 'text') {
+    // Campo/seleção/controle deslizante é do navegador: nenhuma tecla do jogo age aqui, com uma exceção. O Esc fecha o modal
+    // de cima mesmo com o foco num select ou slider (as Configurações são cheias deles e só fechavam com o mouse). Fora de
+    // modal o Esc não faz nada aqui (não pode descartar a tela final enquanto se digita o nome); em composição de IME ele é do IME.
+    if (e.code === 'Escape' && !e.repeat && !e.isComposing) { const top = topModal(); if (top) closeModal(top); }
+    return;
+  }
+  inputCaps.note('kbd');   // em aparelho híbrido, as dicas passam a mostrar o teclado
+  if (isNativeActivation(e, kind)) return;
+  physicalDown[e.code] = true;
+  // repeat de uma seta/WASD/Shift que está apertada mas fora de keys (foi solta por uma transição ou pelo blur): o jogo reassume
+  if (e.repeat && !kbKeys[e.code] && HELD_WORLD.includes(e.code)) inputsDirty = true;
+  if (!e.repeat) pressKey(kbKeys, e.code);
   if (GAME_KEYS.includes(e.code)) e.preventDefault();
+  // Segurar a tecla gera repeat: Enter mantido na tela inicial pulava a abertura, P/Esc alternavam a pausa várias vezes
+  if (e.repeat) return;
   if (state === 'intro' && (e.code === 'Space' || e.code === 'Enter')) closeIntro();
   else if (state === 'menu' && e.code === 'Enter' && !anyModalOpen()) startGame();
-  else if ((e.code === 'KeyP' || e.code === 'Escape') && (state === 'playing' || state === 'world' || state === 'paused')) togglePause();
+  else if (e.code === 'Escape') onEscape();
+  else if (e.code === 'KeyP' && !anyModalOpen() && (state === 'playing' || state === 'world' || state === 'paused')) togglePause();
 });
-window.addEventListener('keyup', (e) => { keys[e.code] = false; });
-window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+// Clique de mouse/toque deixa o foco no botão: aí Espaço/Enter (ações do jogo) seriam "comidos" pelo botão. Só o clique
+// vindo do teclado (detail 0, navegação por Tab) mantém o foco.
+window.addEventListener('click', (e) => {
+  if (e.detail === 0) return;
+  const b = e.target && e.target.closest && e.target.closest('button');
+  if (b) b.blur();
+});
+window.addEventListener('keyup', (e) => { kbKeys[e.code] = false; delete physicalDown[e.code]; });
+
+// Solta TUDO de uma vez: teclas, direções do joystick e botões virtuais. Chamado ao perder o foco/ficar oculto e em toda
+// transição de estado, porque o keyup/pointerup pode nunca chegar (a janela perdeu o foco, o botão foi escondido, o diálogo
+// abriu no meio do toque). Nada de ação dispara sozinho depois da transição (keydown com repeat é ignorado), mas um jogador
+// que segue segurando a seta não pode ter de soltar e apertar de novo: physicalDown lembra o que está fisicamente apertado e
+// restoreHeldMovement() devolve SÓ movimento e corrida a keys quando o jogo volta a aceitar entrada (ver update()).
+const physicalDown = {};
+const HELD_WORLD = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS', 'ShiftLeft', 'ShiftRight'];
+// Na fase de plataforma, Cima/W é pulo e Baixo/S é descer da plataforma: são ações, então só o horizontal volta
+const HELD_PLATFORM = ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'];
+let inputsDirty = false;   // houve soltura geral e ainda não se devolveu o que segue apertado
+function releaseAllInputs() {
+  for (const k in keys) keys[k] = false;
+  for (const k in kbKeys) kbKeys[k] = false;
+  for (const k in touchKeys) touchKeys[k] = false;
+  for (const k in pressLatch) pressLatch[k] = false;
+  for (const fn of inputReleasers) fn();
+  inputsDirty = true;
+}
+function restoreHeldMovement() {
+  inputsDirty = false;
+  for (const code of state === 'playing' ? HELD_PLATFORM : HELD_WORLD) if (physicalDown[code]) kbKeys[code] = true;
+}
+// Perda de foco/ocultação/rotação: aqui o keyup pode nunca chegar, então se esquece até o que estava fisicamente apertado
+function forgetAllInputs() {
+  for (const k in physicalDown) delete physicalDown[k];
+  releaseAllInputs();
+  inputsDirty = false;
+}
+window.addEventListener('blur', forgetAllInputs);
+window.addEventListener('pagehide', forgetAllInputs);
 
 function bindTouch(btn, code) {
-  const on = (e) => { e.preventDefault(); keys[code] = true; btn.classList.add('pressed'); if (btn.setPointerCapture && e.pointerId != null) try { btn.setPointerCapture(e.pointerId); } catch (_) {} };
-  const off = (e) => { e.preventDefault(); keys[code] = false; btn.classList.remove('pressed'); };
+  let pid = null;
+  const release = () => {
+    if (pid !== null && btn.releasePointerCapture) try { btn.releasePointerCapture(pid); } catch (_) {}
+    pid = null; touchKeys[code] = false; btn.classList.remove('pressed');
+  };
+  const on = (e) => { e.preventDefault(); pid = e.pointerId != null ? e.pointerId : null; pressKey(touchKeys, code); btn.classList.add('pressed'); if (btn.setPointerCapture && e.pointerId != null) try { btn.setPointerCapture(e.pointerId); } catch (_) {} };
+  const off = (e) => { e.preventDefault(); release(); };
   btn.addEventListener('pointerdown', on);
   btn.addEventListener('pointerup', off);
   btn.addEventListener('pointercancel', off);
   btn.addEventListener('lostpointercapture', off);
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  onReleaseAllInputs(release);
 }
 bindTouch($('btn-left'), 'ArrowLeft');
 bindTouch($('btn-right'), 'ArrowRight');
@@ -287,21 +508,25 @@ const unlockAudio = () => {
 window.addEventListener('pointerdown', unlockAudio);
 window.addEventListener('keydown', unlockAudio);
 
-document.addEventListener('visibilitychange', () => { if (document.hidden && (state === 'playing' || state === 'world')) togglePause(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  forgetAllInputs();
+  if (state === 'playing' || state === 'world') togglePause();
+});
 
 // ================= Menu / UI =================
-function selectChar(c) {
+function selectChar(c, silent) {
   selectedCharacter = c;
   $('select-male').classList.toggle('selected', c === 'male');
   $('select-female').classList.toggle('selected', c === 'female');
-  Audio8.sfx.select();
+  if (!silent) Audio8.sfx.select();
 }
 $('select-male').addEventListener('click', () => selectChar('male'));
 $('select-female').addEventListener('click', () => selectChar('female'));
 $('btn-start').addEventListener('click', () => startGame());
 $('btn-dialogue-ok').addEventListener('click', closeIntro);
 $('btn-result-continue').addEventListener('click', continueAfterResult);
-$('btn-restart').addEventListener('click', () => { $('end-screen').classList.add('hidden'); World.returnFromStage(); });
+$('btn-restart').addEventListener('click', leaveEndScreen);
 $('btn-new-game').addEventListener('click', () => {
   if (!window.confirm(t('w_confirm_new'))) return;
   World.wipe();
@@ -315,21 +540,44 @@ $('btn-pause-settings').addEventListener('click', () => { $('pause-modal').class
 $('btn-open-settings').addEventListener('click', () => openModal('settings-modal'));
 $('btn-open-ranking').addEventListener('click', () => { renderRanking($('ranking-list'), 10); openModal('ranking-modal'); });
 $('btn-open-achievements').addEventListener('click', () => { renderAchievements(); openModal('achievements-modal'); });
-document.querySelectorAll('.close-modal').forEach((b) => b.addEventListener('click', () => {
-  const m = b.closest('.overlay');
-  m.classList.add('hidden');
-  if (settingsReturn && m.id === 'settings-modal') { $(settingsReturn).classList.remove('hidden'); settingsReturn = null; }
-}));
+document.querySelectorAll('.close-modal').forEach((b) => b.addEventListener('click', () => closeModal(b.closest('.overlay').id)));
 $('btn-save-score').addEventListener('click', saveScore);
+// Enter no campo do nome salva (antes o keydown global ignora campos de texto e nada acontecia). isComposing: Enter do IME só confirma a palavra.
+$('player-name').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.repeat && !e.isComposing) { e.preventDefault(); saveScore(); }
+});
 
 function openModal(id, returnTo = null) {
+  releaseAllInputs();
   settingsReturn = returnTo;
   $(id).classList.remove('hidden');
   Audio8.sfx.select();
 }
-function anyModalOpen() {
-  return ['settings-modal', 'ranking-modal', 'achievements-modal'].some((id) => !$(id).classList.contains('hidden'));
+// Fonte única de "há modal aberto?". A ordem é a do DOM: todos os .overlay têm o mesmo z-index, então o último
+// aberto da lista é o que aparece por cima (e o que o Esc fecha primeiro).
+const MODAL_IDS = ['place-modal', 'quest-modal', 'ranking-modal', 'achievements-modal', 'settings-modal'];
+const MODAL_ELS = MODAL_IDS.map($);   // elementos guardados: o mundo consulta isto a cada quadro
+function topModal() {
+  for (let i = MODAL_ELS.length - 1; i >= 0; i--) if (!MODAL_ELS[i].classList.contains('hidden')) return MODAL_IDS[i];
+  return null;
 }
+function anyModalOpen() { return topModal() !== null; }
+function closeModal(id) {
+  releaseAllInputs();
+  if (id === 'place-modal') World.closeMap();          // o mapa-múndi e o quadro mexem no estado do mundo
+  else if (id === 'quest-modal') World.closeBoard();
+  else {
+    $(id).classList.add('hidden');
+    if (settingsReturn && id === 'settings-modal') { $(settingsReturn).classList.remove('hidden'); settingsReturn = null; }
+  }
+}
+// Fecha todos os modais de uma vez (entrar no jogo, voltar ao menu, entrar numa fase): nada fica aberto por cima da tela nova
+function closeAllModals() {
+  MODAL_IDS.forEach((id) => $(id).classList.add('hidden'));
+  settingsReturn = null;
+}
+// "Voltar ao mapa" do painel de pontuação (botão e Esc)
+function leaveEndScreen() { $('end-screen').classList.add('hidden'); World.returnFromStage(); }
 
 function toast(html) {
   const el = document.createElement('div');
@@ -364,7 +612,7 @@ function unlock(id) {
     toast(`${lucideSvg(a ? a.icon : 'medal')} <b>${t('ach_unlocked')}</b> ${t('ach_' + id)}`);
     Audio8.sfx.achievement();
   }, 350);
-  if (typeof window.AventurasAssai.onAchievement === 'function') window.AventurasAssai.onAchievement(id);
+  callHost('onAchievement', 'onAchievement', id);
 }
 
 function renderAchievements() {
@@ -377,13 +625,17 @@ function renderAchievements() {
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// O ranking pode vir do app hospedeiro: nada do que ele devolver (não-array, itens nulos, campos com HTML) pode lançar ou entrar cru no innerHTML
 async function renderRanking(el, n, highlight) {
   let list = [];
-  try { list = await rankingProvider.fetchTop(n); } catch (e) { list = []; }
-  if (!list || !list.length) { el.innerHTML = `<li class="empty">${t('ranking_empty')}</li>`; return; }
+  try {
+    const r = await rankingProvider.fetchTop(n);
+    if (Array.isArray(r)) list = r.filter((x) => x && typeof x === 'object').slice(0, n);
+  } catch (e) { reportError('ranking.fetchTop', e); }
+  if (!list.length) { el.innerHTML = `<li class="empty">${t('ranking_empty')}</li>`; return; }
   el.innerHTML = list.map((r) => `
     <li class="${highlight && r.date === highlight ? 'me' : ''}">
-      <span>${esc(r.name)}</span><span>${String(r.score).padStart(6, '0')}</span><span class="rk-stars">${r.stars || 0} ${lucideSvg('star')}</span>
+      <span>${esc(r.name == null ? '' : r.name)}</span><span>${esc(String(r.score == null ? 0 : r.score).padStart(6, '0'))}</span><span class="rk-stars">${esc(r.stars || 0)} ${lucideSvg('star')}</span>
     </li>`).join('');
 }
 
@@ -394,15 +646,26 @@ function refreshNameRow() {
   if (hasHost) $('host-player').textContent = `${t('playing_as')}: ${hostPlayer.name}`;
 }
 
+// Cada tela final (game over, vitória, painel do totem) é uma "rodada" de pontuação com o trinco livre: salvar uma não impede
+// salvar a seguinte. scoreSaved = já gravou; savingScore = envio em andamento (um segundo clique na mesma tela não duplica).
+let scoreRound = 0, savingScore = false;
+function newScoreRound() { scoreRound++; scoreSaved = false; savingScore = false; }
+
 async function saveScore() {
-  if (scoreSaved) return;
+  if (scoreSaved || savingScore) return;
+  const round = scoreRound;
+  savingScore = true;
   const name = (hostPlayer && hostPlayer.name) || $('player-name').value.trim() || t('player');
   const entry = {
     playerId: hostPlayer ? hostPlayer.id : null, name, score, stars: totalStars,
     character: selectedCharacter === 'male' ? 'José' : 'Sakura',
     timeSeconds: Math.round(totalFrames / 60), won: state === 'won', hearts: World.state ? World.state.hearts || 0 : 0, date: new Date().toISOString(),
   };
-  try { await rankingProvider.submit(entry); } catch (e) { /* falha silenciosa */ }
+  let ok = false;
+  try { ok = (await rankingProvider.submit(entry)) !== false; } catch (e) { reportError('ranking.submit', e); }
+  if (round !== scoreRound) return;   // a tela mudou durante o envio (novo jogo, outro fim): o resultado não vale para a rodada atual
+  savingScore = false;
+  if (!ok) return;   // não gravou: sem mensagem de sucesso e o trinco continua livre para tentar de novo
   scoreSaved = true;
   $('save-msg').classList.remove('hidden');
   refreshNameRow();
@@ -464,13 +727,24 @@ function loadStage(id) {
   updateHUD();
 }
 
+// Continuar devolve o que o save guardou da sessão: personagem, estrelas e se levou dano. Save antigo (sem o campo) não escolhe
+// personagem por ninguém: fica o que está marcado no menu. World.start já validou os tipos (normalizeSave).
+function restoreSession(ws) {
+  if (!ws) return;
+  if (ws.character === 'male' || ws.character === 'female') selectChar(ws.character, true);
+  totalStars = ws.totalStars || 0;
+  tookDamage = !!ws.tookDamage;
+}
+
 // O jogo começa no mapa aberto de Assaí; as fases de plataforma viram desafios dentro dos locais.
 let introBack = false;
 function startGame(fresh = false) {
   Audio8.ensure();
   lives = 3; sakuraCount = 0; totalStars = 0; totalFrames = 0;
-  secretFound = false; tookDamage = false; scoreSaved = false;
+  secretFound = false; tookDamage = false; newScoreRound();
   introBack = World.start(fresh);
+  if (introBack) restoreSession(World.state);
+  closeAllModals();
   $('menu-screen').classList.add('hidden');
   $('hud').classList.add('hidden');
   state = 'intro';
@@ -500,11 +774,12 @@ function closeIntro() {
   if (state !== 'intro') return;
   if (typewriterTimer) { clearInterval(typewriterTimer); typewriterTimer = null; }
   $('dialogue-box').classList.add('hidden');
-  keys.Space = false; keys.Enter = false; jumpHeld = true;
+  consumeKeys('Space', 'Enter'); jumpHeld = true;
   World.begin();
 }
 
 function togglePause() {
+  if ((state === 'playing' || state === 'world') && World.busy()) return;   // no meio do fade/transição não pausa (o fade travaria)
   if (state === 'playing' || state === 'world') {
     pausedFrom = state;
     state = 'paused';
@@ -512,6 +787,7 @@ function togglePause() {
     Audio8.stopMusic();
     if (pausedFrom === 'world') World.save();
   } else if (state === 'paused') {
+    orientPaused = false;   // retomada (pelo jogador ou por syncOrientationPause): a pausa deixa de ser "do retrato"
     state = pausedFrom || 'playing';
     $('pause-modal').classList.add('hidden');
     $('settings-modal').classList.add('hidden');
@@ -521,9 +797,27 @@ function togglePause() {
   updateMobileControls();
 }
 
+// Retrato num aparelho de toque: o CSS cobre o jogo com o aviso "gire o aparelho" (.rotate-hint, mesma media query), mas o jogo seguia
+// rodando atrás dele (relógio, música, inimigos). Aqui usa-se a MESMA pausa do jogador (togglePause); orientPaused marca que foi esta
+// lógica que pausou, e só nesse caso a volta à paisagem retoma (pausa manual ou por troca de aba nunca é desfeita pela rotação).
+const portraitMQ = (() => { try { return window.matchMedia('(orientation: portrait) and (pointer: coarse)'); } catch (e) { return null; } })();
+let orientPaused = false;
+function syncOrientationPause() {
+  if (portraitMQ && portraitMQ.matches && inputCaps.touch) {
+    // togglePause recusa durante transição (fade): update() chama de novo a cada quadro até conseguir
+    if (state === 'playing' || state === 'world') { togglePause(); if (state === 'paused') orientPaused = true; }
+  } else if (orientPaused) {
+    if (state === 'paused') togglePause();   // limpa orientPaused na própria retomada
+    orientPaused = false;
+  }
+}
+if (portraitMQ) { if (portraitMQ.addEventListener) portraitMQ.addEventListener('change', syncOrientationPause); else if (portraitMQ.addListener) portraitMQ.addListener(syncOrientationPause); }
+
 function goToMenu() {
+  orientPaused = false;
   World.leave();
-  ['end-screen', 'pause-modal', 'result-screen', 'dialogue-box', 'stage-banner', 'hud', 'settings-modal', 'world-hud'].forEach((id) => $(id).classList.add('hidden'));
+  closeAllModals();   // mapa-múndi, quadro de missões, ranking, conquistas e configurações
+  ['end-screen', 'pause-modal', 'result-screen', 'dialogue-box', 'stage-banner', 'hud', 'world-hud'].forEach((id) => $(id).classList.add('hidden'));
   $('btn-new-game').classList.toggle('hidden', !World.hasSave());
   $('menu-screen').classList.remove('hidden');
   state = 'menu';
@@ -575,7 +869,7 @@ function continueAfterResult() {
   if (nextStageId === 'S') {
     loadStage('S');
     state = 'playing';
-    keys.Space = false; jumpHeld = true;
+    consumeKeys('Space'); jumpHeld = true;
     updateMobileControls();
     showBanner();
     return;
@@ -589,7 +883,7 @@ function continueAfterResult() {
 // Painel de pontuação usado pelo totem do ranking na Praça da Matriz
 function showScorePanel(title, message, fromWorld) {
   if (fromWorld) state = 'panel';
-  scoreSaved = false;
+  newScoreRound();
   $('end-title').textContent = title;
   $('end-message').textContent = message;
   $('final-score-val').textContent = score;
@@ -607,6 +901,7 @@ function endGame(won) {
   Audio8.stopMusic();
   if (won) { Audio8.sfx.win(); if (!tookDamage) unlock('nohit'); } else Audio8.sfx.gameover();
   const name = selectedCharacter === 'male' ? 'José' : 'Sakura';
+  newScoreRound();   // toda tela final começa com o trinco livre (antes, a pontuação do 2º fim nunca era enviada)
   $('end-title').textContent = won ? t('victory') : t('gameover');
   $('end-message').textContent = t(won ? 'end_win' : 'end_lose', { name });
   $('final-score-val').textContent = score;
@@ -616,12 +911,10 @@ function endGame(won) {
   renderRanking($('end-ranking'), 5);
   $('end-screen').classList.remove('hidden');
   if (hostPlayer) saveScore();
-  if (typeof window.AventurasAssai.onGameEnd === 'function') {
-    window.AventurasAssai.onGameEnd({
-      playerId: hostPlayer ? hostPlayer.id : null, score, stars: totalStars, won,
-      character: name, timeSeconds: Math.round(totalFrames / 60), achievements: { ...achievements }, secretFound,
-    });
-  }
+  callHost('onGameEnd', 'onGameEnd', {
+    playerId: hostPlayer ? hostPlayer.id : null, score, stars: totalStars, won,
+    character: name, timeSeconds: Math.round(totalFrames / 60), achievements: { ...achievements }, secretFound,
+  });
 }
 
 // ================= Pontuação e efeitos =================
@@ -671,7 +964,7 @@ function hurt(e) {
   player.vx = (player.x + 6 < e.x + 7 ? -1 : 1) * 2.4;
   burst(player.x + 6, player.y + 8, 10, ['#ff5d5d', '#ffffff']);
   updateHUD();
-  if (lives <= 0) { updateHUD(); setTimeout(() => endGame(false), 400); state = 'gameover'; }
+  if (lives <= 0) { updateHUD(); setTimeout(() => endGame(false), 400); state = 'gameover'; updateMobileControls(); }   // os botões somem já, não 400 ms depois
 }
 
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -687,7 +980,13 @@ function updatePetals() {
   }
 }
 
+let inputState = state;   // estado visto no quadro anterior: toda mudança solta as entradas (ver releaseAllInputs)
 function update() {
+  if (state !== inputState) { inputState = state; releaseAllInputs(); }
+  syncKeys();
+  if ((portraitMQ && portraitMQ.matches) || orientPaused) syncOrientationPause();   // em retrato: pausa (inclusive após fade ou retomada pelo teclado)
+  // Devolve movimento/corrida ainda apertados assim que o jogo volta a aceitar entrada (sem modal nem transição pendente)
+  if (inputsDirty && (state === 'world' || state === 'playing') && !anyModalOpen() && !World.busy()) restoreHeldMovement();
   frame++;
   updatePetals();
   for (let i = particles.length - 1; i >= 0; i--) {
@@ -1338,16 +1637,39 @@ function draw() {
 
 let last = performance.now(), acc = 0;
 const STEP = 1000 / 60;
+// Exceção no meio do desenho deixa save() sem restore() e a escala 4x acumulada: volta o canvas ao estado inicial
+function resetCanvasState() {
+  try {
+    if (ctx.reset) ctx.reset(); else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+    ctx.imageSmoothingEnabled = false;
+  } catch (e) { /* o próximo quadro tenta de novo */ }
+}
+// world.js é o ÚLTIMO script e define World: antes disso (rede lenta, script que falhou) update() lançaria ReferenceError.
+// try/catch porque 'const World' ainda em zona morta (script começou e falhou no meio) também lança em typeof.
+function worldReady() { try { return typeof World !== 'undefined'; } catch (e) { return false; } }
+// Uma exceção em update()/draw() não pode matar o jogo: o rAF é reagendado ANTES de rodar o quadro (se a próxima linha
+// lançasse, o loop nunca mais voltaria e a tela congelaria sem aviso). Cada erro é registrado no máximo 1 vez por segundo.
 function loop(now) {
+  requestAnimationFrame(loop);
   acc += Math.min(100, now - last);
   last = now;
-  while (acc >= STEP) { update(); acc -= STEP; }
-  draw();
-  requestAnimationFrame(loop);
+  if (worldReady()) {
+    while (acc >= STEP) {
+      acc -= STEP;
+      try { update(); } catch (e) { reportError('update', e, now); acc = 0; break; }   // falhou: não repete o mesmo erro várias vezes no quadro
+    }
+  } else acc = 0;   // sem World só desenha o menu (não depende dele); nada de acumular quadros atrasados
+  try { draw(); } catch (e) { reportError('draw', e, now); resetCanvasState(); }
 }
 
 applySettings();
-window.addEventListener('load', () => $('btn-new-game').classList.toggle('hidden', !World.hasSave())); // world.js carrega depois deste arquivo
 theme = THEMES.night;
 initPetals();
-requestAnimationFrame(loop);
+// O loop só começa com TODOS os scripts executados (DOMContentLoaded vem depois do último <script> síncrono e não espera
+// imagens nem fontes, ao contrário de 'load'): antes, o primeiro quadro podia rodar sem World e lançar ReferenceError.
+function boot() {
+  try { $('btn-new-game').classList.toggle('hidden', !World.hasSave()); } catch (e) { /* world.js falhou: o botão segue escondido, o menu ainda desenha */ }
+  last = performance.now(); acc = 0;
+  requestAnimationFrame(loop);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
