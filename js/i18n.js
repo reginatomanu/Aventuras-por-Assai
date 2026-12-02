@@ -37,6 +37,18 @@ const I18N = {
     dialogue_back_female: 'Que bom te ver de novo! Vamos continuar explorando Assaí? O quadro de missões da Praça da Matriz mostra quem precisa de ajuda.',
     hud_hearts: 'CORAÇÕES',
     hud_task: 'MISSÃO',
+    // Acessibilidade: objetivo das fases, checkpoints e tutorial de controles
+    hud_goal: 'OBJETIVO', goal_stage: 'Siga para a direita até o portal dourado', goal_castle: 'Siga para a direita até o Castelo',
+    goal_lanterns: 'Lanternas {l}/{n}', checkpoint: 'CHECKPOINT!', respawn: 'Força! Você volta do último torii',
+    tut_title: 'COMO JOGAR', tut_skip: 'PULAR', tut_next: 'PRÓXIMO', tut_prev: 'VOLTAR', tut_done: 'BORA JOGAR!', tut_again: 'CONTROLES',
+    tut_kbd_1: 'Setas ou WASD: andar. Segure Shift para correr.',
+    tut_kbd_2: 'Espaço, E ou Enter: conversar com os moradores e interagir.',
+    tut_kbd_3: 'M: mapa. P ou Esc: pausa. A seta dourada aponta a missão.',
+    tut_kbd_4: 'Nos desafios: setas para andar, Espaço ou Cima para pular. Pule em cima dos bichinhos.',
+    tut_touch_1: 'Arraste o joystick para andar. O botão pequeno liga a corrida.',
+    tut_touch_2: 'Toque no botão grande para conversar e interagir.',
+    tut_touch_3: 'Os botões de cima abrem mapa, missões e pausa. A seta dourada aponta a missão.',
+    tut_touch_4: 'Nos desafios: botões dos lados para andar e botão vermelho para pular.',
     hud_place: 'LUGAR',
     goal_exit: 'VOLTAR AO MAPA',
     w_back_map: 'VOLTAR AO MAPA',
@@ -156,6 +168,18 @@ const I18N = {
     dialogue_back_female: 'Good to see you again! Shall we keep exploring Assaí? The mission board in the main square shows who needs help.',
     hud_hearts: 'HEARTS',
     hud_task: 'MISSION',
+    // Accessibility: stage goal, checkpoints and controls tutorial
+    hud_goal: 'GOAL', goal_stage: 'Head right to the golden portal', goal_castle: 'Head right to the Castle',
+    goal_lanterns: 'Lanterns {l}/{n}', checkpoint: 'CHECKPOINT!', respawn: 'Keep going! Back at the last torii',
+    tut_title: 'HOW TO PLAY', tut_skip: 'SKIP', tut_next: 'NEXT', tut_prev: 'BACK', tut_done: "LET'S PLAY!", tut_again: 'CONTROLS',
+    tut_kbd_1: 'Arrows or WASD: walk. Hold Shift to run.',
+    tut_kbd_2: 'Space, E or Enter: talk to people and interact.',
+    tut_kbd_3: 'M: map. P or Esc: pause. The gold arrow points to your mission.',
+    tut_kbd_4: 'In challenges: arrows to walk, Space or Up to jump. Jump on the bugs.',
+    tut_touch_1: 'Drag the joystick to walk. The small button turns running on.',
+    tut_touch_2: 'Tap the big button to talk and interact.',
+    tut_touch_3: 'Top buttons open map, missions and pause. The gold arrow points to your mission.',
+    tut_touch_4: 'In challenges: side buttons to walk, red button to jump.',
     hud_place: 'PLACE',
     goal_exit: 'BACK TO MAP',
     w_back_map: 'BACK TO MAP',
@@ -273,6 +297,18 @@ const I18N = {
     dialogue_back_female: '¡Qué bueno verte otra vez! ¿Seguimos explorando Assaí? El tablero de misiones de la plaza muestra quién necesita ayuda.',
     hud_hearts: 'CORAZONES',
     hud_task: 'MISIÓN',
+    // Accesibilidad: objetivo de las fases, puntos de control y tutorial
+    hud_goal: 'OBJETIVO', goal_stage: 'Avanza a la derecha hasta el portal dorado', goal_castle: 'Avanza a la derecha hasta el Castillo',
+    goal_lanterns: 'Linternas {l}/{n}', checkpoint: '¡PUNTO DE CONTROL!', respawn: '¡Ánimo! Vuelves desde el último torii',
+    tut_title: 'CÓMO JUGAR', tut_skip: 'SALTAR', tut_next: 'SIGUIENTE', tut_prev: 'ATRÁS', tut_done: '¡A JUGAR!', tut_again: 'CONTROLES',
+    tut_kbd_1: 'Flechas o WASD: caminar. Mantén Shift para correr.',
+    tut_kbd_2: 'Espacio, E o Enter: hablar con los vecinos e interactuar.',
+    tut_kbd_3: 'M: mapa. P o Esc: pausa. La flecha dorada señala la misión.',
+    tut_kbd_4: 'En los desafíos: flechas para caminar, Espacio o Arriba para saltar. Salta sobre los bichitos.',
+    tut_touch_1: 'Arrastra el joystick para caminar. El botón pequeño activa la carrera.',
+    tut_touch_2: 'Toca el botón grande para hablar e interactuar.',
+    tut_touch_3: 'Los botones de arriba abren mapa, misiones y pausa. La flecha dorada señala la misión.',
+    tut_touch_4: 'En los desafíos: botones de los lados para caminar y botón rojo para saltar.',
     hud_place: 'LUGAR',
     goal_exit: 'VOLVER AL MAPA',
     w_back_map: 'VOLVER AL MAPA',
@@ -484,4 +520,6 @@ function applyI18n() {
   document.documentElement.lang = LANG === 'pt' ? 'pt-BR' : LANG;
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll('[data-i18n-ph]').forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
+  // Rótulo para leitor de tela/botões só com ícone: também acompanha o idioma
+  document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
 }

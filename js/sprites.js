@@ -18,17 +18,33 @@ const charJumpImg = new Image();
 charJumpImg.src = 'assets/char-jump.png?v=35';
 // Atlas dedicado do NPC guia Tuti.
 const tutiSheetImg = new Image();
-tutiSheetImg.src = 'assets/tuti-sheet.png?v=36';
+tutiSheetImg.src = 'assets/tuti-sheet.png?v=37';
 
 const CHAR_ANIMS = {
   // Tuti (NPC guia da cidade)
   tuti: {
     idle: [{ x: 8, y: 8, w: 50, h: 110, ax: 25, img: 'tuti' }, { x: 104, y: 8, w: 50, h: 111, ax: 25, img: 'tuti' }],
+    // Lado (olha para a direita): passada, passagem, passada, passagem - 4 tempos iguais (como Sakura/José).
     walk: [
-      { x: 200, y: 8, w: 45, h: 107, ax: 22, dur: 1.20, bob: 0, step: true, img: 'tuti' },
-      { x: 296, y: 8, w: 49, h: 104, ax: 24, dur: 0.85, bob: -1, step: false, img: 'tuti' },
-      { x: 392, y: 8, w: 48, h: 104, ax: 24, dur: 1.20, bob: 0, step: true, img: 'tuti' },
-      { x: 296, y: 8, w: 49, h: 104, ax: 24, dur: 0.85, bob: -1, step: false, img: 'tuti' },
+      { x: 296, y: 8, w: 49, h: 104, ax: 24, dur: 1, bob: 0, step: true, img: 'tuti' },
+      { x: 200, y: 8, w: 45, h: 107, ax: 22, dur: 1, bob: -1, step: false, img: 'tuti' },
+      { x: 392, y: 8, w: 48, h: 104, ax: 24, dur: 1, bob: 0, step: true, img: 'tuti' },
+      { x: 200, y: 8, w: 45, h: 107, ax: 22, dur: 1, bob: -1, step: false, img: 'tuti' },
+    ],
+    // Mapa aberto: frente e costas (tools/build_tuti_atlas.py). Pés sempre na base do quadro.
+    down: [{ x: 8, y: 8, w: 50, h: 110, ax: 25, img: 'tuti' }],
+    walkDown: [
+      { x: 8, y: 8, w: 50, h: 110, ax: 25, dur: 1, bob: 0, step: true, img: 'tuti' },
+      { x: 8, y: 264, w: 50, h: 110, ax: 25, dur: 1, bob: -1, step: false, img: 'tuti' },
+      { x: 8, y: 8, w: 50, h: 110, ax: 25, dur: 1, bob: 0, step: true, img: 'tuti' },
+      { x: 104, y: 264, w: 50, h: 110, ax: 25, dur: 1, bob: -1, step: false, img: 'tuti' },
+    ],
+    up: [{ x: 8, y: 136, w: 50, h: 110, ax: 25, img: 'tuti' }],
+    walkUp: [
+      { x: 8, y: 136, w: 50, h: 110, ax: 25, dur: 1, bob: 0, step: true, img: 'tuti' },
+      { x: 104, y: 136, w: 50, h: 110, ax: 25, dur: 1, bob: -1, step: false, img: 'tuti' },
+      { x: 8, y: 136, w: 50, h: 110, ax: 25, dur: 1, bob: 0, step: true, img: 'tuti' },
+      { x: 200, y: 136, w: 50, h: 110, ax: 25, dur: 1, bob: -1, step: false, img: 'tuti' },
     ],
     wave: [{ x: 488, y: 8, w: 75, h: 110, ax: 37, img: 'tuti' }],
     mic: [{ x: 584, y: 8, w: 62, h: 110, ax: 31, img: 'tuti' }],

@@ -1,0 +1,10 @@
+# Centro de Eventos de Assaí
+Uso: world-designer, narrative-designer.
+
+Localização: Região central de Assaí, em área descrita oficialmente como Centro de Eventos municipal. Endereço e coordenadas exatas NÃO CONFIRMADOS; não há objeto "Centro de Eventos" no OSM. Prefeitura identifica o local como ponto turístico na região central, mas isso não determina o lote. Revisar Secretaria de Cultura e Turismo.
+Candidato no OSM: "HSBC Hall" (amenity=events_venue), R. Bolívia, 1253, Centro. CONFIRMADO como dado do OSM (node 7576049489, -23.37684, -50.84091; ~260 m a leste e ~110 m ao sul da Praça da Matriz, perto da esquina R. Bolívia / R. Petrópolis). Se é o "Centro de Eventos" pedido: INCERTO (o nome sugere salão particular ou dado antigo).
+Outros espaços de evento no OSM (natureza não confirmada): "Sociedade dos Amigos de Assaí – SAMA" (lote grande ~1,2 km ao sul, -23.3879, -50.8439); "Associação dos Funcionários da JUMBO" (-23.3827, -50.8552).
+Arquitetura: fotos oficiais de manutenção (11/11/2021) mostram palco central azul sob cobertura metálica, plataforma elevada e pátio pavimentado; a notícia menciona camarim e iluminação sob o espaço coberto. Fonte visual: https://www.assai.pr.gov.br/noticia/761/reforma-e-manutencao-no-centro-de-eventos . Em 2025 a Prefeitura informou que cinema e anfiteatro ao ar livre estavam em construção dentro do Centro de Eventos, com palco amplo, sala de projeção, 270 assentos, banheiros, copa e camarim: https://www.assai.pr.gov.br/noticia/construcao-do-cinema-e-anfiteatro-ao-ar-livre-avanca-em-assai-69fd1d30993c9 . Confirmar estado atual antes de representar a obra como concluída.
+Para o roteiro: o Bon Odori é organizado pela LACA. CONFIRMADO (Viaje Paraná). Local da festa NÃO confirmado.
+Dúvidas abertas: quadra/coordenadas, entrada, dimensões e situação atual do cinema/anfiteatro. Nome municipal "Centro de Eventos" e existência do palco são confirmados.
+Fontes: OSM (assets/src/osm-assai.json, ODbL); https://www.viajeparana.com/print/pdf/node/11650

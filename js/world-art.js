@@ -1677,56 +1677,45 @@ function wcPaint(g) {
 // José de costas: chapéu de abas largas visto por trás, nuca, lenço vermelho no pescoço,
 // camisa clara com mangas dobradas, cinto, calça marrom e botas
 function wcDrawJoseBack(g, w, p) {
-  const { lin, ell, rr, poly, line } = wcPaint(g);
-  const skin = '#e2a983', skinD = '#c98a66';
-  // pernas e botas (o pé levantado sobe e mostra a sola)
-  for (const s of [-1, 1]) {
-    const up = p.leg === s ? 4 : 0, x = s * 8;
-    rr(x - 5.5, -33 - up * 0.3, 11, 23 - up, 3, lin(0, -33, 0, -10, ['#7d5a42', '#5e3f2c']));
-    line([[x + s * 2, -30], [x + s * 2, -14 - up]], '#4e3323', 1);
-    rr(x - 6.5, -13 - up, 13, 13 - (up ? 2 : 0), 3, lin(0, -13, 0, 0, ['#7a4a2e', '#4f2c1a']));
-    rr(x - 5.5, -13 - up, 11, 2, 1, '#93603e');
-    if (up) rr(x - 5.5, -3 - up, 11, 3, 1.5, '#a07a5a');
-    else rr(x - 6.5, -2, 13, 2, 1, '#2e1a10');
+  const { poly, line } = wcPaint(g);
+  const liftL = p.leg === -1 ? 4 : 0, liftR = p.leg === 1 ? 4 : 0;
+  // Botas, calças e camisa em silhuetas de pixels para combinar com a folha original.
+  poly([[-15,-35],[15,-35],[17,-29],[13,-10],[4,-9],[1,-25],[-2,-9],[-13,-10],[-17,-29]], '#51311f');
+  poly([[-13,-33],[-3,-33],[-4,-13],[-7,-9],[-14,-10],[-15,-28]], '#765039');
+  poly([[3,-33],[13,-33],[15,-28],[14,-10],[7,-9],[4,-13]], '#68442e');
+  for (const [x, lift] of [[-9,liftL],[9,liftR]]) {
+    poly([[x-6,-13-lift],[x+5,-13-lift],[x+7,-5-lift],[x+4,-1-lift],[x-7,-1-lift],[x-8,-5-lift]], '#4a2919');
+    line([[x-6,-3-lift],[x+5,-3-lift]], '#a16c42', 1);
   }
-  // braços (o que vai para frente sobe e encolhe; o outro desce)
-  for (const s of [-1, 1]) {
-    const dy = p.arm * s * 2.5 + 2, x = s * 20;
-    rr(x - 5, -63 + dy, 10, 16, 4, lin(0, -63, 0, -47, ['#f6f1e8', '#d9cfc1']));     // manga
-    rr(x - 5.5, -50 + dy, 11, 4, 2, '#e7dccd');                                       // barra dobrada
-    line([[x - 4.5, -48 + dy], [x + 4.5, -48 + dy]], '#bfb2a2', 1);
-    rr(x - 3.5, -46 + dy, 7, 11, 3, lin(0, -46, 0, -35, [skin, skinD]));             // antebraço
-    ell(x, -33 + dy, 4.2, 4, skin); ell(x + s * 1, -32 + dy, 2.5, 2.4, skinD);       // mão fechada
-  }
-  // camisa
-  poly([[-15, -62], [15, -62], [17, -49], [15, -35], [-15, -35], [-17, -49]], lin(-15, 0, 15, 0, ['#e9e1d4', '#f7f3ec', '#ddd3c5']));
-  ell(-15, -57, 6.5, 5.5, '#efe8dd'); ell(15, -57, 6.5, 5.5, '#e3d9cb');
-  line([[0, -60], [0, -38]], '#cbbfaf', 1);                                           // costura das costas
-  line([[-9, -54], [-6, -44]], '#d8cdbd', 1); line([[9, -54], [6, -44]], '#d8cdbd', 1);
-  poly([[-15, -58], [15, -58], [12, -55], [-12, -55]], '#e4dacb');                    // pala
-  // cinto
-  rr(-15.5, -37, 31, 5, 1.5, lin(0, -37, 0, -32, ['#5a3724', '#3e2416']));
-  rr(-4, -37, 3, 5, 0.5, '#6e4630'); rr(6, -37, 3, 5, 0.5, '#6e4630');                // passadores
-  // pescoço e lenço vermelho amarrado (só a faixa aparece por trás)
-  rr(-5, -68, 10, 6, 2, skinD);
-  rr(-10.5, -65, 21, 6, 3, lin(0, -65, 0, -59, ['#e0503e', '#b52222']));
-  line([[-8, -62], [8, -62]], '#8f1a1a', 1);
-  // cabeça: cabelo preto visto de trás e orelhas (cabeça grande, como no resto da arte)
-  ell(-21, -76, 3.4, 4.8, skin); ell(21, -76, 3.4, 4.8, skin);
-  ell(-21, -76, 1.6, 2.6, skinD); ell(21, -76, 1.6, 2.6, skinD);
-  ell(0, -78, 21, 17.5, '#2b1d18');
-  for (let i = -3; i <= 3; i++) poly([[i * 5.2 - 3.4, -67], [i * 5.2 + 3.4, -67], [i * 5.2 + (i % 2 ? 1 : -1), -61.5]], '#2b1d18');   // pontinhas da nuca
-  line([[-12, -84], [-14, -69]], '#4a3428', 1.2); line([[-3, -86], [-4, -67]], '#4a3428', 1.2); line([[9, -84], [11, -70]], '#3d2b22', 1.2);
-  // chapéu: aba larga e caída (borda de baixo mais escura) e copa bem redonda com fita
-  const br = Math.min(34, w / 2 - 1.5);
-  ell(0, -87, br, 12, '#6a2313');
-  ell(0, -89.5, br - 1, 11, lin(-br, -100, br, -80, ['#b44c2e', '#a3412a', '#8a3320']));
-  ell(0, -93, br - 8, 6, 'rgba(90,24,12,0.35)');                                     // sombra da copa na aba
-  g.save(); g.beginPath(); g.rect(-32, -130, 64, 37); g.clip();
-  ell(0, -97, 26, 19, lin(-16, -116, 16, -90, ['#d0704c', '#ad482c', '#7e2c19']));
-  g.restore();
-  rr(-25.5, -96, 51, 5, 2.5, '#6e2414'); line([[-24, -95], [24, -95]], '#8a3320', 1);
-  ell(-10, -107, 8, 4, 'rgba(240,150,110,0.45)'); ell(-12, -108, 3, 1.5, 'rgba(255,200,170,0.5)');
+  // Braços junto ao corpo e mangas dobradas.
+  poly([[-22,-62],[-14,-64],[-11,-54],[-13,-43],[-18,-39],[-23,-43]], '#eee6d9');
+  poly([[22,-62],[14,-64],[11,-54],[13,-43],[18,-39],[23,-43]], '#ded3c3');
+  line([[-20,-48],[-14,-47]], '#b8aa98', 2); line([[20,-48],[14,-47]], '#b8aa98', 2);
+  // Tronco, pala e suspensórios de couro visíveis por trás.
+  poly([[-14,-64],[14,-64],[17,-58],[16,-36],[12,-32],[-12,-32],[-16,-36],[-17,-58]], '#e9dfd0');
+  poly([[-12,-61],[-8,-61],[-3,-38],[-7,-37]], '#765039');
+  poly([[12,-61],[8,-61],[3,-38],[7,-37]], '#68442e');
+  line([[-2,-60],[0,-39],[2,-60]], '#c7b9a5', 1);
+  poly([[-15,-38],[15,-38],[14,-33],[-14,-33]], '#49301f');
+  poly([[-3,-38],[3,-38],[3,-33],[-3,-33]], '#c18a43');
+  // Lenço vermelho com as pontas caindo na nuca e ombros.
+  poly([[-7,-69],[7,-69],[10,-63],[6,-59],[0,-62],[-6,-59],[-10,-63]], '#a92324');
+  poly([[-7,-64],[-3,-61],[-8,-54],[-11,-57]], '#c83832');
+  poly([[7,-64],[3,-61],[8,-54],[11,-57]], '#b52b29');
+  // Nuca, cabelo curto e abas de couro laterais do chapéu.
+  poly([[-7,-78],[-5,-84],[5,-84],[7,-78],[6,-68],[3,-65],[-3,-65],[-6,-68]], '#c88a66');
+  poly([[-18,-84],[-13,-91],[-5,-94],[5,-94],[13,-91],[18,-84],[16,-73],[12,-67],[7,-65],[-7,-65],[-12,-68],[-16,-74]], '#281b18');
+  poly([[-15,-83],[-11,-87],[-6,-88],[0,-86],[6,-89],[12,-86],[15,-81],[13,-73],[9,-68],[4,-67],[-4,-67],[-10,-70],[-14,-76]], '#38251f');
+  line([[-10,-84],[-11,-72]], '#58392b', 2); line([[-2,-86],[-2,-68]], '#4b3025', 2); line([[7,-85],[8,-70]], '#211714', 2);
+  // Chapéu de couro: copa alta e aba levantada, com faixa, costura e orelheiras.
+  poly([[-32,-91],[-29,-96],[-22,-98],[-17,-96],[-16,-102],[-12,-108],[-7,-112],[7,-112],[13,-108],[17,-102],[18,-96],[24,-98],[30,-96],[33,-91],[30,-87],[20,-85],[-20,-85],[-30,-87]], '#542518');
+  poly([[-30,-92],[-26,-95],[-18,-95],[-16,-100],[-12,-106],[-6,-110],[6,-110],[12,-106],[16,-100],[18,-95],[26,-95],[31,-92],[28,-89],[18,-88],[-18,-88],[-28,-89]], '#8f3c22');
+  poly([[-15,-96],[-14,-101],[-10,-106],[-5,-109],[5,-109],[10,-106],[14,-101],[15,-96],[9,-94],[-9,-94]], '#b95432');
+  poly([[-25,-96],[-16,-96],[-15,-93],[15,-93],[16,-96],[25,-96],[28,-92],[20,-90],[-20,-90],[-28,-92]], '#6c2d1b');
+  line([[-13,-104],[-10,-108],[-5,-110],[5,-110],[10,-108],[13,-104]], '#d0784f', 2);
+  line([[-27,-92],[-19,-90],[19,-90],[27,-92]], '#c16a40', 1);
+  // Costuras claras nas abas e pequenos rebites laterais, sem emblema frontal.
+  for (const x of [-23,-18,18,23]) g.fillRect(x,-92,2,1);
 }
 
 // Sakura de costas: cabelo preto até os ombros com a presilha de flor, quimono claro,
@@ -1947,10 +1936,13 @@ function drawWorldChar(g, id, look, dir, lastH, moving, walkIdx, cx, by, frameNo
   if (!src) return;
   const set = CHAR_ANIMS[key];
   let f, bob = 0;
-  if (moving) { f = set.walk[walkIdx % set.walk.length]; bob = f.bob || 0; }
+  // Tuti tem 4 direções próprias: frente (dir 0), costas (dir 3) e lado (1/2, espelhado)
+  const tutiV = isTuti && (dir === 0 || dir === 3);
+  if (moving) { const wl = tutiV ? (dir === 3 ? set.walkUp : set.walkDown) : set.walk; f = wl[walkIdx % wl.length]; bob = f.bob || 0; }
+  else if (isTuti && dir === 3) { f = set.up[0]; }
   else if (isTuti && Math.floor(frameNo / 75) % 4 === 0) { f = set.wave[0]; }
   else { const list = set.idle; f = list[Math.floor(frameNo / 42) % list.length]; }
-  const flip = !back && (dir === 1 || ((dir === 0 || dir === 3) && lastH < 0));
+  const flip = !back && !tutiV && (dir === 1 || ((dir === 0 || dir === 3) && lastH < 0));
   const effScale = isTuti ? 1 : scale;
   const dw = (f.w / 4) * effScale, dh = (f.h / 4) * effScale;
   // sombra

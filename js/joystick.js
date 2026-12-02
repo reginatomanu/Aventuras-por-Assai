@@ -11,7 +11,9 @@
   const C = N / 2;
   const TRAVEL = 10;            // quanto a bola anda do centro, em pixels de arte
   const LIFT = 5;               // altura da haste: a bola fica "acima" da base
-  const ON = 0.36, OFF = 0.26;  // limiares para ligar e desligar cada direção (evita tremer na linha)
+  // limiares para ligar e desligar cada direção (a folga entre eles evita tremer na linha). Mais baixos que antes (0.36/0.26):
+  // dedos pequenos ou pouco precisos ligam a direção com um arrasto curto (acessibilidade)
+  const ON = 0.3, OFF = 0.2;
   const DIRS = ['up', 'down', 'left', 'right'];
 
   function createJoystick(root, onSwitch) {

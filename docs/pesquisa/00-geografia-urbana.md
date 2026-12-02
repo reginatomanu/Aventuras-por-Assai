@@ -51,3 +51,11 @@ Fora do OSM (Google Maps, PROVÁVEL): Memorial -23.37317,-50.84328 (~314 m N); S
 
 ## Locais do OSM que não estão no jogo (candidatos)
 Escola de Língua Japonesa Minorigakuen; Col. Est. Barão do Rio Branco (vizinho da Matriz, -23.37431,-50.84271); Col. Est. Cívico-Militar Conselheiro Carrão; Sociedade dos Amigos de Assaí; Clube AABB; Centro Esportivo e Cultural Kingo Koguishi; Parque do Bairro Eldorado; Igreja São Vicente de Paulo.
+
+## Malha de quadras do centro (adendo ciclo 4)
+- Fonte: OSM (assets/src/osm-assai.json), medido nos cruzamentos da Av. Rio de Janeiro. CONFIRMADO.
+- Espaçamento entre transversais no eixo longitudinal: ~120-122 m (Brasil-Equador-Peru-Bolívia). Exceção: R. Carlos T. Kato fica ~54 m depois da R. Bolívia (quadra curta).
+- Quadras retangulares alinhadas à grade girada (~158 / ~66 graus). Largura entre longitudinais: não medida neste ciclo (INCERTO).
+- Transversais de N para S: Água Marinha, Esmeralda, Primavera, Estados Unidos, México, Panamá, Sen. Souza Naves, Richi Tatewaki, Pres. Kennedy, Brasil, Equador, [Praça da Matriz], Peru, Bolívia, Carlos T. Kato, Chile, Argentina, Paraguai, Madri, Uruguai, José Carlos Carvalho, Canadá, Av. Industrial, Naum, Morimoto. CONFIRMADO.
+- Longitudinais do centro (nomes no OSM): Av. Rio de Janeiro, R. Manoel Ribas, R. Getúlio Vargas, R. Niterói, R. Petrópolis, R. Lisboa. Ordem leste-oeste NÃO verificada.
+- Lotes escolares ocupam quadra inteira (~12-18 mil m2): Barão do Rio Branco, Conselheiro Carrão, CEEP. CONFIRMADO (OSM). Ver escolas.md e av-rio-de-janeiro.md.

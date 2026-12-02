@@ -21,7 +21,7 @@ const QUESTS = [
     steps: [
       { talk: 'tuti', lines: ['Bem-vindo a Assaí! Aqui o nosso lema é "Cuidar de Pessoas".', 'Vamos começar pela Praça da Matriz. Eu vou na frente, é só seguir a setinha dourada!'] },
       { goto: 'praca', text: 'Vá até a Praça da Matriz' },
-      { talk: 'severino', lines: ['Ô, chegou gente nova! Eu sou o Severino, sanfoneiro aqui da praça.', 'Vim do Nordeste moço, igual a família do José. Assaí recebeu a gente de braço aberto.', 'Quer cuidar das pessoas daqui? Começa pela Dona Kiyoko, que mora perto do templo. Ela precisa de ajuda!'] },
+      { talk: 'severino', lines: ['Ô, chegou gente nova! Eu sou o Severino, sanfoneiro aqui da praça.', 'A praça é um ponto de encontro de muita gente de Assaí.', 'Quer cuidar das pessoas daqui? Começa pela Dona Kiyoko, que precisa de ajuda!'] },
     ],
     reward: { hearts: 1, score: 300 },
   },
@@ -59,8 +59,8 @@ const QUESTS = [
     id: 'q5', main: true, chapter: 5, title: 'A memória da cidade', giver: 'kenji',
     desc: 'O Prof. Kenji, guia do Memorial, quer que você conheça a história dos pioneiros.',
     steps: [
-      { talk: 'kenji', lines: ['Bem-vindo ao Memorial da Imigração Japonesa! O castelo tem 25 metros, inspirado no de Himeji.', 'Em 1932, pioneiros japoneses abriram a mata do vale do Tibagi. Depois vieram famílias do Nordeste e de todo o Brasil.', 'Vá até a Praça da Matriz e conte ao Seu Severino o que aprendeu: história boa é história compartilhada!'] },
-      { talk: 'severino', lines: ['Japoneses, nordestinos, paranaenses... todo mundo plantando junto! É isso que é Assaí.', 'Ó, vou tocar uma pra comemorar!'] },
+      { talk: 'kenji', lines: ['Bem-vindo ao Memorial da Imigração Japonesa! O castelo tem 25 metros e foi inspirado no de Himeji.', 'A ocupação da região começou em 1932, com homens de origem japonesa vindos de Jataí, hoje Jataizinho.', 'Leve essa lembrança à Praça da Matriz. A história da cidade se conta em muitos lugares!'] },
+      { talk: 'severino', lines: ['Obrigado por compartilhar essa história comigo!', 'Cada lugar de Assaí guarda lembranças de quem viveu e trabalhou aqui.', 'Agora o Davi, no Vale do Sol, precisa de uma mão.'] },
     ],
     reward: { hearts: 1, score: 600 },
   },
@@ -154,7 +154,7 @@ const NPC_CHAT = {
   tonho: ['Terra roxa boa assim não tem igual. Algodão, soja, café... tudo dá!', 'Na noite de 18 de julho de 1975 veio a Geada Negra e queimou os cafezais. A gente se reinventou.'],
   cida: ['Já castrou e vacinou o seu bichinho? Cuidar também é prevenir!', 'Quem adota um animal ganha um amigo pra vida toda.'],
   kenji: ['O nome Assaí vem de "Asahi": sol nascente, em japonês.', 'A primeira Festa do Tanabata do Brasil foi aqui, em 1978!'],
-  severino: ['Xote, baião e forró... a sanfona une todo mundo na praça!', 'Nos anos 1950 e 60 veio muita família nordestina trabalhar no café e no algodão.'],
+  severino: ['Xote, baião e forró... a sanfona une todo mundo na praça!', 'A praça é um bom lugar para encontrar os amigos e conversar.'],
   kiyoko: ['Meus pais chegaram quando tudo era mata. Hoje olha essa cidade!', 'Já foi na Festa do Tanabata? A gente pendura os pedidos no bambu.'],
   mari: ['Minha foto favorita: o torii vermelho no lago ao pôr do sol.', 'Os ipês brancos da Rua Manoel Ribas são o cartão-postal de agosto!'],
 };

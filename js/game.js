@@ -189,6 +189,7 @@ const THEMES = {
 // ================= Estado =================
 let state = 'menu'; // menu | intro | playing | paused | result | won | gameover
 let selectedCharacter = 'male';
+let manualCharacterSelection = false;
 let stageId = 1, cfg = STAGES[1], theme = THEMES.day;
 let player, camX = 0, frame = 0;
 let platforms = [], lanterns = [], enemies = [], flowers = [], particles = [], popups = [], petals = [];
@@ -220,6 +221,11 @@ let jumpHeld = false, jumpBuffer = 0, coyote = 0;
 let typewriterTimer = null, bannerTimer = null, pausedFrom = null, settingsReturn = null;
 
 const GRAV = 0.22, MAXFALL = 5.2, SPEED = 1.75, ACC = 0.3, JUMP = -5.25, JUMP_CUT = -2;
+// Dificuldade baixa (jogo para todas as idades): bichinhos mais lentos, invencibilidade longa depois do dano, perdão maior
+// para pular fora da borda (coyote) e apertar cedo (buffer), pisão mais tolerante e penalidade de pontos pequena.
+// Os toriis da fase são checkpoints: ao perder todos os corações o jogador volta do último torii com os corações cheios,
+// sem fim de jogo dentro dos desafios.
+const EASY = { enemySpeed: 0.75, invFrames: 150, hurtPenalty: 50, coyote: 9, buffer: 10, stompTol: 7 };
 
 const STARS_BG = Array.from({ length: 70 }, (_, i) => ({ x: (i * 137 + 11) % W, y: 4 + ((i * 89) % 120), big: i % 7 === 0, ph: i * 0.7 }));
 
@@ -293,9 +299,10 @@ function updateTouchControlSize() {
   if (!mc || !inputCaps.touch) return;   // sem toque os controles nunca aparecem: não há o que dimensionar
   const sizeKey = settings.ctrlSize || 'large';
   mc.dataset.ctrlSize = sizeKey;
-  const factor = { normal: 0.11, large: 0.145, huge: 0.18 }[sizeKey] || 0.145;
+  // Botões maiores (acessibilidade): mesmo o "Normal" passa do alvo de toque recomendado (~48 px) em qualquer celular
+  const factor = { normal: 0.13, large: 0.17, huge: 0.21 }[sizeKey] || 0.17;
   const baseW = wrapper.clientWidth || window.innerWidth || 800;
-  const px = Math.round(Math.max(58, Math.min(180, baseW * factor)));
+  const px = Math.round(Math.max(72, Math.min(200, baseW * factor)));
   const jumpPx = Math.round(px * 1.15);
   mc.style.setProperty('--ctrl-size', px + 'px');
   const wc = $('world-controls');
@@ -339,6 +346,8 @@ function applySettings() {
   saveJSON('assai_settings', settings);
   updateMobileControls();
   if (worldReady()) World.refreshHud();   // HUD do mundo tem cache de texto: sem isto o dia da semana/rótulos ficavam no idioma antigo
+  if (player && cfg) { delete hudCache['hud-goal']; updateHUD(); }   // objetivo da fase no idioma novo
+  if (tutorialOpen()) renderTutorial();
   if (state === 'intro') $('dialogue-text').textContent = t((introBack ? 'dialogue_back_' : 'dialogue_') + selectedCharacter);
 }
 
@@ -426,6 +435,15 @@ window.addEventListener('keydown', (e) => {
   }
   inputCaps.note('kbd');   // em aparelho híbrido, as dicas passam a mostrar o teclado
   if (isNativeActivation(e, kind)) return;
+  // Tutorial aberto fica com o teclado (por cima da pausa e do mundo)
+  if (tutorialOpen()) {
+    if (e.repeat) return;
+    if (e.code === 'Escape') closeTutorial();
+    else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'ArrowRight' || e.code === 'KeyD') tutorialStep(1);
+    else if (e.code === 'ArrowLeft' || e.code === 'KeyA') tutorialStep(-1);
+    if (GAME_KEYS.includes(e.code) || e.code === 'Enter') e.preventDefault();
+    return;
+  }
   physicalDown[e.code] = true;
   // repeat de uma seta/WASD/Shift que está apertada mas fora de keys (foi solta por uma transição ou pelo blur): o jogo reassume
   if (e.repeat && !kbKeys[e.code] && HELD_WORLD.includes(e.code)) inputsDirty = true;
@@ -517,6 +535,7 @@ document.addEventListener('visibilitychange', () => {
 // ================= Menu / UI =================
 function selectChar(c, silent) {
   selectedCharacter = c;
+  if (!silent) manualCharacterSelection = true;
   $('select-male').classList.toggle('selected', c === 'male');
   $('select-female').classList.toggle('selected', c === 'female');
   if (!silent) Audio8.sfx.select();
@@ -536,6 +555,7 @@ $('btn-menu').addEventListener('click', goToMenu);
 $('btn-quit').addEventListener('click', goToMenu);
 $('btn-pause').addEventListener('click', togglePause);
 $('btn-resume').addEventListener('click', togglePause);
+$('btn-pause-tutorial').addEventListener('click', () => { $('pause-modal').classList.add('hidden'); openTutorial(() => { if (state === 'paused') $('pause-modal').classList.remove('hidden'); }); });
 $('btn-pause-settings').addEventListener('click', () => { $('pause-modal').classList.add('hidden'); openModal('settings-modal', 'pause-modal'); });
 $('btn-open-settings').addEventListener('click', () => openModal('settings-modal'));
 $('btn-open-ranking').addEventListener('click', () => { renderRanking($('ranking-list'), 10); openModal('ranking-modal'); });
@@ -690,6 +710,11 @@ function updateHUD() {
   setHud('hud-coins', 'x' + String(sakuraCount).padStart(2, '0'));
   setHud('hud-time', fmtTime(st.frames || 0));
   setHud('hud-world', cfg.code);
+  // Objetivo em frase curta; com lanternas na fase, mostra também quantas já foram acesas
+  const lit = st.lanterns || 0;
+  let goal = t(cfg.castle ? 'goal_castle' : 'goal_stage');
+  if (lanterns.length) goal += ' · ' + t('goal_lanterns', { l: lit, n: lanterns.length });
+  setHud('hud-goal', esc(goal));
 }
 
 function showBanner() {
@@ -714,12 +739,12 @@ function loadStage(id) {
   theme = THEMES[cfg.theme];
   platforms = cfg.platforms.map((p) => ({ ...p, h: 6, bx: p.x, by: p.y, dx: 0, dy: 0 }));
   lanterns = cfg.lanterns.map((l) => ({ ...l, w: 12, h: 16, lit: false, golden: !!cfg.golden }));
-  enemies = cfg.enemies.map((e) => ({ ...e, y: GY - 10, w: 14, h: 10, dead: false, squash: 0 }));
+  enemies = cfg.enemies.map((e) => ({ ...e, vx: e.vx * EASY.enemySpeed, y: GY - 10, w: 14, h: 10, dead: false, squash: 0 }));
   flowers = cfg.flowers.map((f) => ({ ...f, got: false }));
   particles = []; popups = [];
   player = { x: 70, y: GY - 26, w: 14, h: 26, vx: 0, vy: 0, onGround: true, facing: 1, inv: 0, standOn: null, dropTimer: 0, walkDist: 0, stepTick: 0, walkIdx: 0, walkTimer: 0, landTimer: 0, sx: 1, sy: 1, tilt: 0 };
   camX = 0;
-  st = { frames: 0, score: 0, lanterns: 0, enemies: 0, flowers: 0 };
+  st = { frames: 0, score: 0, lanterns: 0, enemies: 0, flowers: 0, checkX: 70 };   // checkX: ponto de volta (início ou último torii)
   cfg.maxBase = lanterns.length * (cfg.golden ? 500 : 300) + enemies.length * 400 + flowers.length * 50;
   initPetals();
   Audio8.playMusic(theme.music);
@@ -731,7 +756,7 @@ function loadStage(id) {
 // personagem por ninguém: fica o que está marcado no menu. World.start já validou os tipos (normalizeSave).
 function restoreSession(ws) {
   if (!ws) return;
-  if (ws.character === 'male' || ws.character === 'female') selectChar(ws.character, true);
+  if (!manualCharacterSelection && (ws.character === 'male' || ws.character === 'female')) selectChar(ws.character, true);
   totalStars = ws.totalStars || 0;
   tookDamage = !!ws.tookDamage;
 }
@@ -775,8 +800,50 @@ function closeIntro() {
   if (typewriterTimer) { clearInterval(typewriterTimer); typewriterTimer = null; }
   $('dialogue-box').classList.add('hidden');
   consumeKeys('Space', 'Enter'); jumpHeld = true;
-  World.begin();
+  // Primeira vez: tutorial curto de controles antes de soltar o jogador no mapa (pode ser pulado; depois fica na pausa)
+  if (!loadJSON('assai_tutorial_done', false)) { state = 'tutorial'; openTutorial(() => World.begin()); }
+  else World.begin();
 }
+
+// ================= Tutorial de controles =================
+// 4 telas curtas, com o texto do aparelho em uso (teclado ou toque). Pular ou concluir marcam como visto.
+// Aberto do menu de pausa, volta à pausa ao fechar. Teclado: Enter/Espaço/→ avança, ← volta, Esc pula.
+const TUT_STEPS = 4;
+let tutPage = 0, tutDone = null;
+function tutorialOpen() { return !$('tutorial').classList.contains('hidden'); }
+function renderTutorial() {
+  const kind = inputCaps.virtualControls() ? 'touch' : 'kbd';
+  $('tut-text').textContent = t(`tut_${kind}_${tutPage + 1}`);
+  let dots = '';
+  for (let i = 0; i < TUT_STEPS; i++) dots += `<span class="${i === tutPage ? 'on' : ''}"></span>`;
+  $('tut-dots').innerHTML = dots;
+  $('tut-prev').classList.toggle('hidden', tutPage === 0);
+  $('tut-next').textContent = t(tutPage === TUT_STEPS - 1 ? 'tut_done' : 'tut_next');
+}
+function openTutorial(onDone) {
+  tutPage = 0; tutDone = onDone || null;
+  releaseAllInputs();
+  renderTutorial();
+  $('tutorial').classList.remove('hidden');
+  $('tut-next').focus({ preventScroll: true });   // Enter/Espaço no botão em foco avançam (ativação nativa)
+}
+function closeTutorial() {
+  if (!tutorialOpen()) return;
+  $('tutorial').classList.add('hidden');
+  saveJSON('assai_tutorial_done', true);
+  consumeKeys('Space', 'Enter', 'KeyE'); jumpHeld = true;
+  const cb = tutDone; tutDone = null;
+  if (cb) cb();
+}
+function tutorialStep(d) {
+  const p = tutPage + d;
+  if (p < 0) return;
+  if (p >= TUT_STEPS) { closeTutorial(); return; }
+  tutPage = p; Audio8.sfx.talk(); renderTutorial();
+}
+$('tut-next').addEventListener('click', () => tutorialStep(1));
+$('tut-prev').addEventListener('click', () => tutorialStep(-1));
+$('tut-skip').addEventListener('click', closeTutorial);
 
 function togglePause() {
   if ((state === 'playing' || state === 'world') && World.busy()) return;   // no meio do fade/transição não pausa (o fade travaria)
@@ -815,6 +882,7 @@ if (portraitMQ) { if (portraitMQ.addEventListener) portraitMQ.addEventListener('
 
 function goToMenu() {
   orientPaused = false;
+  manualCharacterSelection = false;
   World.leave();
   closeAllModals();   // mapa-múndi, quadro de missões, ranking, conquistas e configurações
   ['end-screen', 'pause-modal', 'result-screen', 'dialogue-box', 'stage-banner', 'hud', 'world-hud'].forEach((id) => $(id).classList.add('hidden'));
@@ -957,14 +1025,30 @@ function hitLantern(l) {
 function hurt(e) {
   lives--;
   tookDamage = true;
-  addScore(-150, player.x + 6, player.y - 4);
+  addScore(-EASY.hurtPenalty, player.x + 6, player.y - 4);
   Audio8.sfx.hurt();
-  player.inv = 100;
+  player.inv = EASY.invFrames;
   player.vy = -3;
   player.vx = (player.x + 6 < e.x + 7 ? -1 : 1) * 2.4;
   burst(player.x + 6, player.y + 8, 10, ['#ff5d5d', '#ffffff']);
   updateHUD();
-  if (lives <= 0) { updateHUD(); setTimeout(() => endGame(false), 400); state = 'gameover'; updateMobileControls(); }   // os botões somem já, não 400 ms depois
+  if (lives <= 0) respawnAtCheckpoint();
+}
+
+// Sem fim de jogo nas fases: volta do último checkpoint com os corações cheios. Pontos, lanternas e flores já pegos ficam.
+// Os bichinhos perto do ponto de volta são empurrados para longe, para o jogador não reaparecer levando dano.
+function respawnAtCheckpoint() {
+  lives = 3;
+  player.x = st.checkX; player.y = GY - player.h; player.vx = 0; player.vy = 0;
+  player.onGround = true; player.standOn = null; player.dropTimer = 0; player.inv = EASY.invFrames;
+  for (const en of enemies) {
+    if (en.dead || Math.abs(en.x - player.x) > 60) continue;
+    en.x = Math.min(en.max - en.w, Math.max(en.min, player.x + 80));
+  }
+  camX = Math.max(0, Math.min(cfg.width - W, player.x + 6 - W * 0.4));
+  toast(t('respawn'));
+  burst(player.x + 7, player.y + 13, 14, ['#ffe27a', '#ffffff']);
+  updateHUD();
 }
 
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -1016,7 +1100,7 @@ function update() {
     coyote = 0;
   }
   if (player.dropTimer > 0) player.dropTimer--;
-  if (jumpNow && !jumpHeld) jumpBuffer = 7;
+  if (jumpNow && !jumpHeld) jumpBuffer = EASY.buffer;
   jumpHeld = jumpNow;
   if (jumpBuffer > 0) jumpBuffer--;
 
@@ -1024,7 +1108,7 @@ function update() {
   else if (left && !right) { player.vx = Math.max(-SPEED, player.vx - ACC); player.facing = -1; }
   else { player.vx *= 0.7; if (Math.abs(player.vx) < 0.05) player.vx = 0; }
 
-  coyote = player.onGround ? 6 : Math.max(0, coyote - 1);
+  coyote = player.onGround ? EASY.coyote : Math.max(0, coyote - 1);
   if (jumpBuffer > 0 && coyote > 0) {
     player.vy = JUMP; player.onGround = false; coyote = 0; jumpBuffer = 0; player.standOn = null;
     // Poeirinha nos pes; a pose de pulo vem do conjunto de sprites do pulo (sem deformar o desenho)
@@ -1129,7 +1213,7 @@ function update() {
     if (e.x <= e.min) { e.x = e.min; e.vx = Math.abs(e.vx); }
     if (e.x + e.w >= e.max) { e.x = e.max - e.w; e.vx = -Math.abs(e.vx); }
     if (!overlap(player, e)) continue;
-    if (player.vy > 0 && prevBottom <= e.y + 4) {
+    if (player.vy > 0 && prevBottom <= e.y + EASY.stompTol) {
       e.dead = true; e.squash = 40; st.enemies++;
       player.vy = jumpNow ? -4.6 : -3.4;
       addScore(400, e.x + 7, e.y - 6);
@@ -1163,6 +1247,16 @@ function update() {
   const target = player.x + 6 - W * 0.4;
   camX += (target - camX) * 0.18;
   camX = Math.max(0, Math.min(cfg.width - W, camX));
+
+  // Checkpoint: passar por um torii (com folga, já sobre o chão) grava o ponto de volta
+  for (const tx of cfg.toriis) {
+    if (tx > st.checkX && player.x > tx + 4 && player.onGround) {
+      st.checkX = tx + 4;
+      Audio8.sfx.coin();
+      popups.push({ text: t('checkpoint'), x: tx, y: GY - 48, life: 70, color: '#ffe27a' });
+      burst(tx, GY - 30, 12, ['#ffe27a', '#ffffff']);
+    }
+  }
 
   if (frame % 6 === 0) updateHUD();
 
@@ -1533,6 +1627,46 @@ function drawWorld() {
   ctx.restore();
   drawForegroundGrass(camX * 1.22);
   drawPetals();
+  drawGoalArrow();
+}
+
+// Seta pulsante na borda direita apontando o portal/castelo enquanto ele está fora da tela, com a distância em metros
+function drawGoalArrow() {
+  const gx = cfg.goalX - camX;
+  if (gx < W - 6) return;
+  const bob = Math.round(Math.sin(frame * 0.15) * 2);
+  const ax = W - 10 + bob, ay = 92;
+  ctx.fillStyle = '#002a5c';
+  ctx.beginPath(); ctx.moveTo(ax + 7, ay); ctx.lineTo(ax - 4, ay - 8); ctx.lineTo(ax - 4, ay + 8); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#f5b301';
+  ctx.beginPath(); ctx.moveTo(ax + 5, ay); ctx.lineTo(ax - 3, ay - 6); ctx.lineTo(ax - 3, ay + 6); ctx.closePath(); ctx.fill();
+  const m = Math.max(1, Math.round((cfg.goalX - player.x) / 16)) + 'm';
+  drawPixelText(ctx, m, W - 8 - pixelTextWidth(m), ay + 11, '#ffffff', '#000');
+}
+
+// ================= API de alvo das missões (para o mapa aberto) =================
+// Resolve o destino de um passo de missão a partir de campos explícitos do roteiro (js/quests.js), em pixels do mundo.
+//   step.target   = { x, y }   coordenadas em TILES do mapa; aponta para o centro do tile
+//   step.targetId = 'id'       id de morador (npcs), zona (zones) ou objeto (objects) de js/world-data.js, nessa ordem
+// Sem esses campos no passo, vale o da missão (quest.target / quest.targetId). Retorna null quando nada foi definido
+// ou o id não existe: aí o motor usa a regra antiga (talk -> morador, goto/follow -> zona, use -> objeto, collect -> item).
+// lookup = { npc(id), zone(id), obj(id) } é passado por quem chama (world.js), que conhece as listas montadas.
+function questStepTarget(quest, step, lookup) {
+  const pick = (o) => o && (o.target || o.targetId) ? o : null;
+  const src = pick(step) || pick(quest);
+  if (!src) return null;
+  const tile = typeof TILE === 'number' ? TILE : 16;
+  const tg = src.target;
+  if (tg && Number.isFinite(tg.x) && Number.isFinite(tg.y)) return { x: tg.x * tile + tile / 2, y: tg.y * tile + tile / 2, label: (step && step.text) || '' };
+  const id = src.targetId;
+  if (typeof id !== 'string' || !lookup) return null;
+  const n = lookup.npc && lookup.npc(id);
+  if (n) return { x: n.x, y: n.y - 12, label: n.name };
+  const z = lookup.zone && lookup.zone(id);
+  if (z) return { x: ((z.x0 + z.x1) / 2) * tile + tile / 2, y: ((z.y0 + z.y1) / 2) * tile + tile / 2, label: z.name };
+  const o = lookup.obj && lookup.obj(id);
+  if (o) return { x: o.x, y: o.y - 10, label: (step && step.text) || '' };
+  return null;
 }
 
 function drawPetals() {

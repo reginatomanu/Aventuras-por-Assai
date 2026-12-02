@@ -163,7 +163,7 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
   justify-content: space-between;
   align-items: center;
   gap: 1cqw;
-  font-size: max(7px, calc(1.15cqw * var(--hud-scale)));
+  font-size: max(10px, calc(1.3cqw * var(--hud-scale)));   /* acessibilidade: mínimo legível em celular */
   text-shadow: 0.15em 0.15em 0 #000;
   pointer-events: none;
   z-index: 6;
@@ -180,7 +180,7 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
 }
 
 .hud-item { display: flex; flex-direction: column; align-items: center; gap: 0.35em; }
-.hud-label { color: var(--amarelo-claro); font-size: 0.7em; }
+.hud-label { color: var(--amarelo-claro); font-size: 0.8em; }
 .hud-hearts { display: flex; gap: 0.25em; }
 .hud-hearts svg { width: 1.9em; height: 1.9em; display: block; }
 
@@ -207,9 +207,9 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
   pointer-events: none;
   z-index: 8;
 }
-.mobile-controls[data-ctrl-size='normal'] { --ctrl-size: 11cqw; }
-.mobile-controls[data-ctrl-size='large'] { --ctrl-size: 14.5cqw; }
-.mobile-controls[data-ctrl-size='huge'] { --ctrl-size: 18cqw; }
+.mobile-controls[data-ctrl-size='normal'] { --ctrl-size: 13cqw; }
+.mobile-controls[data-ctrl-size='large'] { --ctrl-size: 17cqw; }
+.mobile-controls[data-ctrl-size='huge'] { --ctrl-size: 21cqw; }
 .mobile-controls.left-handed { flex-direction: row-reverse; }
 .mobile-dpad, .mobile-actions { display: flex; gap: calc(var(--ctrl-size) * 0.24); pointer-events: auto; }
 
@@ -454,7 +454,7 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
   font-size: max(8px, 1.1cqw);
   border: 0.2cqw solid #fff;
 }
-.dialogue-text { font-size: max(8px, 1.1cqw); line-height: 1.8; color: #f1f5f9; min-height: 5.6cqw; }
+.dialogue-text { font-size: max(11px, 1.3cqw); line-height: 1.8; color: #f1f5f9; min-height: 5.6cqw; }
 .dialogue-actions { display: flex; justify-content: flex-end; }
 
 /* ---------- Painéis / modais ---------- */
@@ -581,7 +581,7 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
   justify-content: space-between;
   align-items: flex-start;
   gap: 1cqw;
-  font-size: max(7px, calc(1.05cqw * var(--hud-scale)));
+  font-size: max(10px, calc(1.2cqw * var(--hud-scale)));
   text-shadow: 0.15em 0.15em 0 #000;
   pointer-events: none;
   z-index: 6;
@@ -601,7 +601,7 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
   #world-hud .hud-group:last-child, #hud .hud-group:last-child { margin-left: auto; }
   .wh-task { max-width: 9em; }
   .wh-place { max-width: 7em; }
-  #hud .hud-item .hud-label, #world-hud .hud-item .hud-label { font-size: 0.62em; }
+  #hud .hud-item .hud-label, #world-hud .hud-item .hud-label { font-size: 0.75em; }
   .hud-hearts svg { width: 1.4em; height: 1.4em; }
 }
 /* HUD "Grande" acima de 760px (onde a quebra de linha acima não vale): sem quebrar, o grupo dos botões passava da borda direita da tela
@@ -609,7 +609,8 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
 #game-wrapper[data-hud='large'] #world-hud { flex-wrap: wrap; row-gap: 0.6cqw; justify-content: flex-start; }
 #game-wrapper[data-hud='large'] #world-hud .hud-group:last-child { margin-left: auto; }
 @container (max-width: 480px) {
-  #world-hud .wh-task-item { display: none; }
+  /* a missão nunca some (acessibilidade): em tela muito estreita ela quebra em até duas linhas */
+  #world-hud .wh-task { max-width: 11em; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
   #world-hud .wh-place { max-width: 5em; }
 }
 
@@ -685,3 +686,21 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
 .qb-status { color: var(--amarelo-claro); font-size: max(7px, 0.85cqw); margin: 0; }
 .qb-track { align-self: flex-end; }
 .pm-quest { position: absolute; width: 1.6cqw; height: 1.6cqw; min-width: 9px; min-height: 9px; transform: translate(-50%, -50%) rotate(45deg); background: #f5b301; border: 0.25cqw solid #fff; box-shadow: 0 0 1cqw #f5b301; animation: twinkle 0.5s infinite alternate; pointer-events: none; z-index: 4; }
+
+/* ---------- Acessibilidade (ciclo 4) ---------- */
+/* Objetivo da fase de plataforma: faixa centralizada logo abaixo do HUD, sempre visível */
+#hud .hud-goal-item {
+  position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 0.5em;
+  flex-direction: row; gap: 0.6em; max-width: 90%;
+  background: rgba(0, 30, 70, 0.88); border: 0.15em solid var(--amarelo); padding: 0.4em 0.8em;
+}
+.hud-goal { color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Tutorial de controles */
+.tutorial { z-index: 40; }
+.tutorial-panel { max-width: min(560px, 86%); text-align: center; }
+.tut-text { font-size: max(11px, 1.35cqw); line-height: 1.9; color: #fff; min-height: 6em; margin: 1em 0; }
+.tut-dots { display: flex; justify-content: center; gap: 0.6em; margin-bottom: 1em; }
+.tut-dots span { width: 10px; height: 10px; background: #34507a; border: 2px solid var(--amarelo); }
+.tut-dots span.on { background: var(--amarelo); }
+.tutorial .panel-buttons { display: flex; justify-content: center; gap: 0.8em; flex-wrap: wrap; }
+.tutorial button { min-height: 44px; min-width: 88px; }   /* alvo de toque mínimo recomendado */
