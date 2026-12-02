@@ -1621,6 +1621,9 @@ const WORLD_KINDS = {
 // Moradores usam a mesma sheet recolorida (roupa, cabelo, pele e detalhes), mantendo o estilo.
 const WCHAR = { base: null, back: null, variants: {}, portraits: {} };
 
+// Recria as variantes recoloridas assim que a folha de costas terminar de carregar.
+charBackImg.addEventListener('load', () => { WCHAR.back = null; WCHAR.variants = {}; });
+
 function wcReady() { return charSheetImg.complete && charSheetImg.naturalWidth > 0; }
 
 function wcIsSkin(r, g, b) {
@@ -1766,9 +1769,12 @@ function wcDrawSakuraBack(g, w, p) {
 }
 
 function wcBuildBack() {
+  const hasBackAtlas = charBackImg.complete && charBackImg.naturalWidth > 0;
   const c = document.createElement('canvas');
   c.width = charSheetImg.naturalWidth; c.height = charSheetImg.naturalHeight;
   const g = c.getContext('2d');
+  // A Sakura usa as poses traseiras da folha de arte; José mantém o desenho novo abaixo.
+  if (hasBackAtlas) g.drawImage(charBackImg, 0, 0);
   // quadros que não têm versão de costas (ex.: "machucado") ficam iguais
   for (const key of ['male', 'female']) for (const f of CHAR_ANIMS[key].hurt || []) g.drawImage(charSheetImg, f.x, f.y, f.w, f.h, f.x, f.y, f.w, f.h);
   for (const key of ['male', 'female']) {
@@ -1777,6 +1783,7 @@ function wcBuildBack() {
     for (const f of frames) {
       if (done.has(f.x)) continue;
       done.add(f.x);
+      if (key === 'female' && hasBackAtlas) continue;
       const pose = WC_BACK_POSES[key].find((q) => q.x === f.x) || { leg: 0, arm: 0 };
       // pinta num rascunho, endurece a borda e põe contorno escuro de 1 px (como na sheet original)
       const t = document.createElement('canvas');

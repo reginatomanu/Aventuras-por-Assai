@@ -16,6 +16,9 @@ charSheetImg.src = 'assets/char-sheet.png?v=35';
 // Conjunto separado do pulo: subida (jump), queda (fall) e aterrissagem (land).
 const charJumpImg = new Image();
 charJumpImg.src = 'assets/char-jump.png?v=35';
+// Costas desenhadas no mesmo estilo dos sprites principais.
+const charBackImg = new Image();
+charBackImg.src = 'assets/char-back.png?v=2';
 // Atlas dedicado do NPC guia Tuti.
 const tutiSheetImg = new Image();
 tutiSheetImg.src = 'assets/tuti-sheet.png?v=37';
