@@ -396,12 +396,17 @@ const DECAL_DRAW = {
   },
   bridge(g, d) { // ponte de concreto que atravessa o lago (fotos 25 e 26)
     const { x, y, w, h } = d;
-    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x, y + h - 2, w, 3);
-    for (let i = x + 4; i < x + w - 2; i += 14) { g.fillStyle = '#9aa0a6'; g.fillRect(i, y + h - 2, 3, 4); }
-    g.fillStyle = '#c9ccc6'; g.fillRect(x, y + 3, w, h - 6);
-    g.fillStyle = '#b5b8b2'; for (let i = x + 3; i < x + w; i += 6) g.fillRect(i, y + 3, 1, h - 6);
-    g.fillStyle = '#e5e7e2'; g.fillRect(x, y + 1, w, 2); g.fillRect(x, y + h - 3, w, 2);
-    g.fillStyle = '#8f948e'; g.fillRect(x, y + 3, w, 1); g.fillRect(x, y + h - 3, w, 1);
+    // Passarela baixa de concreto: sombra na água, pilares regulares e guarda-corpo fino.
+    g.fillStyle = 'rgba(12,32,38,0.38)'; g.fillRect(x + 2, y + h - 1, w - 4, 4);
+    for (let i = x + 5; i < x + w - 3; i += 12) {
+      g.fillStyle = '#59666a'; g.fillRect(i, y + h - 1, 3, 6);
+      g.fillStyle = '#aab2b0'; g.fillRect(i, y + h - 1, 1, 5);
+    }
+    g.fillStyle = '#858e8d'; g.fillRect(x, y + 4, w, h - 8);
+    g.fillStyle = '#a8b0ad'; g.fillRect(x + 1, y + 4, w - 2, h - 9);
+    g.fillStyle = '#c7ceca'; g.fillRect(x, y + 2, w, 2); g.fillRect(x, y + h - 4, w, 2);
+    g.fillStyle = '#727d7c'; g.fillRect(x, y + 4, w, 1); g.fillRect(x, y + h - 5, w, 1);
+    g.fillStyle = '#d8ded9'; g.fillRect(x, y + 1, w, 1); g.fillRect(x, y + h - 3, w, 1);
   },
   malha(g, d) { // cancha de malha: raia de areia com pinos
     g.fillStyle = '#b08a55'; g.fillRect(d.x, d.y + 2, d.w, d.h - 4);
@@ -1273,7 +1278,19 @@ const WORLD_KINDS = {
   },
   torii: {
     box: null,
-    draw: (g, o) => { drawToriiBack(g, o.x, o.y); drawToriiFront(g, o.x, o.y); },
+    draw: (g, o) => {
+      const { x, y } = o;
+      // Quatro pilares e travessas vermelhas, com lanternas laterais pequenas sobre o lago.
+      wr(g, 'rgba(8,32,38,0.42)', x - 25, y - 2, 50, 4);
+      wr(g, '#8f241f', x - 17, y - 31, 4, 31); wr(g, '#8f241f', x + 13, y - 31, 4, 31);
+      wr(g, '#d0302a', x - 22, y - 33, 4, 33); wr(g, '#d0302a', x + 18, y - 33, 4, 33);
+      wr(g, '#a92320', x - 25, y - 36, 50, 4); wr(g, '#df3930', x - 29, y - 39, 58, 4);
+      wr(g, '#f05a45', x - 25, y - 39, 50, 1); wr(g, '#8f241f', x - 23, y - 32, 46, 2);
+      for (const dx of [-34, 34]) {
+        wr(g, '#8c2b25', x + dx - 3, y - 20, 6, 2); wr(g, '#bb342c', x + dx - 2, y - 18, 4, 8);
+        wr(g, '#f4d88c', x + dx - 1, y - 17, 2, 5); wr(g, '#78211d', x + dx - 3, y - 10, 6, 2);
+      }
+    },
     lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 30, r: 40 }] : [],
   },
   busstop: {
