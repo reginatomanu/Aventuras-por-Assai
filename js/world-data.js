@@ -172,17 +172,20 @@ function buildAssaiMap(m) {
   { const b = m.obj('busstop', parkBus[0], parkBus[1], { stop: 'parque' }); WORLD_SPOTS.parque = b ? [b.tx, b.ty + 1] : parkBus; }
 
   // =================== Avenida Rio de Janeiro: comércio dos dois lados ===================
-  // As lojas ocupam a primeira faixa de cada quarteirão encostada na calçada da avenida (antes das casas).
+  // Comércio em pequenos trechos de quadra; deixa respiros nas esquinas para entradas, travessias e casas.
   const freeRect = (x0, y0, x1, y1) => {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (m.get(x, y) !== T.GRASS || !m.isFree(x, y)) return false;
     return true;
   };
-  // Cada loja ocupa 4 tiles de largura a partir da calçada e 3 ou 4 tiles ao longo da avenida, com a
-  // fachada (vitrine, porta, toldo e letreiro) voltada para o asfalto. Os tipos seguem uma ordem
-  // embaralhada, então duas lojas iguais nunca ficam lado a lado.
+  // Os lotes ocupam 3–5 tiles de largura e 3–4 de fundo, com fachada para a avenida.
+  // A variação e os intervalos entre grupos evitam a fileira contínua de vitrines genéricas.
   const shopOrder = [0, 4, 11, 2, 15, 6, 9, 19, 1, 13, 17, 5, 21, 8, 3, 12, 18, 10, 14, 7, 20, 16];
   let shopN = 0;
   const rowsBy = new Map(WORLD_AV_ROWS.map(([y, x0, x1]) => [y, [x0, x1]]));
+  const junctionRows = new Set(WORLD_AV_ROWS.filter(([y, x0, x1]) => {
+    const across = (x) => isRoadT(m.get(x, y - 1)) || isRoadT(m.get(x, y + 1));
+    return across(x0 - 1) || across(x1 + 1);
+  }).map(([y]) => y));
   for (const side of [-1, 1]) {
     let y = WORLD_AV_ROWS.length ? WORLD_AV_ROWS[0][0] : 0;
     const yEnd = WORLD_AV_ROWS.length ? WORLD_AV_ROWS[WORLD_AV_ROWS.length - 1][0] : -1;
@@ -190,13 +193,14 @@ function buildAssaiMap(m) {
     while (y <= yEnd) {
       const r = rowsBy.get(y);
       if (!r) { y++; continue; }
-      const h = 3 + (shopN % 2), w = 4;
+      if (junctionRows.has(y) || junctionRows.has(y - 1) || junctionRows.has(y + 1)) { y++; continue; }
+      const h = 3 + (shopN % 2), w = 3 + (shopN % 3);
       const x0 = side < 0 ? r[0] - 1 - w : r[1] + 2;        // encostada na calçada da avenida
       if (y - h + 1 >= nextTop && freeRect(x0, y - h + 1, x0 + w - 1, y)) {
         m.obj('shopside', x0, y, { w, h, face: side < 0 ? 'e' : 'w', seed: shopOrder[shopN % shopOrder.length] + (side > 0 ? 3 : 0) });
         shopN++;
-        nextTop = y + 2;
-        y += 2;
+        nextTop = y + 4 + (shopN % 3);
+        y += 4 + (shopN % 3);
       } else y++;
     }
   }
@@ -616,24 +620,24 @@ const WORLD_TRASH = []; // preenchido em buildAssaiMap: margem real do lago do P
 
 // Capítulos do Modo História (painéis do Memorial). Fatos da Proposta de Mundo Aberto.
 const WORLD_CHAPTERS = [
-  ['1. A entrada na mata (1932)', 'Em 1º de maio de 1932, pioneiros japoneses liderados por Miyuki Saito, com apoio da colonizadora BRATAC, abriram a trilha na mata do vale do Rio Tibagi. A BRATAC comprou a Fazenda Três Barras, com 13.600 alqueires.'],
+  ['1. O começo da ocupação (1932)', 'A ocupação da região começou em 1932, com homens de origem japonesa vindos de Jataí, hoje Jataizinho.'],
   ['2. O sol nascente (1932)', 'O nome Assaí vem de "Asahi", que quer dizer sol nascente em japonês. As ruas foram marcadas no morro e as terras planas ficaram para a lavoura.'],
   ['3. Terra roxa e algodão (1934)', 'Em 1934, Heiju Akagui bateu o recorde de 360 arrobas de algodão por alqueire na terra roxa de Assaí.'],
   ['4. O templo da comunidade (1948)', 'O Templo Budista Shoshinji foi inaugurado em 13 de outubro de 1948, construído todo em madeira com a ajuda dos fiéis. É o templo budista em atividade mais antigo do Paraná.'],
-  ['5. Ouro Verde e a chegada do José (1950–1960)', 'Foi o auge do café ("Ouro Verde") e depois do algodão ("Ouro Branco"): Assaí ficou conhecida como Capital do Algodão, com seis usinas. A vinda de famílias do Nordeste ainda está em pesquisa para este capítulo.'],
+  ['5. Café e algodão (1950–1960)', 'O café teve grande importância e, nos anos 1960, Assaí ficou conhecida como Capital do Algodão.'],
   ['6. A Geada Negra (1975)', 'Na noite de 18 de julho de 1975 a Geada Negra destruiu os cafezais. A cidade se reinventou com soja, milho e trigo mecanizados, e mais tarde com uva Itália e horticultura.'],
   ['7. O primeiro Tanabata (1978)', 'Em 1978 Assaí fez a primeira Festa do Tanabata do Brasil: os pedidos são escritos em tiras de papel e pendurados no bambu.'],
-  ['8. O castelo (2018)', 'O Memorial da Imigração Japonesa foi inaugurado em maio de 2018, nos 110 anos da imigração. Tem 25 metros e foi inspirado no castelo de Himeji, no Japão.'],
+  ['8. O Memorial (2018)', 'O Memorial da Imigração Japonesa foi construído em 2018, nos 110 anos da imigração japonesa no Brasil. Tem 25 metros e foi inspirado no castelo de Himeji, no Japão.'],
   ['9. Vale do Sol (hoje)', 'Assaí entrou para a lista das comunidades mais inteligentes do mundo e virou referência com a Agência de Inovação Vale do Sol.'],
 ];
 
 // Placas de informação (o que aparece ao ler cada placa)
 const WORLD_PLAQUES = {
-  pl_memorial: ['MEMORIAL DA IMIGRAÇÃO JAPONESA', 'Inaugurado em maio de 2018, no ponto mais alto do município. Quatro andares inspirados no castelo de Himeji, no Japão, com vista de 360° da cidade.', 'Abre de terça a domingo, das 9h às 17h. Aqui também fica a Secretaria de Cultura e Turismo.'],
+  pl_memorial: ['MEMORIAL DA IMIGRAÇÃO JAPONESA', 'Construído em 2018, no ponto mais alto da cidade. Tem quatro pavimentos e foi inspirado no castelo de Himeji, no Japão.', 'O Memorial guarda objetos e painéis sobre a história da imigração japonesa em Assaí.'],
   pl_matriz: ['IGREJA MATRIZ SÃO JOSÉ', 'O coração da cidade, na praça arborizada. Repare nos vitrais bem cuidados!', 'Aberta todos os dias, das 7h às 19h. Tem as festividades do padroeiro São José.'],
   pl_shoshinji: ['TEMPLO BUDISTA SHOSHINJI', 'Inaugurado em 13 de outubro de 1948, todo em madeira, construído com a ajuda dos fiéis.', 'É o templo budista em atividade mais antigo do Paraná. Visitas aos sábados e domingos, das 9h às 16h, com agendamento.'],
   pl_ikeda: ['PARQUE IKEDA (ZERINHO)', 'Lago com torii vermelho, passarela baixa de concreto sobre pilares e fonte. A pista contorna a água; ao norte ficam áreas de esporte e lazer.', ''],
-  pl_bemvindo: ['BEM-VINDO A ASSAÍ!', 'Assaí foi fundada em 1932 por imigrantes japoneses, com a colonizadora BRATAC. O município foi instalado em 28 de janeiro de 1944.', 'Censo 2022: 13.797 habitantes. Cuidar de pessoas é o nosso lema!'],
+  pl_bemvindo: ['BEM-VINDO A ASSAÍ!', 'A ocupação da região começou em 1932. O município foi instalado em 1º de janeiro de 1944.', 'Censo 2022: 13.797 habitantes.'],
   pl_valedosol: ['AGÊNCIA DE INOVAÇÃO VALE DO SOL', 'Agência de Inovação e Transformação Digital de Assaí, no Colégio Estadual de Educação Profissional.', 'Assaí é reconhecida como Comunidade Inteligente: tecnologia para cuidar das pessoas.'],
   pl_nitirem: ['TEMPLO BUDISTA NITIREM CHU JIONIM', 'Templo budista na saída noroeste da cidade, com telhado em curva da arquitetura japonesa.', 'Mais um sinal da forte presença da comunidade nipo-brasileira em Assaí.'],
   pl_tenrikyo: ['IGREJA TENRIKYO TRÊS BARRAS', 'Fundada em 26 de janeiro de 1950, às margens da PR-090.', 'Prédio de alvenaria com as linhas de telhado da arquitetura japonesa. Visitas internas com agendamento.'],
