@@ -109,9 +109,10 @@ function buildAssaiMap(m) {
   put('plaque', sx + 2, sy + 1, { id: 'pl_shoshinji' }, sidewalk);
   put('plant', sx - 5, sy + 1, { id: 'p1' }, sidewalk); put('plant', sx - 1, sy + 1, { id: 'p2' }, sidewalk); put('plant', sx + 4, sy + 1, { id: 'p3' }, sidewalk);
 
-  // =================== Parque Mitsuo Ikeda ("Zerinho") — fotos 24 a 31 ===================
-  // Lago com o torii vermelho dentro d'água e a ponte de concreto atravessando, calçadão em volta com
-  // postes vermelhos e pequenos toriis, e ao norte do lago: campinho, meia quadra de basquete,
+  // =================== Parque Ikeda ("Zerinho") — referência da ficha de pesquisa ===================
+  // A ficha confirma torii vermelho na água, passarela baixa de concreto com pilares, fonte e mata densa.
+  // O nome completo permanece em aberto; usamos Parque Ikeda, como no OSM, até confirmação oficial.
+  // Ao norte do lago: campinho, meia quadra de basquete,
   // campo de malha, pista de skate e parquinho.
   const [lx, ly] = P.lagoikeda;
   m.obj('torii', P.torii[0], P.torii[1], {});
@@ -120,13 +121,17 @@ function buildAssaiMap(m) {
   if (P.lake_box) {
     const [lx0, ly0, lx1, ly1] = P.lake_box, by = P.bridge_y[0];
     m.decal(lx0 - 1, by, lx1 + 1, by, 'bridge');
-    // calçadão: pequenos toriis e postes vermelhos
+    // A referência mostra a pista contornando o lago; removemos a fileira simbólica de toriis/postes.
+    // A fonte fica na margem acessível e não ocupa o corredor da passarela.
     const walk = ring(Math.round((lx0 + lx1) / 2), Math.round((ly0 + ly1) / 2), Math.max(lx1 - lx0, ly1 - ly0), (x, y) => m.get(x, y) === T.PATH);
     const walkOk = ([x, y]) => y !== by && Math.hypot(x - parkBus[0], y - parkBus[1]) > 7;
-    spread(walk.filter(walkOk), 4).forEach(([x, y]) => { if (m.isFree(x, y)) m.obj('minitorii', x, y); });
-    spread(walk.filter(walkOk), 14).forEach(([x, y]) => { if (m.isFree(x, y)) m.obj('redpost', x, y); });
+    const fountainSpot = walk.find(([x, y]) => walkOk([x, y]) && x > lx0 && x < lx1 && m.isFree(x, y));
+    if (fountainSpot) m.obj('fountain', fountainSpot[0], fountainSpot[1], {});
   }
+  // Mata alta em blocos pequenos nas bordas terrestres do lago; mantém a pista caminhável e a vista do torii.
   const shore = ring(lx, ly, 14, (x, y) => land(m.get(x, y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isWaterT(m.get(x + dx, y + dy))));
+  const woodedShore = spread(shore.filter(([x, y]) => x <= lx - 5 || x >= lx + 5), 5);
+  woodedShore.forEach(([x, y], i) => tree(x, y, ['green', 'green', 'ipe-rosa', 'green', 'green'][i], is(T.GRASS, T.MEADOW)));
   WORLD_TRASH.length = 0;
   for (const [x, y] of spread(shore.slice(2), 6)) WORLD_TRASH.push(near(x, y));
   const [ix, iy] = P.ikeda;
@@ -522,9 +527,9 @@ function buildAssaiMap(m) {
     // Polígono do OSM (w237461137): x 103,6..124,2, y 196,6..242,4. A zona vai da margem oeste até o meio da
     // Av. Paul Harris (x 125) e desce até a calçada sul, onde ficam o portal da Fase 1-2, a placa e o ponto de
     // ônibus (o ônibus deixa o jogador na rua, linha 244); a Rodoviária começa na calçada leste (x 126). Sem o lago no mapa, cai no retângulo antigo.
-    if (P.lake_box) m.zone('parque', 'Parque Mitsuo Ikeda', 104, 196, 125, 244, { main: true, short: 'IKEDA', bus: 'parque' });
-    else if (bx.length) m.zone('parque', 'Parque Mitsuo Ikeda', Math.min(...bx.map((b) => b[0])) - 2, Math.min(...bx.map((b) => b[1])) - 1, Math.max(...bx.map((b) => b[2])) + 2, Math.max(...bx.map((b) => b[3])) + 2, { main: true, short: 'IKEDA', bus: 'parque' });
-    else zone('parque', 'Parque Mitsuo Ikeda', ix, iy, 13, 13, { main: true, short: 'IKEDA', bus: 'parque' });
+    if (P.lake_box) m.zone('parque', 'Parque Ikeda (Zerinho)', 104, 196, 125, 244, { main: true, short: 'ZERINHO', bus: 'parque' });
+    else if (bx.length) m.zone('parque', 'Parque Ikeda (Zerinho)', Math.min(...bx.map((b) => b[0])) - 2, Math.min(...bx.map((b) => b[1])) - 1, Math.max(...bx.map((b) => b[2])) + 2, Math.max(...bx.map((b) => b[3])) + 2, { main: true, short: 'ZERINHO', bus: 'parque' });
+    else zone('parque', 'Parque Ikeda (Zerinho)', ix, iy, 13, 13, { main: true, short: 'ZERINHO', bus: 'parque' });
   }
   // a zona desce 3 linhas além do pátio para incluir a rua onde o ônibus deixa o jogador (linha ~401)
   m.zone('valedosol', 'Colégio e Agência Vale do Sol', vx - 16, vy - 11, vx + 16, vy + 10, { main: true, short: 'VALE DO SOL', bus: 'valedosol' });
@@ -583,7 +588,7 @@ function buildAssaiMap(m) {
 
 // Pontos do ônibus circular (viagem rápida entre lugares já descobertos)
 const WORLD_BUS = {
-  praca: 'Praça da Matriz', memorial: 'Memorial (Castelo)', parque: 'Parque Mitsuo Ikeda', valedosol: 'Vale do Sol',
+  praca: 'Praça da Matriz', memorial: 'Memorial (Castelo)', parque: 'Parque Ikeda (Zerinho)', valedosol: 'Vale do Sol',
   tenrikyo: 'Tenrikyo Três Barras', kato: 'Lagoa Kato',
 };
 
@@ -627,7 +632,7 @@ const WORLD_PLAQUES = {
   pl_memorial: ['MEMORIAL DA IMIGRAÇÃO JAPONESA', 'Inaugurado em maio de 2018, no ponto mais alto do município. Quatro andares inspirados no castelo de Himeji, no Japão, com vista de 360° da cidade.', 'Abre de terça a domingo, das 9h às 17h. Aqui também fica a Secretaria de Cultura e Turismo.'],
   pl_matriz: ['IGREJA MATRIZ SÃO JOSÉ', 'O coração da cidade, na praça arborizada. Repare nos vitrais bem cuidados!', 'Aberta todos os dias, das 7h às 19h. Tem as festividades do padroeiro São José.'],
   pl_shoshinji: ['TEMPLO BUDISTA SHOSHINJI', 'Inaugurado em 13 de outubro de 1948, todo em madeira, construído com a ajuda dos fiéis.', 'É o templo budista em atividade mais antigo do Paraná. Visitas aos sábados e domingos, das 9h às 16h, com agendamento.'],
-  pl_ikeda: ['PARQUE MITSUO IKEDA (ZERINHO)', 'Lago com o torii vermelho e a ponte, calçadão de caminhada, parquinho, pista de skate, meia quadra de basquete, campinho de futebol e o campo de malha.', 'Aberto todos os dias, das 6h às 21h.'],
+  pl_ikeda: ['PARQUE IKEDA (ZERINHO)', 'Lago com torii vermelho, passarela baixa de concreto sobre pilares e fonte. A pista contorna a água; ao norte ficam áreas de esporte e lazer.', ''],
   pl_bemvindo: ['BEM-VINDO A ASSAÍ!', 'Assaí foi fundada em 1932 por imigrantes japoneses, com a colonizadora BRATAC. O município foi instalado em 28 de janeiro de 1944.', 'Censo 2022: 13.797 habitantes. Cuidar de pessoas é o nosso lema!'],
   pl_valedosol: ['AGÊNCIA DE INOVAÇÃO VALE DO SOL', 'Agência de Inovação e Transformação Digital de Assaí, no Colégio Estadual de Educação Profissional.', 'Assaí é reconhecida como Comunidade Inteligente: tecnologia para cuidar das pessoas.'],
   pl_nitirem: ['TEMPLO BUDISTA NITIREM CHU JIONIM', 'Templo budista na saída noroeste da cidade, com telhado em curva da arquitetura japonesa.', 'Mais um sinal da forte presença da comunidade nipo-brasileira em Assaí.'],
@@ -651,7 +656,7 @@ const WORLD_TALK = {
         choices: [
           ['Praça da Matriz (Centro)', () => w.guideTo('praca', 'Chegamos à Praça da Matriz São José, o coração de Assaí! Aqui você confere o quadro de missões e o totem de ranking.')],
           ['Av. dos Ipês (Fase 1-1)', () => w.guideTo('entrada', 'Esta é a entrada da Avenida Rio de Janeiro! Entre no portal brilhante ali do lado para jogar a Fase 1-1.')],
-          ['Parque Ikeda (Fase 1-2)', () => w.guideTo('ikeda', 'Olha que lindo o Parque Mitsuo Ikeda e o torii no lago! A Mari fotografa o lago aqui, e o portal leva à Fase 1-2.')],
+          ['Parque Ikeda (Fase 1-2)', () => w.guideTo('ikeda', 'Olha que lindo o Zerinho, com o torii e a passarela sobre o lago! A Mari fotografa o lago aqui, e o portal leva à Fase 1-2.')],
           ['Castelo Japonês (Fase 1-3)', () => w.guideTo('memorial', 'Chegamos ao Memorial da Imigração Japonesa, nosso Castelo de 25 metros! O Prof. Kenji é o guia, e o portal leva à Fase 1-3.')],
           ['Agência Vale do Sol', () => w.guideTo('valedosol', 'Aqui funciona a Agência de Inovação Vale do Sol! O Davi estuda aqui no CEEP.')],
           ['Templo Shoshinji', () => w.guideTo('shoshinji', 'Este é o Templo Budista Shoshinji, de 1948, o mais antigo em atividade no Paraná! A Dona Kiyoko mora aqui pertinho.')],
@@ -667,7 +672,7 @@ const WORLD_TALK = {
       if (!w.stageStars(1)) {
         w.say(['Boa pedida! Para começar com o pé direito, que tal encarar o desafio da Avenida dos Ipês (Fase 1-1)?', 'Posso te levar direto até o portal se escolher "Me leve a um ponto da cidade"!']);
       } else if (!w.stageStars(2)) {
-        w.say(['Que tal a Fase 1-2, no portal do Parque Mitsuo Ikeda? Dica de ouro: acenda todas as lanternas!']);
+        w.say(['Que tal a Fase 1-2, no portal do Zerinho? Dica de ouro: acenda todas as lanternas!']);
       } else if (!w.stageStars(3)) {
         w.say(['Agora falta o grande desafio rumo ao Castelo Japonês (Fase 1-3), lá no alto do Memorial da Imigração Japonesa!']);
       } else {
@@ -698,7 +703,7 @@ const WORLD_TALK = {
 const TUTI_ZONE_TIPS = {
   praca: 'Praça da Matriz: a Igreja São José, o quadro de missões, o totem de ranking e o Seu Severino com a sanfona!',
   memorial: 'Memorial da Imigração Japonesa: nosso Castelo de 25m inspirado em Himeji e o portal da Fase 1-3!',
-  parque: 'Parque Mitsuo Ikeda: o torii no lago, a ponte, o parquinho, a pista de skate e a Fase 1-2!',
+  parque: 'Zerinho: o torii e a passarela no lago, as áreas de lazer e a Fase 1-2!',
   shoshinji: 'Templo Shoshinji (1948): o templo budista em atividade mais antigo do Paraná!',
   valedosol: 'Vale do Sol: inovação e educação lado a lado para transformar Assaí em Comunidade Inteligente!',
   tenrikyo: 'Igreja Tenrikyo Três Barras: fundada em 1950, guarda o nome da fazenda onde Assaí nasceu!',
