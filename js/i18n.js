@@ -2,7 +2,7 @@
 const I18N = {
   pt: {
     spot_title: 'ESCOLHA UM LUGAR', spot_back: 'VOLTAR', spot_soon: 'EM BREVE', spot_change: 'Trocar de lugar',
-    spot_matriz: 'Igreja Matriz', spot_tenrikyo: 'Igreja Tenrikyo', spot_memorial: 'Memorial da Imigração Japonesa', spot_ikeda: 'Parque Ikeda', spot_budista: 'Templo Budista', spot_suculentas: 'Rancho das Suculentas',
+    spot_matriz: 'Igreja Matriz', spot_tenrikyo: 'Igreja Tenrikyo', spot_memorial: 'Memorial da Imigração Japonesa', spot_ikeda: 'Parque Ikeda', spot_uel: 'Polo da UEL', spot_budista: 'Templo Budista', spot_suculentas: 'Rancho das Suculentas',
     start: 'INICIAR JOGO', ranking: 'RANKING', achievements: 'CONQUISTAS', settings: 'CONFIGURAÇÕES',
     pick_hint: 'TOQUE NO PERSONAGEM PARA ESCOLHER',
     controls_hint: 'Setas / WASD: andar · Shift: correr · Espaço / E: conversar · M: mapa · P: pausa',
@@ -133,7 +133,7 @@ const I18N = {
   },
   en: {
     spot_title: 'CHOOSE A PLACE', spot_back: 'BACK', spot_soon: 'COMING SOON', spot_change: 'Change place',
-    spot_matriz: 'Mother Church', spot_tenrikyo: 'Tenrikyo Church', spot_memorial: 'Japanese Immigration Memorial', spot_ikeda: 'Ikeda Park', spot_budista: 'Buddhist Temple', spot_suculentas: 'Succulent Ranch',
+    spot_matriz: 'Mother Church', spot_tenrikyo: 'Tenrikyo Church', spot_memorial: 'Japanese Immigration Memorial', spot_ikeda: 'Ikeda Park', spot_uel: 'UEL Campus', spot_budista: 'Buddhist Temple', spot_suculentas: 'Succulent Ranch',
     start: 'START GAME', ranking: 'RANKING', achievements: 'ACHIEVEMENTS', settings: 'SETTINGS',
     pick_hint: 'TAP A CHARACTER TO CHOOSE',
     controls_hint: 'Arrows / WASD: walk · Shift: run · Space / E: talk · M: map · P: pause',
@@ -266,7 +266,7 @@ const I18N = {
   },
   es: {
     spot_title: 'ELIGE UN LUGAR', spot_back: 'VOLVER', spot_soon: 'PRÓXIMAMENTE', spot_change: 'Cambiar de lugar',
-    spot_matriz: 'Iglesia Matriz', spot_tenrikyo: 'Iglesia Tenrikyo', spot_memorial: 'Memorial de la Inmigración Japonesa', spot_ikeda: 'Parque Ikeda', spot_budista: 'Templo Budista', spot_suculentas: 'Rancho de las Suculentas',
+    spot_matriz: 'Iglesia Matriz', spot_tenrikyo: 'Iglesia Tenrikyo', spot_memorial: 'Memorial de la Inmigración Japonesa', spot_ikeda: 'Parque Ikeda', spot_uel: 'Polo de la UEL', spot_budista: 'Templo Budista', spot_suculentas: 'Rancho de las Suculentas',
     start: 'INICIAR JUEGO', ranking: 'RANKING', achievements: 'LOGROS', settings: 'AJUSTES',
     pick_hint: 'TOCA UN PERSONAJE PARA ELEGIR',
     controls_hint: 'Flechas / WASD: caminar · Shift: correr · Espacio / E: hablar · M: mapa · P: pausa',
