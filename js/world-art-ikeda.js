@@ -44,10 +44,10 @@ DECAL_DRAW.parque_ikeda = (g, d) => {
   }
   // passarela: tabuleiro claro, pilares de concreto na água, guarda-corpo amarelo dos dois lados
   const { bx0, bx1, by0, by1 } = P.bridge;
-  wr(g, '#9a9585', bx0, by1, bx1 - bx0, 3);                             // sombra do tabuleiro na água
+  wr(g, '#5e4c3c', bx0, by1, bx1 - bx0, 3);                             // sombra do tabuleiro na água
   for (let x = bx0 + 6; x < bx1 - 4; x += 26) { wr(g, '#b9b39f', x, by1, 4, 6); wr(g, '#8f8a78', x + 3, by1, 1, 6); }
-  wr(g, '#d9d2bf', bx0, by0, bx1 - bx0, by1 - by0);
-  for (let y = by0 + 4; y < by1 - 2; y += 5) wr(g, '#cbc3ae', bx0, y, bx1 - bx0, 1);
+  wr(g, '#9c7f60', bx0, by0, bx1 - bx0, by1 - by0);
+  for (let y = by0 + 4; y < by1 - 2; y += 5) wr(g, '#7f654c', bx0, y, bx1 - bx0, 1);
   for (const ry of [by0, by1 - 3]) {
     wr(g, '#e6cf5c', bx0, ry, bx1 - bx0, 1); wr(g, '#b89f2e', bx0, ry + 2, bx1 - bx0, 1);
     for (let x = bx0; x < bx1; x += 6) wr(g, '#d4bb45', x, ry, 1, 3);
