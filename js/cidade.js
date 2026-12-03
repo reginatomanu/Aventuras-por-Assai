@@ -91,6 +91,15 @@ function buildIkeda(m) {
   for (const [x, y] of ipes) if (m.get(x, y) === T.GRASS) m.obj('ipe_branco', x, y);
   // fileira de árvores no fundo, atrás da pista
   for (const [y, x0] of [[1, 0], [2, 1], [3, 0], [4, 1]]) for (let x = x0; x < W; x += 2) if (m.get(x, y) === T.GRASS) m.obj('tree', x, y, { type: 'green', dense: true });
+  // mais árvores: mata nas bordas (esquerda, direita e cantos de baixo) e algumas soltas no gramado. Cada uma só entra
+  // onde tudo num raio de 2 tiles é grama (longe da pista e da água) e a 3+ tiles de outra, para nunca prender o jogador.
+  const used = ipes.map(([x, y]) => [x, y]);
+  const free = (x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const t = m.get(x + dx, y + dy); if (t !== undefined && t !== T.GRASS) return false; } return true; };
+  const far = (x, y, d) => used.every(([ux, uy]) => Math.abs(ux - x) >= d || Math.abs(uy - y) >= d);
+  const put = (x, y, o, d) => { if (x < 0 || y < 0 || x >= W || y >= H || m.get(x, y) !== T.GRASS || !free(x, y, 2) || !far(x, y, d)) return; used.push([x, y]); m.obj('tree', x, y, o); };
+  for (let y = 6; y < H; y += 2) for (const x of [0, 2, W - 1, W - 3]) put(x + (y % 4 ? 1 : 0) * (x < W / 2 ? 1 : -1), y, { type: 'green', dense: true }, 2);   // bordas laterais
+  for (const [x, y] of [[5, 33], [9, 33], [35, 33], [39, 33], [3, 30], [41, 30]]) put(x, y, { type: 'green', dense: true }, 2);                          // cantos de baixo
+  for (let i = 0; i < 60; i++) put(4 + Math.floor(hash2(i, 1, 77) * (W - 8)), 5 + Math.floor(hash2(i, 2, 77) * (H - 6)), { type: 'green' }, 3);           // soltas no gramado
 
   m.zone('ikeda', 'Parque Ikeda', 0, 0, W - 1, H - 1, { short: 'PARQUE IKEDA' });
   WORLD_SPOTS.praca = [W / 2, 27];

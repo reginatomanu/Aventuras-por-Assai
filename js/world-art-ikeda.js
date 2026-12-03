@@ -52,6 +52,21 @@ DECAL_DRAW.parque_ikeda = (g, d) => {
     wr(g, '#e6cf5c', bx0, ry, bx1 - bx0, 1); wr(g, '#b89f2e', bx0, ry + 2, bx1 - bx0, 1);
     for (let x = bx0; x < bx1; x += 6) wr(g, '#d4bb45', x, ry, 1, 3);
   }
+  // pontas: o tabuleiro para numa cabeceira de concreto mais larga que a pista, com as tábuas de comprimentos
+  // desencontrados e um pilar amarelo fechando cada guarda-corpo
+  for (const [ex, dir] of [[bx0, -1], [bx1, 1]]) {
+    const ax = dir < 0 ? ex - 6 : ex;                                   // cabeceira (6 px para fora do tabuleiro)
+    wr(g, '#b9b2a2', ax, by0 - 3, 6, by1 - by0 + 6); wr(g, '#d3cdbf', ax, by0 - 3, 6, 1); wr(g, '#8f8a7c', ax, by1 + 2, 6, 1);
+    wr(g, dir < 0 ? '#d3cdbf' : '#8f8a7c', dir < 0 ? ax : ax + 5, by0 - 3, 1, by1 - by0 + 6);
+    for (let y = by0 + 3, i = 0; y < by1 - 3; y += 5, i++) {            // pontas das tábuas, desencontradas
+      const len = 1 + (i % 3);
+      wr(g, '#9c7f60', dir < 0 ? ex - len : ex, y - 1, len, 4); wr(g, '#7f654c', dir < 0 ? ex - len : ex + len - 1, y - 1, 1, 4);
+    }
+    for (const ry of [by0, by1 - 3]) {                                   // pilar no fim do guarda-corpo
+      const px = dir < 0 ? ex - 1 : ex - 2;
+      wr(g, '#b89f2e', px, ry - 4, 3, 7); wr(g, '#e6cf5c', px, ry - 4, 3, 1); wr(g, '#f2dd78', px, ry - 3, 1, 5);
+    }
+  }
 };
 
 (function () {
