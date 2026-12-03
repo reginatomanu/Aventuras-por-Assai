@@ -174,7 +174,7 @@
       if (n) Object.assign(K, { wall: '#f6dc84', wallS: '#e2c164', wallD: '#c9a64c', eave: '#f8e6a4', rafter: '#d9bd6a', latL: '#fbe9a8', lat: '#b39550', win: '#6e521c' });   // fachada banhada de luz dourada (fotos noturnas)
       wr(g, 'rgba(20,30,20,0.25)', x - 100, y - 4, 200, 6);
       // faixa de pedra escura na frente toda, com a porta de madeira dentro dela (fotos 2-4)
-      const SB = 18, b0 = y - 4;
+      const SB = 18, b0 = y;   // a pedra encosta direto no terraço, sem faixa de grama
       for (let j = 0; j < SB; j++) {
         for (let i = -84; i < 84; i += 4) wr(g, hash2(i + (j >> 1) * 2, j >> 1, 3) > 0.5 ? K.stone : K.stoneL, x + i + (j >> 1) % 2 * 2, b0 - SB + j, 4, 1);
         if (j % 2 === 1 && hash2(j, 1, 4) > 0.3) wr(g, K.stoneD, x - 84, b0 - SB + j, 168, 1);
