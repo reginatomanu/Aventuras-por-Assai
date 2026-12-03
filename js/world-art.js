@@ -66,7 +66,39 @@ function grassDetail(g, tx, ty, px, py, base, dark, light, flowers = true) {
   }
 }
 
+// Diagonais sem escadinha: na quina interna de um degrau (vizinho "de dentro" em dois lados ortogonais E na diagonal entre eles),
+// o tile de fora recebe meio tile em triângulo com a borda na diagonal. Vale para asfalto entrando na calçada/grama e para calçada
+// entrando na grama. Quina de cruzamento NÃO é degrau: ali as duas ruas seguem retas (R(-sx,+sy) e R(+sx,-sy)) e nada é preenchido.
+const ROAD_FILL_SKIP = new Set([WT.WATER, WT.RIVER, WT.CLIFF, WT.STAIRS, WT.PLAZA]);
+const WALK_FILL_ON = new Set([WT.GRASS, WT.MEADOW]);
+function chamfer(g, px, py, sx, sy, fill, edge) {
+  for (let i = 0; i < 15; i++) {
+    const row = sy < 0 ? i : 15 - i, n = 15 - i;
+    wr(g, fill, sx < 0 ? px : px + 16 - n, py + row, n, 1);
+    wr(g, edge, sx < 0 ? px + n : px + 15 - n, py + row, 1, 1);
+  }
+}
+function stepCorners(get, tx, ty, inside) {
+  const I = (x, y) => inside(get(x, y)), out = [];
+  for (const [sy, sx] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+    if (!(I(tx, ty + sy) && I(tx + sx, ty) && I(tx + sx, ty + sy))) continue;
+    if (I(tx, ty - sy) || I(tx - sx, ty)) continue;                 // beco de 1 tile entre duas faixas
+    if (I(tx - sx, ty + sy) && I(tx + sx, ty - sy)) continue;       // cruzamento: as duas ruas seguem retas
+    out.push([sx, sy]);
+  }
+  return out;
+}
 function drawWorldTile(g, get, tx, ty, px, py) {
+  drawWorldTileBase(g, get, tx, ty, px, py);
+  const t = get(tx, ty);
+  if (isRoadT(t) || ROAD_FILL_SKIP.has(t)) return;
+  for (const [sx, sy] of stepCorners(get, tx, ty, isRoadT)) chamfer(g, px, py, sx, sy, '#585f6b', t === WT.SIDEWALK ? '#d6d3cd' : '#4b515b');
+  if (WALK_FILL_ON.has(t)) {
+    for (const [sx, sy] of stepCorners(get, tx, ty, (n) => n === WT.SIDEWALK || isRoadT(n))) chamfer(g, px, py, sx, sy, '#cfc8bb', '#bbb3a5');
+  }
+}
+
+function drawWorldTileBase(g, get, tx, ty, px, py) {
   const t = get(tx, ty);
   const up = get(tx, ty - 1), dn = get(tx, ty + 1), lf = get(tx - 1, ty), rt = get(tx + 1, ty);
   const h = hash2(tx, ty);
@@ -99,10 +131,12 @@ function drawWorldTile(g, get, tx, ty, px, py) {
         wr(g, i % 2 ? '#4e5560' : '#656c78', px + Math.floor(hash2(tx, ty, i + 3) * 15), py + Math.floor(hash2(tx, ty, i + 13) * 15), 1, 1);
       }
       const roadUp = isRoadT(up), roadDn = isRoadT(dn), roadLf = isRoadT(lf), roadRt = isRoadT(rt);
-      if (!roadUp) { wr(g, '#d6d3cd', px, py, 16, 1); wr(g, '#3f454e', px, py + 1, 16, 1); }
-      if (!roadDn) { wr(g, '#3f454e', px, py + 14, 16, 1); wr(g, '#d6d3cd', px, py + 15, 16, 1); }
-      if (!roadLf) { wr(g, '#d6d3cd', px, py, 1, 16); wr(g, '#3f454e', px + 1, py, 1, 16); }
-      if (!roadRt) { wr(g, '#3f454e', px + 14, py, 1, 16); wr(g, '#d6d3cd', px + 15, py, 1, 16); }
+      // meio-fio branco só junto à calçada (cidade); na estrada de terra/grama a borda é só um tom mais escuro
+      const curb = (n) => (n === WT.SIDEWALK || n === WT.PLAZA ? '#d6d3cd' : '#4b515b');
+      if (!roadUp) { wr(g, curb(up), px, py, 16, 1); wr(g, '#3f454e', px, py + 1, 16, 1); }
+      if (!roadDn) { wr(g, '#3f454e', px, py + 14, 16, 1); wr(g, curb(dn), px, py + 15, 16, 1); }
+      if (!roadLf) { wr(g, curb(lf), px, py, 1, 16); wr(g, '#3f454e', px + 1, py, 1, 16); }
+      if (!roadRt) { wr(g, '#3f454e', px + 14, py, 1, 16); wr(g, curb(rt), px + 15, py, 1, 16); }
       if (t === WT.ROAD) {
         // faixa central só onde a rua é reta e tem exatamente 2 tiles de largura (nunca em diagonal ou cruzamento)
         const R = (x, y) => isRoadT(get(x, y));
@@ -261,6 +295,7 @@ function drawWorldTile(g, get, tx, ty, px, py) {
       break;
     }
     case WT.GARDEN: {
+      if (typeof drawGardenTile === 'function') { drawGardenTile(g, get, tx, ty, px, py); break; }   // canteiro novo (world-art-praca.js)
       wr(g, '#4f8f3f', px, py, 16, 16);
       for (let i = 0; i < 3; i++) {
         const gx = Math.floor(hash2(tx, ty, i) * 12) + 2, gy = Math.floor(hash2(tx, ty, i + 4) * 12) + 2;

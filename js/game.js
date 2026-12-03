@@ -453,6 +453,7 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (state === 'intro' && (e.code === 'Space' || e.code === 'Enter')) closeIntro();
   else if (state === 'menu' && e.code === 'Enter' && !anyModalOpen()) startGame();
+  else if (state === 'spots' && e.code === 'Escape') $('spot-back').click();
   else if (e.code === 'Escape') onEscape();
   else if (e.code === 'KeyP' && !anyModalOpen() && (state === 'playing' || state === 'world' || state === 'paused')) togglePause();
 });
@@ -763,7 +764,49 @@ function restoreSession(ws) {
 
 // O jogo começa no mapa aberto de Assaí; as fases de plataforma viram desafios dentro dos locais.
 let introBack = false;
-function startGame(fresh = false) {
+// Pontos turísticos com foto (assets/fotos/). O jogo não é mais de mundo aberto: depois do personagem a pessoa escolhe um lugar
+// e visita só ele. Os que ainda não foram construídos aparecem bloqueados ("em breve").
+const SPOTS = [
+  { id: 'matriz', open: true, img: 'matriz-jogo.png' },   // lugar pronto: mostra a cena do jogo no lugar da foto
+  { id: 'ikeda', open: true }, { id: 'memorial' }, { id: 'tenrikyo' }, { id: 'budista' }, { id: 'suculentas' },
+];
+let spotFresh = false;
+function showSpots(fresh) {
+  spotFresh = !!fresh;
+  const grid = $('spot-grid');
+  grid.innerHTML = '';
+  for (const sp of SPOTS) {
+    const b = document.createElement('button');
+    b.className = 'spot-card' + (sp.open ? '' : ' locked');
+    b.dataset.lock = t('spot_soon');
+    if (!sp.open) b.setAttribute('aria-disabled', 'true');
+    const img = document.createElement('img');
+    img.src = 'assets/fotos/' + (sp.img || sp.id + '.jpg') + '?v=1'; img.alt = '';
+    if (sp.img && sp.img.endsWith('.png')) img.className = 'pixel';   // captura do jogo: sem suavizar
+    const label = document.createElement('span'); label.textContent = t('spot_' + sp.id);
+    b.append(img, label);
+    b.setAttribute('aria-label', t('spot_' + sp.id) + (sp.open ? '' : ' — ' + t('spot_soon')));
+    b.addEventListener('click', () => { if (sp.open) { Audio8.sfx.select && Audio8.sfx.select(); enterSpot(sp.id); } });
+    grid.appendChild(b);
+  }
+  $('spot-screen').classList.remove('hidden');
+  state = 'spots';
+  const first = grid.querySelector('.spot-card:not(.locked)');
+  if (first) first.focus();
+}
+function hideSpots() { $('spot-screen').classList.add('hidden'); }
+$('spot-back').addEventListener('click', () => {
+  hideSpots();
+  state = 'menu';   // a tela inicial fica por baixo da de lugares
+});
+// "Trocar de lugar" no menu ☰ do jogo: salva, volta à tela inicial e abre a escolha
+$('btn-spots').addEventListener('click', () => { goToMenu(); showSpots(false); });
+
+function startGame(fresh = false) { Audio8.ensure(); closeAllModals(); showSpots(fresh); }
+function enterSpot(id) {
+  const fresh = spotFresh;
+  hideSpots();
+  World.setScene(id);
   Audio8.ensure();
   lives = 3; sakuraCount = 0; totalStars = 0; totalFrames = 0;
   secretFound = false; tookDamage = false; newScoreRound();
@@ -773,7 +816,7 @@ function startGame(fresh = false) {
   $('menu-screen').classList.add('hidden');
   $('hud').classList.add('hidden');
   state = 'intro';
-  showIntro();
+  closeIntro();   // recomeço (Ciclo 5): sem fala de abertura por enquanto (falava de missões e da cidade inteira)
   updateMobileControls();
 }
 
@@ -1763,7 +1806,7 @@ function draw() {
   ctx.save();
   ctx.scale(4, 4);
   ctx.imageSmoothingEnabled = false;
-  if (state === 'menu') drawMenu();
+  if (state === 'menu' || state === 'spots') drawMenu();   // a tela de lugares cobre o menu, que segue desenhado por baixo
   else if (World.isViewing() || World.pending()) World.draw();
   else drawWorld();
   ctx.restore();

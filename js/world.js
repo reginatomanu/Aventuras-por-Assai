@@ -4,11 +4,13 @@
 // missões de cuidado (Corações da Comunidade), ônibus circular e portais para as fases.
 
 const World = (() => {
-  const MW = WORLD_MW, MH = WORLD_MH, CH = 32, CHP = CH * TILE;
+  let MW = WORLD_MW, MH = WORLD_MH;   // mudam com a cena escolhida (setScene)
+  const CH = 32, CHP = CH * TILE;
   const MIN_PER_FRAME = 10 / (7 * 60); // 10 minutos do jogo a cada 7 segundos
   const DAY_START = 6 * 60, DAY_END = 26 * 60; // 6:00 até 2:00
   const WEEK = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
-  const SAVE_KEY = 'assai_world_v4'; // v4: mapa novo (300x296, 10 m/tile): as posições do v3 não valem mais (ver migrateOldSave)
+  const SAVE_KEY = 'assai_world_v9';   // v9: um save por lugar (SAVE_KEY + '_' + cena)
+  const saveKey = () => SAVE_KEY + '_' + CUR_SCENE;
   const OLD_SAVE_KEY = 'assai_world_v3';
 
   let map = null, reserved = null, built = false;
@@ -68,7 +70,7 @@ const World = (() => {
       const tt = mget(tx, ty);
       if (WT_SOLID.has(tt) || isRoadT(tt)) return null;
     }
-    if (CANOPY[k] && reserved) {
+    if (CANOPY[k] && reserved && !props.dense) {   // dense: mata fechada, copas encostadas
       const [rx, ry] = CANOPY[k];
       for (let y = ty - ry; y <= ty; y++) for (let x = tx - rx; x <= tx + rx; x++) if (inb(x, y) && reserved[y * MW + x]) return null;
       for (let y = ty - ry; y <= ty; y++) for (let x = tx - rx; x <= tx + rx; x++) if (inb(x, y)) reserved[y * MW + x] = 1;
@@ -231,32 +233,22 @@ const World = (() => {
   function newState() {
     const home = objects.find((o) => o.id === 'home');
     return {
-      v: 1, x: home ? home.x + home.pw / 2 : 92 * TILE, y: home ? home.y + 10 : 64 * TILE, dir: 0, day: 1, min: DAY_START + 30,
+      v: 1, x: home ? home.x + home.pw / 2 : ((WORLD_SPOTS.start || [MW >> 1])[0] * TILE + 8), y: home ? home.y + 10 : (((WORLD_SPOTS.start || [0, MH >> 1])[1] + 1) * TILE - 2), dir: 0, day: 1, min: DAY_START + 30,
       hearts: 0, score: 0, flags: {}, found: {}, bonus: {}, watered: {}, stages: {},
       q: {}, track: null, got: {},
       totalStars: 0, tookDamage: false,   // da sessão (game.js); 'character' só existe depois do primeiro save (ver normalizeSave)
     };
   }
   function hasSave() { return !!readSave(); }   // mesmo critério de start(): lixo no storage não mostra "Novo Jogo"
-  // Save do mapa antigo (v3, 464x479 tiles de 6 m): o progresso vale (dia, hora, corações, pontos, missões, lugares achados, fases,
-  // personagem), mas coordenadas não: posição, retorno de fase (ret) e itens já pegos (got, índices de pontos que mudaram) são
-  // descartados e normalizeSave() põe o jogador em casa. O v3 fica intacto no storage (só wipe() o remove); o v4 passa a ser gravado.
-  function migrateOldSave() {
-    const old = loadJSON(OLD_SAVE_KEY, null);
-    if (!isObj(old) || old.v !== 1) return null;
-    const m = { ...old };
-    delete m.x; delete m.y; delete m.ret; delete m.got;
-    return m;
-  }
   function readSave() {
-    const cur = loadJSON(SAVE_KEY, null);
-    return isObj(cur) && cur.v === 1 ? cur : migrateOldSave();
+    const cur = loadJSON(saveKey(), null);
+    return isObj(cur) && cur.v === 1 ? cur : null;   // recomeço (v5): saves antigos não valem no mapa novo
   }
   function save() {
     if (!S || !pl) return;
     S.x = pl.x; S.y = pl.y; S.dir = pl.dir; S.score = score;
     S.character = selectedCharacter; S.totalStars = totalStars; S.tookDamage = tookDamage;   // continuar volta com o mesmo personagem e as mesmas estrelas
-    saveJSON(SAVE_KEY, S);
+    saveJSON(saveKey(), S);
   }
 
   // ================= Validação do save =================
@@ -316,7 +308,22 @@ const World = (() => {
     if (validSpot(home[0], home[1])) return home;
     return WORLD_SPOTS.praca ? safeSpot(WORLD_SPOTS.praca[0], WORLD_SPOTS.praca[1]) : home;
   }
-  function wipe() { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(OLD_SAVE_KEY); } catch (e) { /* sem storage */ } }
+  function wipe() { try { localStorage.removeItem(saveKey()); localStorage.removeItem(OLD_SAVE_KEY); } catch (e) { /* sem storage */ } }
+
+  // ================= Troca de lugar =================
+  // Cada ponto turístico é uma cena própria (SCENES em cidade.js): trocar de cena desmonta o mapa, os objetos e os pedaços
+  // desenhados, e o próximo build() monta a cena nova no tamanho dela.
+  function setScene(id) {
+    if (!SCENES[id] || (id === CUR_SCENE && built)) return;
+    CUR_SCENE = id;
+    MW = WORLD_MW = SCENES[id].w; MH = WORLD_MH = SCENES[id].h;
+    built = false;
+    objects.length = 0; decals.length = 0; zones.length = 0; buildings.length = 0;
+    for (const c of chunks.values()) c.width = c.height = 0;
+    chunks.clear();
+    miniCanvas = null;
+    for (const k in WORLD_SPOTS) delete WORLD_SPOTS[k];
+  }
 
   // ================= Início / fim =================
   function start(fresh) {
@@ -1642,9 +1649,13 @@ const World = (() => {
     setW('wh-score', String(score).padStart(6, '0'));
     setW('wh-day', `${WEEK[dayIdx()]} · ${t('w_day')} ${S.day}`);
     setW('wh-clock', clockText());
-    const z = zoneAt(pl.x, pl.y - 4);
-    setW('wh-place', z ? esc(z.name) : '');
     setW('wh-task', esc(taskText()));
+    $('wh-task').classList.toggle('moving', !!pl.moving);
+  }
+  // Menu do HUD (☰): mapa, missões, pontos turísticos e pausa; fecha ao escolher ou ao tocar fora
+  function setWMenu(open) {
+    $('wh-menu').classList.toggle('hidden', !open);
+    $('btn-wmenu').setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
   // ================= Desenho =================
@@ -1652,6 +1663,24 @@ const World = (() => {
   // inserção, então "apagar e inserir de novo" a cada uso deixa os mais recentes no fim e os menos usados no começo (LRU). A tela
   // mostra no máximo 4 chunks por vez, todos tocados neste mesmo quadro, então nunca são os evictados.
   const MAX_CHUNKS = 48;
+  // Imagens das ruas (assets/ruas/<cx>_<cy>.png): carregam sob demanda; enquanto não chegam o pedaço sai sem as ruas e é refeito
+  // quando a imagem chega. roadImage devolve null onde não há imagem (sem rua, ou mapa sem RUAS), undefined enquanto carrega.
+  const RUA_SET = new Set(typeof RUAS !== 'undefined' ? RUAS.chunks : []);
+  const ruaImgs = new Map();
+  // para DESENHAR, fora do mapa repete a borda (a cena termina numa calçada, sem mata aparecendo na beirada)
+  const edgeGet = (x, y) => mget(Math.max(0, Math.min(MW - 1, x)), Math.max(0, Math.min(MH - 1, y)));
+  const groundGet = (x, y) => { const t = mget(x, y); return t === WT.ROAD || t === WT.SIDEWALK ? WT.GRASS : t; };
+  function roadImage(cx, cy, key) {
+    if (!RUA_SET.has(key)) return typeof RUAS !== 'undefined' ? false : null;
+    let im = ruaImgs.get(key);
+    if (!im) {
+      im = new Image();
+      im.onload = () => { const c = chunks.get(key); if (c) { chunks.delete(key); c.width = c.height = 0; } };
+      im.src = 'assets/ruas/' + cx + '_' + cy + '.png?v=1';
+      ruaImgs.set(key, im);
+    }
+    return im.complete && im.naturalWidth ? im : false;
+  }
   function getChunk(cx, cy) {
     const key = cx + ',' + cy;
     let c = chunks.get(key);
@@ -1660,10 +1689,14 @@ const World = (() => {
     c.width = CHP; c.height = CHP;
     const g = c.getContext('2d');
     const tx0 = cx * CH, ty0 = cy * CH;
+    // Ruas reais: o asfalto e as calçadas vêm prontos numa imagem por pedaço (assets/ruas/); por baixo os tiles de rua viram grama
+    const ruaImg = roadImage(cx, cy, key);
+    const tget = ruaImg !== null ? groundGet : edgeGet;
     for (let ty = ty0; ty < ty0 + CH; ty++) for (let tx = tx0; tx < tx0 + CH; tx++) {
       if (!inb(tx, ty)) { wr(g, '#173f22', (tx - tx0) * TILE, (ty - ty0) * TILE, TILE, TILE); continue; }
-      drawWorldTile(g, mget, tx, ty, (tx - tx0) * TILE, (ty - ty0) * TILE);
+      drawWorldTile(g, tget, tx, ty, (tx - tx0) * TILE, (ty - ty0) * TILE);
     }
+    if (ruaImg) g.drawImage(ruaImg, 0, 0);
     g.save();
     g.translate(-tx0 * TILE, -ty0 * TILE);
     for (const d of decals) {
@@ -1672,7 +1705,7 @@ const World = (() => {
     }
     g.restore();
     for (let ty = ty0 - 1; ty <= ty0 + CH; ty++) for (let tx = tx0 - 1; tx <= tx0 + CH; tx++) {
-      if (mget(tx, ty) === WT.FOREST) drawForestCanopy(g, mget, tx, ty, (tx - tx0) * TILE, (ty - ty0) * TILE);
+      if (inb(tx, ty) && mget(tx, ty) === WT.FOREST) drawForestCanopy(g, mget, tx, ty, (tx - tx0) * TILE, (ty - ty0) * TILE);
     }
     chunks.set(key, c);
     while (chunks.size > MAX_CHUNKS) {
@@ -1870,7 +1903,8 @@ const World = (() => {
       if (l.soft) continue;
       const x = l.x - cx, y = l.y - cy, r = l.r * 0.6;
       const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, `rgba(255,190,90,${(0.22 * dk).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,190,90,0)');
+      const lc = l.c || '255,190,90';   // cor do brilho (opcional na luz: c = 'r,g,b', k = intensidade)
+      gr.addColorStop(0, `rgba(${lc},${((l.k || 0.22) * dk).toFixed(3)})`); gr.addColorStop(1, `rgba(${lc},0)`);
       ctx.fillStyle = gr; ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
     ctx.globalCompositeOperation = 'source-over';
@@ -1965,6 +1999,9 @@ const World = (() => {
   $('qb-close').addEventListener('click', () => closeBoard());
   $('btn-quests').addEventListener('click', () => { if (state === 'world') showBoard(); else if (!$('quest-modal').classList.contains('hidden')) closeBoard(); });
   $('btn-wpause').addEventListener('click', () => togglePause());
+  $('btn-wmenu').addEventListener('click', (e) => { e.stopPropagation(); setWMenu($('wh-menu').classList.contains('hidden')); });
+  ['btn-map', 'btn-quests', 'btn-places', 'btn-wpause'].forEach((id) => $(id).addEventListener('click', () => setWMenu(false)));
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#wh-menu, #btn-wmenu')) setWMenu(false); });
   // joystick de toque: cada direção ligada vira a tecla de seta correspondente
   const JOY_KEY = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
   const joystick = createJoystick($('wjoy'), (dir, on) => { touchKeys[JOY_KEY[dir]] = on; });   // estado próprio do toque: não apaga a seta física
@@ -1976,7 +2013,7 @@ const World = (() => {
   onReleaseAllInputs(() => { if (runToggle) { runToggle = false; $('wbtn-run').classList.remove('pressed'); } });
 
   return {
-    start, begin, leave, isViewing, busy, closeMap, closeBoard, save, hasSave, wipe, isActive, pending, update, draw, music, returnFromStage, stageCleared,
+    start, setScene, begin, leave, isViewing, busy, closeMap, closeBoard, save, hasSave, wipe, isActive, pending, update, draw, music, returnFromStage, stageCleared,
     get state() { return S; },
     // Reescreve o HUD do mundo já (troca de idioma nas Configurações): o cache de texto impediria a atualização
     refreshHud() { if (S && pl) updateHud(true); },
