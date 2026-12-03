@@ -768,7 +768,7 @@ let introBack = false;
 // e visita só ele. Os que ainda não foram construídos aparecem bloqueados ("em breve").
 const SPOTS = [
   { id: 'matriz', open: true, img: 'matriz-jogo.png' },   // lugar pronto: mostra a cena do jogo no lugar da foto
-  { id: 'ikeda', open: true }, { id: 'memorial', open: true }, { id: 'tenrikyo' }, { id: 'budista' }, { id: 'suculentas' },
+  { id: 'ikeda', open: true, img: 'ikeda-jogo.png' }, { id: 'memorial', open: true, img: 'memorial-jogo.png' }, { id: 'tenrikyo' }, { id: 'budista' }, { id: 'suculentas' },
 ];
 let spotFresh = false;
 function showSpots(fresh) {
@@ -781,7 +781,7 @@ function showSpots(fresh) {
     b.dataset.lock = t('spot_soon');
     if (!sp.open) b.setAttribute('aria-disabled', 'true');
     const img = document.createElement('img');
-    img.src = 'assets/fotos/' + (sp.img || sp.id + '.jpg') + '?v=1'; img.alt = '';
+    img.src = 'assets/fotos/' + (sp.img || sp.id + '.jpg') + '?v=2'; img.alt = '';
     if (sp.img && sp.img.endsWith('.png')) img.className = 'pixel';   // captura do jogo: sem suavizar
     const label = document.createElement('span'); label.textContent = t('spot_' + sp.id);
     b.append(img, label);
