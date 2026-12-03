@@ -100,9 +100,13 @@ function drawGardenTile(g, get, tx, ty, px, py) {
         wr(g, i % 3 ? '#f4f1f7' : '#ffffff', px, py, 1, 1);
       }
       // tronco e galhos
-      wr(g, '#4a3526', x - 2, y - 18, 4, 18); wr(g, '#6b4c35', x - 2, y - 18, 1, 18);
-      wr(g, '#4a3526', x - 6, y - 24, 5, 2); wr(g, '#4a3526', x - 7, y - 26, 2, 3);
-      wr(g, '#4a3526', x + 1, y - 22, 5, 2); wr(g, '#4a3526', x + 5, y - 25, 2, 4);
+      // tronco sobe até dentro da copa; galhos saem dele em diagonal, sem vão
+      wr(g, '#4a3526', x - 2, y - 26, 4, 26); wr(g, '#6b4c35', x - 2, y - 26, 1, 26);
+      wr(g, '#4a3526', x - 1, y - 30, 2, 4);
+      for (let k = 0; k < 8; k++) wr(g, '#4a3526', x - 2 - k, y - 18 - k, 2, 2);    // galho esquerdo
+      for (let k = 0; k < 7; k++) wr(g, '#4a3526', x + 1 + k, y - 20 - k, 2, 2);    // galho direito
+      for (let k = 0; k < 4; k++) wr(g, '#5a4332', x - 9 - (k >> 1), y - 26 - k, 1, 1);
+      for (let k = 0; k < 4; k++) wr(g, '#5a4332', x + 8 + (k >> 1), y - 27 - k, 1, 1);
       // copa: cachos sobrepostos, do fundo para a frente
       const cy = y - 34, hw = 17 + Math.floor(v(1) * 4);
       const blobs = [[-hw + 6, 4, 7], [hw - 6, 3, 7], [-8, -6, 8], [7, -7, 8], [0, -11, 7], [-hw + 3, -2, 5], [hw - 3, -3, 5], [-4, 2, 8], [6, 2, 7]];
