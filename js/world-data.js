@@ -2,7 +2,11 @@
 // Dados do mundo aberto — o município de Assaí em um mapa só.
 // O TERRENO (ruas, quarteirões, praças, lagos, córregos, mata e lavouras) vem de js/world-map.js, gerado por
 // tools/build_world_map.py a partir da geografia REAL (OpenStreetMap + satélite). Aqui ficam os prédios,
-// objetos, moradores e textos, sempre posicionados pelos pontos reais (WORLD_POI) e não por números soltos.
+// objetos, moradores e textos, sempre posicionados pelos pontos reais (WORLD_POI) e pelos lotes reservados dos
+// marcos (WORLD_SLOTS) e não por números soltos.
+// MAPA REDUZIDO (Ciclo 4): 1 tile = 10 m na cidade. Os marcos ainda usam BLOCOS PROVISÓRIOS (tipo 'house', cor do
+// telhado em WORLD_SLOTS[id].roof) no tamanho real da pegada; a arte definitiva vem depois (art-director).
+// Casas dos quarteirões: próxima camada (js/world-buildings.js); por ora os quarteirões ficam livres.
 //
 // Fontes dos textos: site de turismo da Prefeitura (turismo.assai.pr.gov.br, páginas Início,
 // Patrimônio Cultural, Natureza e Lazer, Turismo Rural e História) e a Proposta de Mundo Aberto.
@@ -20,21 +24,36 @@ function decodeWorldMap(m) {
   }
 }
 
+// Área urbanizada (1 = cidade): sem bosquinhos nem sítios dentro dela
+function decodeUrban() {
+  const out = new Uint8Array(WORLD_MW * WORLD_MH), raw = atob(WORLD_URBAN_RLE);
+  let i = 0;
+  for (let k = 0; k < raw.length; k += 2) {
+    const n = raw.charCodeAt(k), v = raw.charCodeAt(k + 1);
+    for (let j = 0; j < n; j++, i++) out[i] = v;
+  }
+  return out;
+}
+
 function buildAssaiMap(m) {
   decodeWorldMap(m);
-  const T = WT, P = WORLD_POI;
+  const URBAN = decodeUrban();
+  const MWd = WORLD_MW, MHd = WORLD_MH;
+  const T = WT, P = WORLD_POI, SL = WORLD_SLOTS;
   // Os campinhos do OpenStreetMap viram retângulos azuis lisos no meio dos quarteirões: viram gramado.
   // A única quadra de verdade (meia quadra do Parque Ikeda) é montada mais abaixo.
   for (let y = 0; y < WORLD_MH; y++) for (let x = 0; x < WORLD_MW; x++) if (m.get(x, y) === T.COURT) m.set(x, y, T.GRASS);
   const land = (t) => !WT_SOLID.has(t) && !isRoadT(t) && t !== T.STAIRS && t !== T.RIVER;
   const is = (...ts) => (t) => ts.includes(t);
+  // Tiles que nenhum objeto pode ocupar: a frente de cada porta (porta + caminho até a calçada), para a entrada ficar sempre livre
+  const hold = new Set();
   // procura o tile livre mais próximo que aceite o objeto (em espiral)
   const near = (x, y, ok = land, r = 16) => {
     for (let d = 0; d <= r; d++) {
       for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
         const xx = x + dx, yy = y + dy;
-        if (ok(m.get(xx, yy)) && m.isFree(xx, yy)) return [xx, yy];
+        if (ok(m.get(xx, yy)) && m.isFree(xx, yy) && !hold.has(yy * 4096 + xx)) return [xx, yy];
       }
     }
     return [x, y];
@@ -44,7 +63,11 @@ function buildAssaiMap(m) {
   // Casa de sítio: o terreno inteiro sob a casa (3 fileiras de fundo) precisa ser gramado livre, sem mata, estrada ou árvore
   // Tiles que nenhuma casa de sítio pode ocupar (frente de portões e entradas: o sítio fechava o portão do cemitério)
   const keepOut = new Set();
-  const farm = (x, y, w, roof) => {
+  {
+    const boxes = [P.cemiterio_box, P.estadio_ikeda_box, P.estadio_municipal_box, P.parque_box, P.kato_box, P.praca_box, ...Object.values(SL).map((s) => s.lot)];
+    for (const [bx0, by0, bx1, by1] of boxes) for (let y = by0 - 3; y <= by1 + 4; y++) for (let x = bx0 - 3; x <= bx1 + 3; x++) keepOut.add(y * 4096 + x);
+  }
+  const farm = (x, y, w, roof, maxD = 16) => {
     const fits = (cx, cy) => {
       const x0 = Math.floor((cx * 16 + 8 - w * 16 / 2) / 16), x1 = Math.floor((cx * 16 + 8 + w * 16 / 2 - 1) / 16);
       for (let yy = cy - 3; yy <= cy; yy++) for (let xx = x0; xx <= x1; xx++) {
@@ -53,7 +76,7 @@ function buildAssaiMap(m) {
       }
       return true;
     };
-    for (let d = 0; d <= 16; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
+    for (let d = 0; d <= maxD; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== d || !fits(x + dx, y + dy)) continue;
       return m.obj('farmhouse', x + dx, y + dy, { w, roof });
     }
@@ -61,6 +84,8 @@ function buildAssaiMap(m) {
   };
   const sidewalk = is(T.SIDEWALK, T.PLAZA);
   const zone = (id, name, cx, cy, rx, ry, opts) => m.zone(id, name, cx - rx, cy - ry, cx + rx, cy + ry, opts);
+  // zona = caixa do lote (x0, y0, x1, y1), com folga em volta e 2 fileiras extras à frente (a calçada onde o ônibus deixa o jogador)
+  const lotZone = (id, name, lot, opts, pad = 1, front = 2) => m.zone(id, name, lot[0] - pad, lot[1] - pad, lot[2] + pad, lot[3] + front, opts);
   // tiles de um tipo num raio (para enfeitar parques e margens de lago)
   const ring = (cx, cy, r, ok) => {
     const out = [];
@@ -68,142 +93,154 @@ function buildAssaiMap(m) {
     return out;
   };
   const spread = (list, n) => (list.length ? Array.from({ length: n }, (_, i) => list[Math.floor((i + 0.5) * list.length / n)]) : []);
+  const ipes = ['ipe-amarelo', 'ipe-branco', 'green', 'ipe-rosa'];
+
+  // ---- Bloco provisório de um marco: tipo 'house' (largura e fundo reais em tiles), porta no centro da frente ----
+  const blockOf = (id, props = {}) => {
+    const s = SL[id];
+    if (!s) return null;
+    const [fx0, fy0, fx1, fy1] = s.fp, w = fx1 - fx0 + 1, d = fy1 - fy0 + 1, pw = w * 16;
+    const span = Math.max(1, pw - 24), doorOff = Math.max(0, Math.floor((pw - 10) / 2) - 6);   // porta (10 px) no centro da fachada
+    return m.obj('house', fx0, fy1, { w, d, seed: ((doorOff % span) << 2) | 0, garage: false, roof: s.roof, ph: id, ...props });
+  };
+  // Frente da porta livre: porta, caminho até a calçada e um tile para cada lado
+  const keepDoor = (id) => {
+    const s = SL[id];
+    if (!s) return;
+    const [dx, dy] = s.door;
+    if (s.side === 'w') { for (let x = dx - 1; x <= dx; x++) for (let y = dy - 1; y <= dy + 1; y++) hold.add(y * 4096 + x); return; }
+    for (let y = dy; y <= s.lot[3] + 2; y++) for (let x = dx - 1; x <= dx + 1; x++) hold.add(y * 4096 + x);
+  };
+  Object.keys(SL).forEach(keepDoor);
+  const spotOf = (id) => { const s = SL[id]; return s ? near(s.door[0], s.door[1] + (s.side === 'w' ? 0 : 1), is(T.PLAZA, T.SIDEWALK, T.MEADOW)) : null; };
+  const plaqueOf = (id, dx = 2, dy = 0) => { const s = SL[id]; if (s) return put('plaque', s.door[0] + dx, s.door[1] + dy, { id: 'pl_' + id }, is(T.PLAZA, T.MEADOW, T.SIDEWALK)); return null; };
+  const busOf = (id, stop, dx = -3) => { const s = SL[id]; if (s) return put('busstop', s.door[0] + dx, s.lot[3] + 1, { stop }, sidewalk); return null; };
+  // Prédio público genérico: bloco + placa + zona + árvores nos cantos do lote
+  const civic = (id, name, short, extra = {}) => {
+    const s = SL[id];
+    if (!s) return null;
+    const b = blockOf(id);
+    const [x0, y0, x1, y1] = s.lot;
+    plaqueOf(id, extra.plaqueDx === undefined ? 2 : extra.plaqueDx);
+    if (extra.trees !== false) [[x0, y0], [x1, y0]].forEach(([x, y], i) => tree(x, y, ipes[(i + x0) % ipes.length], is(T.MEADOW, T.GRASS)));
+    lotZone(id, name, s.lot, { short });
+    WORLD_SPOTS[id] = spotOf(id);
+    return b;
+  };
 
   // =================== Memorial da Imigração Japonesa (castelo no Morro do Castelo) ===================
-  const [mx, my] = P.memorial;
-  m.obj('castle', mx, my + 1, { id: 'memorial', name: 'Memorial da Imigração Japonesa' });
-  m.obj('antenna', mx + 5, my - 2, {}); m.obj('antenna', mx + 5, my - 3, {});
-  put('plaque', mx - 4, my + 3, { id: 'pl_memorial' }, is(T.PLAZA));
-  put('toro', mx - 6, my + 2, {}, is(T.PLAZA)); put('toro', mx + 6, my + 2, {}, is(T.PLAZA));
+  // Slot: lote do quarteirão do morro; arte do castelo mantida (7 tiles de largura). Relevo (barranco/escada) fica para a camada de altura.
+  const [mx, my] = P.memorial;                  // âncora do castelo: centro da fileira da frente
+  const SM = SL.memorial;
+  m.obj('castle', mx, my, { id: 'memorial', name: 'Memorial da Imigração Japonesa' });
+  put('plaque', mx - 3, my + 3, { id: 'pl_memorial' }, is(T.PLAZA));
+  put('toro', SM.lot[0], my + 2, {}, is(T.PLAZA)); put('toro', SM.lot[2], my + 2, {}, is(T.PLAZA));
   put('portal', mx + 3, my + 3, { stage: 3, label: 'FASE 1-3' }, is(T.PLAZA));
-  for (const [x, y] of [[mx - 7, my - 4], [mx + 7, my - 4], [mx - 8, my + 3], [mx + 8, my + 3]]) tree(x, y, 'sakura', is(T.HILL));
-  put('busstop', mx, my + 9, { stop: 'memorial' }, sidewalk);
+  for (const [x, y] of [[SM.lot[0], SM.fp[1]], [SM.lot[2], SM.fp[1]]]) tree(x, y, 'sakura', is(T.HILL));
+  busOf('memorial', 'memorial', -2);
 
   // =================== Praça e Igreja Matriz São José ===================
-  const [px, py] = P.praca, [cx, cy] = P.matriz;
-  // Pelo OSM a igreja (w237461134) fica a LESTE/SUDESTE da praça (w237461145), a ~29 m do centro dela,
-  // com a fachada voltada para OESTE, para a praça e a fonte. Usa o tipo 'church_w' (porta e escadaria na
-  // face oeste). Âncora em (cx - 2, cy) = tile (193, 262): a caixa (colunas chx-3..chx+4, linhas chy-3..chy)
-  // fica centrada em ~194.0 x 261.1, a ~1 m do ponto real do OSM (193.8, 260.9).
-  // Escadaria pisável em chx-4; a coluna chx-5 fica livre como corredor até a porta.
-  // A fonte fica a oeste da escadaria, de frente para a fachada; quadro, totem e bancos na metade oeste
-  // da praça. A faixa ao norte da igreja (linhas chy-7..chy-4) fica sob o desenho das torres: sem objetos ali.
-  const chx = cx - 2, chy = cy;
-  m.rect(px - 7, py, px + 9, py + 7, T.PLAZA);
+  // Praça = o quarteirão inteiro entre a R. Equador e a R. Peru, da avenida (oeste) à R. Manoel Ribas (leste).
+  // A Matriz (fachada para o OESTE, escadaria na calçada da avenida) fica no extremo norte da praça (desvio de 45 m
+  // registrado no slot, para sobrar praça ao sul); as torres são desenhadas sobre a faixa norte da praça, sem objetos ali.
+  const [pxa, pya, pxb, pyb] = P.praca_box, SC = SL.matriz;
+  const [px, py] = P.praca, [chx, chy] = P.matriz;   // chx, chy: âncora do church_w
   m.obj('church_w', chx, chy, { id: 'matriz' });
-  put('fountain', chx - 8, chy - 2, {}, is(T.PLAZA));
-  put('board', chx - 7, chy - 5, { id: 'board' }, is(T.PLAZA));
-  put('totem', chx - 7, chy + 1, { id: 'totem' }, is(T.PLAZA));
-  // placa ao pé da escadaria, no canto sudoeste, sem fechar o corredor da porta
-  put('plaque', chx - 5, chy + 1, { id: 'pl_matriz' }, is(T.PLAZA, T.GRASS, T.MEADOW));
-  for (const [x, y] of [[chx - 8, chy - 8], [chx + 4, chy - 8], [chx - 9, chy + 2], [chx + 5, chy + 2]]) put('palm', x, y, {}, is(T.MEADOW, T.GRASS));
-  for (const [x, y] of [[chx - 10, chy - 4], [chx - 10, chy - 1], [chx - 6, chy - 10], [chx - 2, chy - 10]]) put('bench', x, y, {}, is(T.PLAZA));
-  put('busstop', px + 9, py + 1, { stop: 'praca' }, sidewalk);
+  const hy0 = SC.fp[3] + 1;                          // primeira fileira da praça ao sul da igreja
+  const hubW = pxb - pxa + 1;
+  put('fountain', pxa + Math.floor(hubW / 2) - 1, hy0 + 3, {}, is(T.PLAZA, T.MEADOW));
+  put('board', pxa + 1, hy0 + 1, { id: 'board' }, is(T.PLAZA, T.MEADOW));
+  put('totem', pxb - 1, hy0 + 1, { id: 'totem' }, is(T.PLAZA, T.MEADOW));
+  put('plaque', pxa + 1, hy0, { id: 'pl_matriz' }, is(T.PLAZA, T.MEADOW));
+  for (const [x, y] of [[pxa, pyb], [pxb, pyb]]) put('palm', x, y, {}, is(T.MEADOW, T.GRASS));
+  for (const [x, y] of [[pxa + 2, hy0 + 5], [pxb - 2, hy0 + 5]]) put('bench', x, y, {}, is(T.PLAZA, T.MEADOW));
+  put('busstop', pxb + 3, py, { stop: 'praca' }, sidewalk);
 
   // =================== Templo Budista Shoshinji ===================
-  const [sx, sy] = P.shoshinji;
-  m.obj('shoshinji', sx, sy, { id: 'shoshinji' });
+  // Bloco provisório no tamanho real (a arte antiga, 12,8 tiles de largura, não cabe no quarteirão de 8 tiles).
+  const [sx, sy] = P.shoshinji, SS = SL.shoshinji;
+  blockOf('shoshinji', { id: 'shoshinji' });
   // O sino (desenhado junto com o templo) ficava dentro da caixa do templo, onde ninguém alcança: o ponto de
-  // interação fica no jardim da frente, logo abaixo do campanário, colado no muro e de frente para a calçada.
-  m.obj('bell', sx - 5, sy + 1, { id: 'sino', hidden: true });
-  put('plaque', sx + 2, sy + 1, { id: 'pl_shoshinji' }, sidewalk);
-  put('plant', sx - 5, sy + 1, { id: 'p1' }, sidewalk); put('plant', sx - 1, sy + 1, { id: 'p2' }, sidewalk); put('plant', sx + 4, sy + 1, { id: 'p3' }, sidewalk);
+  // interação fica no jardim da frente, de frente para a calçada.
+  put('bell', SS.door[0] - 2, SS.door[1], { id: 'sino', hidden: true }, is(T.PLAZA, T.MEADOW));
+  plaqueOf('shoshinji', 2);
+  put('plant', SS.lot[0], SS.door[1], { id: 'p1' }, is(T.PLAZA, T.MEADOW)); put('plant', SS.lot[0] + 1, SS.door[1], { id: 'p2' }, is(T.PLAZA, T.MEADOW)); put('plant', SS.lot[2], SS.door[1], { id: 'p3' }, is(T.PLAZA, T.MEADOW));
 
   // =================== Parque Ikeda ("Zerinho") — referência da ficha de pesquisa ===================
   // A ficha confirma torii vermelho na água, passarela baixa de concreto com pilares, fonte e mata densa.
   // O nome completo permanece em aberto; usamos Parque Ikeda, como no OSM, até confirmação oficial.
-  // Ao norte do lago: campinho, meia quadra de basquete,
-  // campo de malha, pista de skate e parquinho.
+  // Ao norte do lago: campinho, meia quadra de basquete, campo de malha, pista de skate e parquinho (cabem em 10 x 8 tiles).
   const [lx, ly] = P.lagoikeda;
   m.obj('torii', P.torii[0], P.torii[1], {});
+  const [lx0, ly0, lx1, ly1] = P.lake_box;
   // O ponto de ônibus fica na calçada da rua ao sul do parque, longe do calçadão com toriis, postes e bancos
-  const parkBus = near(110, (P.lake_box || [0, 0, 0, ly])[3] + 5, is(T.SIDEWALK));
-  if (P.lake_box) {
-    const [lx0, ly0, lx1, ly1] = P.lake_box, by = P.bridge_y[0];
+  const parkBus = near(lx, ly1 + 8, is(T.SIDEWALK));
+  {
+    const by = P.bridge_y[0];
     m.decal(lx0 - 1, by, lx1 + 1, by, 'bridge');
     // A referência mostra a pista contornando o lago; removemos a fileira simbólica de toriis/postes.
     // A fonte fica na margem acessível e não ocupa o corredor da passarela.
     const walk = ring(Math.round((lx0 + lx1) / 2), Math.round((ly0 + ly1) / 2), Math.max(lx1 - lx0, ly1 - ly0), (x, y) => m.get(x, y) === T.PATH);
-    const walkOk = ([x, y]) => y !== by && Math.hypot(x - parkBus[0], y - parkBus[1]) > 7;
+    const walkOk = ([x, y]) => y !== by && Math.hypot(x - parkBus[0], y - parkBus[1]) > 5;
     const fountainSpot = walk.find(([x, y]) => walkOk([x, y]) && x > lx0 && x < lx1 && m.isFree(x, y));
     if (fountainSpot) m.obj('fountain', fountainSpot[0], fountainSpot[1], {});
   }
   // Mata alta em blocos pequenos nas bordas terrestres do lago; mantém a pista caminhável e a vista do torii.
-  const shore = ring(lx, ly, 14, (x, y) => land(m.get(x, y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isWaterT(m.get(x + dx, y + dy))));
-  const woodedShore = spread(shore.filter(([x, y]) => x <= lx - 5 || x >= lx + 5), 5);
+  const shore = ring(lx, ly, 10, (x, y) => land(m.get(x, y)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isWaterT(m.get(x + dx, y + dy))));
+  const woodedShore = spread(shore.filter(([x, y]) => x <= lx - 3 || x >= lx + 3), 5);
   woodedShore.forEach(([x, y], i) => tree(x, y, ['green', 'green', 'ipe-rosa', 'green', 'green'][i], is(T.GRASS, T.MEADOW)));
   WORLD_TRASH.length = 0;
   for (const [x, y] of spread(shore.slice(2), 6)) WORLD_TRASH.push(near(x, y));
   const [ix, iy] = P.ikeda;
   if (P.park_north) {
-    // área livre (gramado) ao norte do lago
+    // área livre (gramado) ao norte do lago: o MAIOR retângulo só de gramado dentro da caixa (a Av. Paul Harris corta o canto)
     const [nx0, ny0, nx1, ny1] = P.park_north;
-    let gx0 = 1e9, gy0 = 1e9, gx1 = -1, gy1 = -1;
+    const freeT = (x, y) => { const t = m.get(x, y); return (t === T.MEADOW || t === T.GRASS || t === T.COURT || t === T.PITCH) && m.isFree(x, y); };
+    let bestR = [0, 0, 0, 0, 0];
     for (let y = ny0; y <= ny1; y++) for (let x = nx0; x <= nx1; x++) {
-      if (m.get(x, y) !== T.MEADOW && m.get(x, y) !== T.GRASS && m.get(x, y) !== T.COURT && m.get(x, y) !== T.PITCH) continue;
-      gx0 = Math.min(gx0, x); gx1 = Math.max(gx1, x); gy0 = Math.min(gy0, y); gy1 = Math.max(gy1, y);
+      let maxw = 1e9;
+      for (let h = 1; y + h - 1 <= ny1; h++) {
+        let w2 = 0;
+        while (x + w2 <= nx1 && w2 < maxw && freeT(x + w2, y + h - 1)) w2++;
+        if (!w2) break;
+        maxw = Math.min(maxw, w2);
+        if (maxw * h > bestR[0]) bestR = [maxw * h, x, y, maxw, h];
+      }
     }
-    const W = gx1 - gx0 + 1, H = gy1 - gy0 + 1;
-    if (W >= 8 && H >= 12) {
+    const gx0 = bestR[1], gy0 = bestR[2], gx1 = bestR[1] + bestR[3] - 1, gy1 = bestR[2] + bestR[4] - 1;
+    const W = bestR[3], H = bestR[4];
+    if (W >= 6 && H >= 5) {
       m.rect(gx0, gy0, gx1, gy1, T.MEADOW);
-      // campinho de futebol (grama sintética)
-      m.rect(gx0, gy0, gx1, gy0 + 5, T.PITCH); m.decal(gx0, gy0, gx1, gy0 + 5, 'pitch'); m.decal(gx0, gy0, gx1, gy0 + 5, 'alambrado');
-      m.obj('lamp', gx0, gy0 + 6); m.obj('lamp', gx1, gy0 + 6); m.obj('bench', gx0 + 3, gy0 + 6); m.obj('bench', gx1 - 3, gy0 + 6);
-      m.obj('goal', gx0, gy0 + 3, { flip: false }); m.obj('goal', gx1, gy0 + 3, { flip: true });
+      // campinho de futebol (grama sintética): 3 fileiras
+      m.rect(gx0, gy0, gx1, gy0 + 2, T.PITCH); m.decal(gx0, gy0, gx1, gy0 + 2, 'pitch'); m.decal(gx0, gy0, gx1, gy0 + 2, 'alambrado');
+      m.obj('goal', gx0, gy0 + 1, { flip: false }); m.obj('goal', gx1, gy0 + 1, { flip: true });
       // meia quadra de basquete e campo de malha
       const half = Math.floor(W / 2);
-      m.rect(gx0, gy0 + 7, gx0 + half - 2, gy0 + 9, T.COURT); m.decal(gx0, gy0 + 7, gx0 + half - 2, gy0 + 9, 'halfcourt');
-      m.obj('hoop', gx0, gy0 + 9); m.decal(gx0, gy0 + 7, gx0 + half - 2, gy0 + 9, 'alambrado');
-      m.decal(gx0 + half, gy0 + 7, gx1, gy0 + 9, 'malhablue');
+      if (gy1 >= gy0 + 4) {
+        const ce = Math.min(gy1, gy0 + 5);
+        m.rect(gx0, gy0 + 3, gx0 + half - 2, ce, T.COURT); m.decal(gx0, gy0 + 3, gx0 + half - 2, ce, 'halfcourt');
+        m.obj('hoop', gx0, ce); m.decal(gx0, gy0 + 3, gx0 + half - 2, ce, 'alambrado');
+        m.decal(gx0 + half, gy0 + 3, gx1, ce, 'malhablue');
+      }
       // pista de skate e parquinho
-      m.rect(gx0, gy0 + 11, gx0 + half, Math.min(gy1, gy0 + 15), T.PLAZA); m.decal(gx0, gy0 + 11, gx0 + half, Math.min(gy1, gy0 + 15), 'skate');
-      m.obj('playground', gx0 + half + Math.floor((W - half) / 2) + 1, Math.min(gy1, gy0 + 15));
+      if (gy1 >= gy0 + 7) {
+        m.rect(gx0, gy0 + 6, gx0 + half - 1, gy1, T.PLAZA); m.decal(gx0, gy0 + 6, gx0 + half - 1, gy1, 'skate');
+        m.obj('playground', gx0 + half + Math.floor((W - half) / 2), gy1);
+      }
     }
   }
-  const parkLawn = ring(ix, iy, 14, (x, y) => m.get(x, y) === T.MEADOW);
+  const parkLawn = ring(ix, iy, 10, (x, y) => m.get(x, y) === T.MEADOW);
   const ipeTypes = ['ipe-branco', 'ipe-branco', 'green', 'ipe-amarelo', 'green'];
   // nenhuma árvore no canteiro sul, onde ficam o portal da Fase 1-2, a placa e a lixeira (a copa cobria a placa)
-  const parkFront = ([x, y]) => x >= ix - 7 && x <= ix + 4 && y >= iy + 1;
-  spread(parkLawn, 10).forEach(([x, y], i) => { if (!parkFront([x, y])) tree(x, y, ipeTypes[i % ipeTypes.length], is(T.MEADOW)); });
-  put('bench', ix - 2, iy + 3, {}, is(T.MEADOW, T.PATH)); put('bench', ix + 3, iy + 2, {}, is(T.MEADOW, T.PATH));
-  put('bin', ix, iy + 4, { id: 'bin_parque' }, is(T.MEADOW, T.PATH, T.SAND));
-  put('plaque', ix + 2, iy + 4, { id: 'pl_ikeda' }, is(T.MEADOW, T.PATH, T.SAND));
-  put('portal', ix - 4, iy + 5, { stage: 2, label: 'FASE 1-2' }, is(T.MEADOW, T.PATH));
+  const parkFront = ([x, y]) => x >= ix - 4 && x <= ix + 4 && y >= iy - 1;
+  spread(parkLawn, 8).forEach(([x, y], i) => { if (!parkFront([x, y])) tree(x, y, ipeTypes[i % ipeTypes.length], is(T.MEADOW)); });
+  put('bench', ix - 2, iy + 1, {}, is(T.MEADOW, T.PATH)); put('bench', ix + 2, iy + 1, {}, is(T.MEADOW, T.PATH));
+  put('bin', ix, iy + 2, { id: 'bin_parque' }, is(T.MEADOW, T.PATH, T.SAND));
+  put('plaque', ix + 2, iy + 2, { id: 'pl_ikeda' }, is(T.MEADOW, T.PATH, T.SAND));
+  put('portal', ix - 3, iy + 3, { stage: 2, label: 'FASE 1-2' }, is(T.MEADOW, T.PATH));
   { const b = m.obj('busstop', parkBus[0], parkBus[1], { stop: 'parque' }); WORLD_SPOTS.parque = b ? [b.tx, b.ty + 1] : parkBus; }
 
-  // =================== Avenida Rio de Janeiro: comércio dos dois lados ===================
-  // Comércio em pequenos trechos de quadra; deixa respiros nas esquinas para entradas, travessias e casas.
-  const freeRect = (x0, y0, x1, y1) => {
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (m.get(x, y) !== T.GRASS || !m.isFree(x, y)) return false;
-    return true;
-  };
-  // Os lotes ocupam 3–5 tiles de largura e 3–4 de fundo, com fachada para a avenida.
-  // A variação e os intervalos entre grupos evitam a fileira contínua de vitrines genéricas.
-  const shopOrder = [0, 4, 11, 2, 15, 6, 9, 19, 1, 13, 17, 5, 21, 8, 3, 12, 18, 10, 14, 7, 20, 16];
-  let shopN = 0;
-  const rowsBy = new Map(WORLD_AV_ROWS.map(([y, x0, x1]) => [y, [x0, x1]]));
-  const junctionRows = new Set(WORLD_AV_ROWS.filter(([y, x0, x1]) => {
-    const across = (x) => isRoadT(m.get(x, y - 1)) || isRoadT(m.get(x, y + 1));
-    return across(x0 - 1) || across(x1 + 1);
-  }).map(([y]) => y));
-  for (const side of [-1, 1]) {
-    let y = WORLD_AV_ROWS.length ? WORLD_AV_ROWS[0][0] : 0;
-    const yEnd = WORLD_AV_ROWS.length ? WORLD_AV_ROWS[WORLD_AV_ROWS.length - 1][0] : -1;
-    let nextTop = -1;   // primeira fileira livre para o topo da próxima loja (deixa 1 fileira de respiro: o telhado é desenhado 4px acima)
-    while (y <= yEnd) {
-      const r = rowsBy.get(y);
-      if (!r) { y++; continue; }
-      if (junctionRows.has(y) || junctionRows.has(y - 1) || junctionRows.has(y + 1)) { y++; continue; }
-      const h = 3 + (shopN % 2), w = 3 + (shopN % 3);
-      const x0 = side < 0 ? r[0] - 1 - w : r[1] + 2;        // encostada na calçada da avenida
-      if (y - h + 1 >= nextTop && freeRect(x0, y - h + 1, x0 + w - 1, y)) {
-        m.obj('shopside', x0, y, { w, h, face: side < 0 ? 'e' : 'w', seed: shopOrder[shopN % shopOrder.length] + (side > 0 ? 3 : 0) });
-        shopN++;
-        nextTop = y + 4 + (shopN % 3);
-        y += 4 + (shopN % 3);
-      } else y++;
-    }
-  }
+  // =================== Avenida Rio de Janeiro: postes, semáforos e carros (lojas: próxima camada) ===================
   // Postes de duas luminárias dos dois lados da avenida, semáforos nos cruzamentos e carros estacionados
   {
     const rows = WORLD_AV_ROWS;
@@ -214,7 +251,7 @@ function buildAssaiMap(m) {
       const crossing = (xx) => isRoadT(m.get(xx, y)) && isRoadT(m.get(xx, y - 1)) && isRoadT(m.get(xx, y + 1));
       const westSide = x0 - 1, eastSide = x1 + 1;
       if (y % 6 === 0) {
-        for (const sx of [westSide, eastSide]) if (m.get(sx, y) === T.SIDEWALK && m.isFree(sx, y)) m.obj('avlamp', sx, y);
+        for (const sx2 of [westSide, eastSide]) if (m.get(sx2, y) === T.SIDEWALK && m.isFree(sx2, y) && !hold.has(y * 4096 + sx2)) m.obj('avlamp', sx2, y);
       }
       // cruzamento: rua transversal atravessa a calçada
       if (isRoadT(m.get(westSide - 1, y)) && !isRoadT(m.get(westSide - 1, y - 3)) && m.get(westSide, y - 2) === T.SIDEWALK && m.isFree(westSide, y - 2)) m.obj('semaforo', westSide, y - 2);
@@ -225,39 +262,37 @@ function buildAssaiMap(m) {
     }
   }
   // =================== Rua Manoel Ribas: ipês brancos dos dois lados ===================
-  WORLD_IPES.forEach(([x, y]) => { if (m.isFree(x, y) && m.get(x, y) === T.SIDEWALK) m.obj('tree', x, y, { type: 'ipe-branco' }); });
+  WORLD_IPES.forEach(([x, y]) => { if (m.isFree(x, y) && m.get(x, y) === T.SIDEWALK && !hold.has(y * 4096 + x)) m.obj('tree', x, y, { type: 'ipe-branco' }); });
   put('portal', P.entrada[0], P.entrada[1], { stage: 1, label: 'FASE 1-1' }, sidewalk);
   put('plaque', P.entrada[0] + 2, P.entrada[1], { id: 'pl_bemvindo' }, sidewalk);
 
-  // =================== Parque do Bairro Eldorado (praça esportiva) ===================
   // =================== Colégio Estadual de Educação Profissional + Agência Vale do Sol ===================
-  const [vx, vy] = P.valedosol;
-  m.obj('ceep', vx, vy, { id: 'ceep' });
-  // gramado em volta do pátio (sem casa solta colada na escola) e o "S" pintado no chão em frente à entrada
-  for (let y = vy; y <= vy + 10; y++) for (let x = vx - 16; x <= vx + 26; x++) if (m.get(x, y) === T.GRASS) m.set(x, y, T.MEADOW);
-  m.decal(vx - 7, vy + 2, vx - 2, vy + 6, 'swoosh');
-  for (const [tx2, ty2, tt] of [[vx + 16, vy + 2, 'ipe-amarelo'], [vx + 19, vy + 5, 'green'], [vx + 16, vy + 8, 'ipe-branco'], [vx + 21, vy + 9, 'green']]) tree(tx2, ty2, tt, is(T.MEADOW));
-  m.decal(vx + 4, vy + 3, vx + 11, vy + 6, 'parking');
-  for (const [cx2, cc] of [[vx + 5, '#f8fafc'], [vx + 7, '#1f2937'], [vx + 9, '#9ca3af'], [vx + 11, '#dc2626']]) put('car', cx2, vy + 6, { color: cc }, is(T.PLAZA));
-  put('schoolbus', vx - 9, vy + 7, {}, is(T.PLAZA));
-  for (const [fx2, cols] of [[vx - 12, ['#16a34a', '#f5b301']], [vx - 13, ['#0b4ea2', '#16a34a']], [vx - 14, ['#0055a4', '#f5b301']]]) put('flag', fx2, vy + 2, { colors: cols }, is(T.PLAZA, T.MEADOW));
-  put('plaque', vx + 3, vy + 2, { id: 'pl_valedosol' }, is(T.PLAZA));
-  put('busstop', vx, vy + 9, { stop: 'valedosol' }, sidewalk);
+  {
+    const SV = SL.valedosol;
+    blockOf('valedosol', { id: 'ceep' });
+    plaqueOf('valedosol', 2);
+    for (const [fx2, cols, dx] of [[0, ['#16a34a', '#f5b301'], -2], [1, ['#0b4ea2', '#16a34a'], -3], [2, ['#0055a4', '#f5b301'], -4]]) put('flag', SV.door[0] + dx, SV.door[1], { colors: cols }, is(T.PLAZA, T.MEADOW));
+    busOf('valedosol', 'valedosol', -2);
+    for (const [x, y, tt] of [[SV.lot[0], SV.lot[1], 'ipe-amarelo'], [SV.lot[2], SV.lot[1], 'ipe-branco'], [SV.lot[0], SV.lot[1] + 3, 'green'], [SV.lot[2], SV.lot[1] + 3, 'green']]) tree(x, y, tt, is(T.MEADOW));
+    lotZone('valedosol', 'Colégio e Agência Vale do Sol', SV.lot, { main: true, short: 'VALE DO SOL', bus: 'valedosol' }, 1, 3);
+    WORLD_SPOTS.valedosol = spotOf('valedosol');
+  }
 
   // =================== Igreja Tenrikyo Três Barras ===================
-  const [tx, ty] = P.tenrikyo;
+  const [tx, ty] = P.tenrikyo, ST = SL.tenrikyo;
   m.obj('tenrikyo', tx, ty, { id: 'tenrikyo' });
-  put('plaque', tx - 4, ty + 3, { id: 'pl_tenrikyo' }, is(T.PLAZA, T.GARDEN));
-  put('busstop', tx, ty + 6, { stop: 'tenrikyo' });
-  tree(tx - 6, ty - 2, 'sakura', is(T.GARDEN)); tree(tx + 6, ty - 2, 'sakura', is(T.GARDEN));
+  for (let y = ST.lot[1]; y <= ST.lot[3]; y++) for (let x = ST.lot[0]; x <= ST.lot[2]; x++) if (m.get(x, y) === T.MEADOW) m.set(x, y, T.GARDEN);
+  put('plaque', tx - 4, ty + 2, { id: 'pl_tenrikyo' }, is(T.PLAZA, T.GARDEN));
+  put('busstop', tx + 3, ST.lot[3] + 3, { stop: 'tenrikyo' }, (t) => land(t));
+  tree(ST.lot[0], ST.lot[1] + 1, 'sakura', is(T.GARDEN)); tree(ST.lot[2], ST.lot[1] + 1, 'sakura', is(T.GARDEN));
   put('toro', tx - 3, ty + 1, {}, is(T.GARDEN, T.PLAZA)); put('toro', tx + 3, ty + 1, {}, is(T.GARDEN, T.PLAZA));   // lanternas de pedra ladeando a escadaria
 
   // =================== Lagoa Kato ===================
-  const [kx, ky] = P.kato;
+  const [kx, ky] = P.kato, [kbx0, kby0, kbx1, kby1] = P.kato_box;
   const pierSet = new Set();
   {
     // A trilha automática do gerador entra lagoa adentro até o ponto central: volta a ser água.
-    for (let it = 0; it < 4; it++) for (let y = ky - 8; y <= ky + 8; y++) for (let x = kx - 14; x <= kx + 14; x++) {
+    for (let it = 0; it < 4; it++) for (let y = kby0; y <= kby1; y++) for (let x = kbx0; x <= kbx1; x++) {
       if (m.get(x, y) !== T.PATH) continue;
       const wN = isWaterT(m.get(x, y - 1)), wS = isWaterT(m.get(x, y + 1)), wW = isWaterT(m.get(x - 1, y)), wE = isWaterT(m.get(x + 1, y));
       if ((wW && wE) || (wN && wS) || (wN + wS + wW + wE) >= 3) m.set(x, y, T.WATER);
@@ -281,19 +316,19 @@ function buildAssaiMap(m) {
     // distância (em tiles) até a margem, para escolher onde ficam as plantas aquáticas
     const shoreDist = (x, y) => { for (let d = 1; d <= 3; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) if (!isWaterT(m.get(x + dx, y + dy))) return d; return 4; };
     // aguapés e vitórias-régias a 2 tiles da margem
-    const lilies = ring(kx, ky, 14, (x, y) => m.get(x, y) === T.WATER && !nearPier(x, y) && shoreDist(x, y) === 2 && (x * 7 + y * 13) % 3 === 0);
+    const lilies = ring(kx, ky, 12, (x, y) => m.get(x, y) === T.WATER && !nearPier(x, y) && shoreDist(x, y) === 2 && (x * 7 + y * 13) % 3 === 0);
     for (const [x, y] of spread(lilies, Math.min(14, lilies.length))) m.decal(x, y, x, y, 'lilies');
     // taboas na beirada das margens leste e oeste
-    const reeds = ring(kx, ky, 14, (x, y) => m.get(x, y) === T.WATER && !nearPier(x, y) && Math.abs(x - kx) >= 6 && shoreDist(x, y) === 1);
+    const reeds = ring(kx, ky, 12, (x, y) => m.get(x, y) === T.WATER && !nearPier(x, y) && Math.abs(x - kx) >= 5 && shoreDist(x, y) === 1);
     for (const [x, y] of spread(reeds, Math.min(9, reeds.length))) m.obj('reeds', x, y, { seed: x * 31 + y });
     // margem oeste: mesa de piquenique e pedras
-    put('picnic', kx - 14, ky - 1, {}, is(T.GRASS, T.MEADOW));
-    put('rock', kx - 12, ky + 4, { seed: 1 }, is(T.GRASS, T.MEADOW, T.SAND));
-    put('rock', kx - 12, ky - 5, { seed: 2 }, is(T.GRASS, T.MEADOW, T.SAND));
+    put('picnic', kbx0 - 2, ky - 1, {}, is(T.GRASS, T.MEADOW));
+    put('rock', kbx0 - 1, ky + 4, { seed: 1 }, is(T.GRASS, T.MEADOW, T.SAND));
+    put('rock', kbx0 - 1, ky - 5, { seed: 2 }, is(T.GRASS, T.MEADOW, T.SAND));
   }
-  const kshore = ring(kx, ky, 14, (x, y) => land(m.get(x, y)) && !pierSet.has(x + ',' + y) && !pierSet.has(x + ',' + (y - 1)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => isWaterT(m.get(x + a, y + b))));
+  const kshore = ring(kx, ky, 12, (x, y) => land(m.get(x, y)) && !pierSet.has(x + ',' + y) && !pierSet.has(x + ',' + (y - 1)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => isWaterT(m.get(x + a, y + b))));
   spread(kshore, 6).forEach(([x, y], i) => tree(x, y, ['green', 'ipe-rosa', 'green', 'ipe-amarelo', 'green', 'sakura'][i]));
-  const katoObjs = [put('bench', kx, ky + 9, {}), put('plaque', kx - 3, ky + 9, { id: 'pl_kato' }), put('busstop', kx + 3, ky + 11, { stop: 'kato' })].filter(Boolean);
+  const katoObjs = [put('bench', kx, kby1 + 2, {}), put('plaque', kx - 3, kby1 + 2, { id: 'pl_kato' }), put('busstop', kx + 3, kby1 + 3, { stop: 'kato' })].filter(Boolean);
 
   // =================== Zona rural: sítios do roteiro de turismo ===================
 
@@ -303,26 +338,22 @@ function buildAssaiMap(m) {
   if (F.cafe) { const [qx, qy] = F.cafe.at; farm(qx + 3, qy + 9, 4, '#c2563a'); }
   if (F.soja) { const [ox, oy] = F.soja.at; put('hay', ox, oy - 8); }
 
-  // Templo Budista Nitirem Chu Jionim (borda noroeste)
-  // Posição NÃO CONFIRMADA: o Google dá -23.36633,-50.85045 (tile 154,6; 65,2), em cima do par de ruas
-  // (linhas 61-70), e o CNPJ diz R. Manoel Ribas, s/n (conflito; ver docs/pesquisa/templo-nitirem.md).
-  // O fit() do gerador pôs o templo em (148,59); aqui ele corre 6 tiles a leste no mesmo quarteirão, até
-  // ficar exatamente ao norte do ponto do Google (o quarteirão sul fica mais longe), de frente para a calçada.
-  const [nx0, ny] = P.nitirem, nx = nx0 + 6;
-  for (let y = ny - 3; y <= ny; y++) for (let x = nx - 6; x <= nx + 6; x++) if (m.get(x, y) === T.GRASS) m.set(x, y, T.GARDEN);
+  // Templo Budista Nitirem Chu Jionim
+  // INCERTO – revisar Sec. Cultura e Turismo: o Google dá -23.36633,-50.85045 e o CNPJ diz R. Manoel Ribas, s/n
+  // (conflito; ver docs/pesquisa/templo-nitirem.md). O lote provisório fica no ponto livre mais perto do ponto do Google.
+  const [nx, ny] = P.nitirem, SN = SL.nitirem;
+  for (let y = SN.lot[1]; y <= SN.lot[3]; y++) for (let x = SN.lot[0]; x <= SN.lot[2]; x++) if (m.get(x, y) === T.MEADOW) m.set(x, y, T.GARDEN);
   m.obj('nitirem', nx, ny, { id: 'nitirem' });
-  put('toro', nx - 6, ny + 2, {}, is(T.PLAZA, T.GARDEN)); put('toro', nx + 6, ny + 2, {}, is(T.PLAZA, T.GARDEN));
-  put('plaque', nx - 4, ny + 1, { id: 'pl_nitirem' }, is(T.PLAZA, T.GARDEN, T.GRASS));
+  put('toro', SN.lot[0], SN.door[1], {}, is(T.PLAZA, T.GARDEN)); put('toro', SN.lot[2], SN.door[1], {}, is(T.PLAZA, T.GARDEN));
+  put('plaque', nx - 3, ny + 2, { id: 'pl_nitirem' }, is(T.PLAZA, T.GARDEN, T.GRASS));
 
-  // =================== Equipamentos da cidade: estádios, cemitério, hospital, fórum, ginásio e rodoviária ===================
-  // Cada um ocupa o terreno inteiro do seu quarteirão (vira gramado/calçada), então o gerador de casas
-  // não deixa nenhuma casa solta colada neles.
+  // =================== Equipamentos da cidade: estádios, cemitério, hospital, fórum, ginásio, rodoviária, escolas... ===================
   const paint = (x0, y0, x1, y1, t, only = (c) => c === T.GRASS || c === T.MEADOW || c === T.PLAZA) => {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (only(m.get(x, y))) m.set(x, y, t);
   };
-  const flood = (sx, sy, ok, limit = 4000) => {   // tiles ligados (4 vizinhos) que passam em ok(tipo)
-    const seen = new Set([sy * 4096 + sx]), out = [];
-    for (const q = [[sx, sy]]; q.length && out.length < limit;) {
+  const flood = (sx2, sy2, ok, limit = 4000) => {   // tiles ligados (4 vizinhos) que passam em ok(tipo)
+    const seen = new Set([sy2 * 4096 + sx2]), out = [];
+    for (const q = [[sx2, sy2]]; q.length && out.length < limit;) {
       const [x, y] = q.pop(); out.push([x, y]);
       for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Y = y + b, k = Y * 4096 + X; if (!seen.has(k) && ok(m.get(X, Y))) { seen.add(k); q.push([X, Y]); } }
     }
@@ -332,7 +363,6 @@ function buildAssaiMap(m) {
     for (let d = 0; d <= r; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === d && ok(m.get(x + dx, y + dy))) return [x + dx, y + dy];
     return null;
   };
-  const ipes = ['ipe-amarelo', 'ipe-branco', 'green', 'ipe-rosa'];
 
   // ---- Estádios: o maior retângulo do terreno de campo vira o gramado, com marcações, traves, arquibancada e refletores ----
   const stadium = (poi, id, name, short, label, extra = {}) => {
@@ -365,16 +395,15 @@ function buildAssaiMap(m) {
     const cx = Math.floor((px0 + px1) / 2);
     // arquibancada atrás do gol do lado norte, refletores nos quatro cantos, bancos de reservas e placa
     m.obj('stand', cx, py0 - 1, { w: Math.min(w2, 14), label, c1: extra.c1, c2: extra.c2 });
-    for (const [lx, ly] of [[px0 - 2, py0 - 1], [px1 + 2, py0 - 1], [px0 - 2, py1 + 2], [px1 + 2, py1 + 2]]) put('floodlight', lx, ly, {}, is(T.MEADOW, T.GRASS, T.SIDEWALK, T.PLAZA, T.PITCH));
+    for (const [lx2, ly2] of [[px0 - 2, py0 - 1], [px1 + 2, py0 - 1], [px0 - 2, py1 + 2], [px1 + 2, py1 + 2]]) put('floodlight', lx2, ly2, {}, is(T.MEADOW, T.GRASS, T.SIDEWALK, T.PLAZA, T.PITCH));
     put('bench', cx - 3, py1 + 2, {}, is(T.MEADOW, T.GRASS, T.PLAZA)); put('bench', cx + 3, py1 + 2, {}, is(T.MEADOW, T.GRASS, T.PLAZA));
     put('plaque', cx + 6, py1 + 2, { id: 'pl_' + id }, is(T.MEADOW, T.GRASS, T.PLAZA, T.SIDEWALK));
     [[px0 - 3, py0 + 4], [px1 + 3, py0 + 4], [px0 - 3, py1 - 4], [px1 + 3, py1 - 4]].forEach(([tx2, ty2], i) => tree(tx2, ty2, ipes[i % ipes.length], is(T.MEADOW, T.GRASS)));
     { const zcy = Math.floor((py0 + py1) / 2), zrx = Math.ceil(w2 / 2) + 4, zry = Math.ceil(h2 / 2) + 4;
-      // extra.zy0: corta o topo da zona (a do Estádio Ikeda pegava a rua onde o ônibus do Parque Ikeda deixa o jogador)
-      m.zone(id, name, cx - zrx, Math.max(zcy - zry, extra.zy0 || 0), cx + zrx, zcy + zry, { short }); }
+      m.zone(id, name, cx - zrx, zcy - zry, cx + zrx, zcy + zry, { short }); }
     WORLD_SPOTS[id] = near(cx, py1 + 3, is(T.MEADOW, T.GRASS, T.PLAZA, T.SIDEWALK, T.PITCH));
   };
-  stadium(P.estadio_ikeda, 'estadio_ikeda', 'Estádio Ikeda', 'ESTADIO IKEDA', 'ESTADIO IKEDA', { c1: '#1d4ed8', c2: '#f5b301', zy0: 245 });
+  stadium(P.estadio_ikeda, 'estadio_ikeda', 'Estádio Ikeda', 'ESTADIO IKEDA', 'ESTADIO IKEDA', { c1: '#1d4ed8', c2: '#f5b301' });
   stadium(P.estadio_municipal, 'estadio_municipal', 'Estádio Municipal', 'ESTADIO MUN.', 'ESTADIO MUNICIPAL', { c1: '#15803d', c2: '#f8fafc' });
 
   // ---- Cemitério: muro, portão, capela, alamedas, túmulos e ciprestes no lugar do "labirinto" de jardim e trilha ----
@@ -389,7 +418,7 @@ function buildAssaiMap(m) {
         const cx = Math.floor((bx0 + bx1) / 2);
         // alamedas de terra batida: a central até a capela e duas transversais
         paint(cx, by0 + 9, cx, by1, T.PATH, (c) => c === T.MEADOW);
-        for (const ly of [by0 + 9, Math.floor((by0 + by1) / 2) + 2]) paint(bx0 + 1, ly, bx1 - 1, ly, T.PATH, (c) => c === T.MEADOW);
+        for (const ly2 of [by0 + 9, Math.floor((by0 + by1) / 2) + 2]) paint(bx0 + 1, ly2, bx1 - 1, ly2, T.PATH, (c) => c === T.MEADOW);
         m.obj('chapel', cx, by0 + 7, {});
         // muro em volta, com o portão no meio do lado sul
         for (let x = bx0; x <= bx1; x++) {
@@ -415,61 +444,32 @@ function buildAssaiMap(m) {
     }
   }
 
-  // ---- Prédios públicos, cada um no seu quarteirão: gramado em volta, calçamento na frente, árvores e placa ----
-  const civic = (id, name, short, kind, lot, hTiles, opts = {}) => {
-    const [bx0, by0, bx1, by1] = lot;
-    const tx = Math.floor((bx0 + bx1) / 2), ty = Math.min(by1 - 4, by0 + hTiles + 1);
-    paint(bx0, by0, bx1, by1, T.MEADOW, (c) => c === T.GRASS || c === T.MEADOW);
-    paint(bx0 + 1, ty + 1, bx1 - 1, Math.min(by1 - 1, ty + (opts.apron || 5)), T.PLAZA, (c) => c === T.MEADOW);   // pátio na frente
-    paint(tx - 1, ty + 1, tx + 1, by1, T.PLAZA, (c) => c === T.MEADOW);                                          // caminho até a calçada
-    const o = m.obj(kind, tx, ty, {});
-    put('plaque', tx + (opts.plaqueDx || 5), ty + 1, { id: 'pl_' + id }, is(T.PLAZA, T.MEADOW));
-    [[bx0 + 1, by1 - 1], [bx1 - 1, by1 - 1], [bx0 + 1, ty + 3], [bx1 - 1, ty + 3]].forEach(([x, y], i) => tree(x, y, ipes[(i + tx) % ipes.length], is(T.MEADOW, T.GRASS)));
-    const rx = Math.ceil((bx1 - bx0) / 2) + 2, ry = Math.ceil((by1 - by0) / 2) + 1;
-    // opts.zx0: corta a zona no lado oeste (a da Rodoviária invadia a Av. Paul Harris e a margem do Parque Ikeda)
-    m.zone(id, name, Math.max(tx - rx, opts.zx0 || 0), ty - 2 - ry, tx + rx, ty - 2 + ry, { short });
-    WORLD_SPOTS[id] = near(tx, ty + 2, is(T.PLAZA, T.MEADOW, T.SIDEWALK));
-    return { tx, ty, bx0, by0, bx1, by1, o };
-  };
-  { // Hospital Municipal
-    const H = civic('hospital', 'Hospital Municipal', 'HOSPITAL', 'hospital', [204, 319, 217, 336], 7, { apron: 6 });
-    m.decal(H.bx0 + 2, H.ty + 4, H.bx1 - 2, H.ty + 6, 'parking');
-    put('ambulance', H.tx - 5, H.ty + 2, {}, is(T.PLAZA));
-    [[H.tx - 5, '#f8fafc'], [H.tx - 2, '#2563eb'], [H.tx + 2, '#9ca3af'], [H.tx + 5, '#dc2626']].forEach(([x, c]) => put('car', x, H.ty + 6, { color: c }, is(T.PLAZA)));
-    put('bench', H.tx - 4, H.ty + 1, {}, is(T.PLAZA));
-  }
-  { // Fórum da Comarca
-    const F = civic('forum', 'Fórum de Assaí', 'FORUM', 'forum', [147, 186, 161, 204], 6, { apron: 4, plaqueDx: -6 });
-    for (const [dx, cols] of [[-7, ['#16a34a', '#f5b301']], [-8, ['#0b4ea2', '#16a34a']], [7, ['#0055a4', '#f5b301']], [8, ['#c8102e', '#f8fafc']]]) put('flag', F.tx + dx, F.ty + 1, { colors: cols }, is(T.PLAZA, T.MEADOW));
-    put('bench', F.tx - 4, F.ty + 3, {}, is(T.PLAZA)); put('bench', F.tx + 4, F.ty + 3, {}, is(T.PLAZA));
-    m.decal(F.bx0 + 2, F.ty + 6, F.bx1 - 2, F.ty + 8, 'parking');
-    [['#f8fafc', F.tx - 4], ['#1f2937', F.tx + 4]].forEach(([c, x]) => put('car', x, F.ty + 8, { color: c }, is(T.PLAZA, T.MEADOW)));
-  }
-  { // Ginásio Municipal de Esportes
-    // No OSM o ginásio (way 237461132) ocupa x 125..132, y 367..378, cercado por um anel de ruas de serviço
-    // (ways 885208177/178/179). Esse anel vira pátio calçado, senão o prédio (7 tiles) não cabe no miolo de
-    // 5 tiles; a rua do sul (237461166) continua. Antes ele ficava um quarteirão a leste (138,369).
-    paint(124, 362, 132, 378, T.PLAZA, (c) => isRoadT(c));
-    const G = civic('ginasio', 'Ginásio Municipal', 'GINASIO', 'ginasio', [124, 365, 132, 378], 5, { apron: 4, plaqueDx: 4 });
-    put('bench', G.tx - 3, G.ty + 2, {}, is(T.PLAZA)); put('bin', G.tx + 3, G.ty + 2, {}, is(T.PLAZA));
-  }
-  { // Rodoviária: ônibus de viagem estacionados nas plataformas
-    // OSM node 7787467674 em (133,8; 225,0): o terreno desce 4 linhas no mesmo quarteirão (que vai até ~232)
-    // para o prédio ficar sobre o ponto real; antes ficava em (134,221).
-    const R = civic('rodoviaria', 'Rodoviária de Assaí', 'RODOVIARIA', 'rodoviaria', [127, 218, 142, 229], 6, { apron: 6, plaqueDx: -4, zx0: 126 });
-    put('coach', R.tx - 7, R.ty + 3, { color: '#1d4ed8' }, is(T.PLAZA)); put('coach', R.tx + 7, R.ty + 3, { color: '#16a34a' }, is(T.PLAZA));
-    put('bench', R.tx - 3, R.ty + 2, {}, is(T.PLAZA)); put('bench', R.tx + 3, R.ty + 2, {}, is(T.PLAZA));
+  // ---- Prédios públicos: bloco provisório no tamanho real, placa, árvores nos cantos do lote e zona ----
+  civic('hospital', 'Hospital Municipal', 'HOSPITAL');
+  civic('forum', 'Fórum de Assaí', 'FORUM');                       // INCERTO – revisar Sec. Cultura e Turismo
+  civic('ginasio', 'Ginásio Municipal', 'GINASIO');
+  civic('rodoviaria', 'Rodoviária de Assaí', 'RODOVIARIA');
+  civic('prefeitura', 'Prefeitura Municipal', 'PREFEITURA');       // INCERTO – quadra e fachada a confirmar
+  civic('colegio_barao', 'Colégio Barão do Rio Branco', 'COL. BARAO');
+  civic('colegio_carrao', 'Colégio Conselheiro Carrão', 'COL. CARRAO');
+  civic('centro_eventos', 'Centro de Eventos', 'EVENTOS');         // INCERTO – candidato "HSBC Hall"
+  civic('centro_idosos', 'Centro de Convivência do Idoso', 'IDOSOS');   // INCERTO – local não informado
+
+  // =================== Casa da família (ponto de partida) ===================
+  {
+    const s = SL.casa;
+    blockOf('casa', { id: 'home', home: true, roof: '#0055a4', seed: 0 });
+    WORLD_SPOTS.casa = spotOf('casa');
   }
 
-  // =================== Cidade: casas nos quarteirões reais e postes nas calçadas ===================
-  m.houseBlocks(WORLD_BLOCKS, { home: WORLD_HOME_BLOCK });
-  for (const [x, y] of WORLD_LAMPS) m.lamp(x, y);
-  // sítios e galpões vistos no satélite
-  const poiList = Object.values(P);
-  // Gramados grandes vazios ganham bosquinhos de árvores e arbustos (nada de campo liso sem nada)
+  // =================== Postes nas calçadas (casas dos quarteirões: próxima camada) ===================
+  for (const [x, y] of WORLD_LAMPS) if (!hold.has(y * 4096 + x)) m.lamp(x, y);
+  // sítios e galpões vistos no satélite (só fora da cidade)
+  const poiList = Object.values(P).filter((v) => v.length === 2);
+  // Gramados grandes vazios fora da cidade ganham bosquinhos de árvores e arbustos (nada de campo liso sem nada)
   for (let y = 4; y < WORLD_MH - 4; y += 3) for (let x = 4; x < WORLD_MW - 4; x += 3) {
     const tt = m.get(x, y);
-    if ((tt !== T.GRASS && tt !== T.MEADOW) || !m.isFree(x, y)) continue;
+    if ((tt !== T.GRASS && tt !== T.MEADOW) || !m.isFree(x, y) || URBAN[y * MWd + x]) continue;
     let open = 0;
     for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const u = m.get(x + dx, y + dy); if ((u === T.GRASS || u === T.MEADOW) && m.isFree(x + dx, y + dy)) open++; }
     if (open < 46) continue;
@@ -477,9 +477,10 @@ function buildAssaiMap(m) {
     if (h < 0.18) m.obj('tree', x, y, { type: ['green', 'green', 'ipe-amarelo', 'ipe-branco', 'green', 'mata'][Math.floor(hash2(x, y, 5) * 6)] });
     else if (h < 0.26) m.obj('bush', x, y, { flowers: h < 0.21 ? '#fde047' : null });
   }
+  const urbanNear = (x, y, r = 6) => { for (let dy = -r; dy <= r; dy += 2) for (let dx = -r; dx <= r; dx += 2) if (URBAN[Math.max(0, Math.min(MHd - 1, y + dy)) * MWd + Math.max(0, Math.min(MWd - 1, x + dx))]) return true; return false; };
   WORLD_FARMS.forEach(([x, y], i) => {
-    if (i % 2 || poiList.some(([px2, py2]) => Math.abs(px2 - x) < 16 && Math.abs(py2 - y) < 12)) return;
-    farm(x, y, 4 + (i % 3), ['#b5502f', '#a8442f', '#7b8794', '#c2563a'][i % 4]);
+    if (i % 2 || urbanNear(x, y) || poiList.some(([px2, py2]) => Math.abs(px2 - x) < 8 && Math.abs(py2 - y) < 6)) return;
+    farm(x, y, 4 + (i % 3), ['#b5502f', '#a8442f', '#7b8794', '#c2563a'][i % 4], 3);
   });
 
   // =================== Trilha até a Lagoa Kato ===================
@@ -523,24 +524,18 @@ function buildAssaiMap(m) {
   }
 
   // =================== Zonas (nome que aparece ao entrar; "main" contam para "Conhecer Assaí") ===================
-  zone('memorial', 'Memorial da Imigração Japonesa', mx, my, 10, 9, { main: true, short: 'CASTELO', bus: 'memorial' });
-  zone('praca', 'Praça da Matriz', px, py, 9, 8, { main: true, short: 'MATRIZ', bus: 'praca' });
-  zone('shoshinji', 'Templo Budista Shoshinji', sx, sy, 6, 5, { main: true, short: 'TEMPLO' });
+  // A primeira zona que contém o jogador vence: as específicas vêm antes de 'centro' e 'rural'.
+  m.zone('memorial', 'Memorial da Imigração Japonesa', SM.lot[0] - 1, SM.lot[1] - 1, SM.lot[2] + 1, SM.lot[3] + 2, { main: true, short: 'CASTELO', bus: 'memorial' });
+  m.zone('praca', 'Praça da Matriz', pxa - 1, pya, pxb + 3, pyb + 1, { main: true, short: 'MATRIZ', bus: 'praca' });
+  lotZone('shoshinji', 'Templo Budista Shoshinji', SS.lot, { main: true, short: 'TEMPLO' });
   {
-    const bx = [P.lake_box, P.park_north].filter(Boolean);
-    // Polígono do OSM (w237461137): x 103,6..124,2, y 196,6..242,4. A zona vai da margem oeste até o meio da
-    // Av. Paul Harris (x 125) e desce até a calçada sul, onde ficam o portal da Fase 1-2, a placa e o ponto de
-    // ônibus (o ônibus deixa o jogador na rua, linha 244); a Rodoviária começa na calçada leste (x 126). Sem o lago no mapa, cai no retângulo antigo.
-    if (P.lake_box) m.zone('parque', 'Parque Ikeda (Zerinho)', 104, 196, 125, 244, { main: true, short: 'ZERINHO', bus: 'parque' });
-    else if (bx.length) m.zone('parque', 'Parque Ikeda (Zerinho)', Math.min(...bx.map((b) => b[0])) - 2, Math.min(...bx.map((b) => b[1])) - 1, Math.max(...bx.map((b) => b[2])) + 2, Math.max(...bx.map((b) => b[3])) + 2, { main: true, short: 'ZERINHO', bus: 'parque' });
-    else zone('parque', 'Parque Ikeda (Zerinho)', ix, iy, 13, 13, { main: true, short: 'ZERINHO', bus: 'parque' });
+    const [pbx0, pby0, pbx1, pby1] = P.parque_box;
+    m.zone('parque', 'Parque Ikeda (Zerinho)', pbx0 - 1, pby0 - 1, pbx1 + 1, pby1 + 8, { main: true, short: 'ZERINHO', bus: 'parque' });
   }
-  // a zona desce 3 linhas além do pátio para incluir a rua onde o ônibus deixa o jogador (linha ~401)
-  m.zone('valedosol', 'Colégio e Agência Vale do Sol', vx - 16, vy - 11, vx + 16, vy + 10, { main: true, short: 'VALE DO SOL', bus: 'valedosol' });
-  // 2 linhas a mais ao sul: o ônibus deixa o jogador abaixo da parada (linha ~454), que antes caía em "Zona Rural"
-  m.zone('tenrikyo', 'Igreja Tenrikyo Três Barras', tx - 8, ty - 6, tx + 8, ty + 8, { main: true, short: 'TENRIKYO', bus: 'tenrikyo' });
-  zone('nitirem', 'Templo Budista Nitirem', nx, ny, 8, 6, { short: 'NITIREM' });
-  zone('kato', 'Lagoa Kato', kx, ky, 15, 13, { main: true, short: 'L. KATO', bus: 'kato' });
+  // (a zona do Vale do Sol foi criada junto do prédio, com a calçada da frente)
+  m.zone('tenrikyo', 'Igreja Tenrikyo Três Barras', ST.lot[0] - 2, ST.lot[1] - 2, ST.lot[2] + 2, ST.lot[3] + 5, { main: true, short: 'TENRIKYO', bus: 'tenrikyo' });
+  lotZone('nitirem', 'Templo Budista Nitirem', SN.lot, { short: 'NITIREM' }, 2, 3);
+  m.zone('kato', 'Lagoa Kato', kbx0 - 3, kby0 - 3, kbx1 + 3, kby1 + 5, { main: true, short: 'L. KATO', bus: 'kato' });
   if (F.algodao) m.zone('algodao', 'Lavouras de Algodão', ...F.algodao.box, { short: 'ALGODAO' });
   if (F.cafe) m.zone('cafe', 'Cafezais', ...F.cafe.box, { short: 'CAFE' });
   if (F.soja) m.zone('soja', 'Plantações de Soja', ...F.soja.box, { short: 'SOJA' });
@@ -548,44 +543,45 @@ function buildAssaiMap(m) {
     const xs = WORLD_IPES.map((p) => p[0]), ys = WORLD_IPES.map((p) => p[1]);
     m.zone('ipes', 'Rua Manoel Ribas (ipês brancos)', Math.min(...xs) - 1, Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys), { short: 'IPES BRANCOS' });
   }
-  if (WORLD_AV_ROWS.length) {   // só a faixa da avenida (asfalto + lojas dos dois lados)
+  if (WORLD_AV_ROWS.length) {   // só a faixa da avenida (pista de 5 tiles com canteiro e calçadas)
     const ys = WORLD_AV_ROWS.map((r) => r[0]), x0s = WORLD_AV_ROWS.map((r) => r[1]), x1s = WORLD_AV_ROWS.map((r) => r[2]);
     const mid = Math.round((Math.min(...x0s) + Math.max(...x1s)) / 2);
-    m.zone('avenida', 'Avenida Rio de Janeiro', mid - 7, Math.min(...ys), mid + 7, Math.max(...ys), { short: 'AV. RIO DE JANEIRO' });
+    m.zone('avenida', 'Avenida Rio de Janeiro', mid - 8, Math.min(...ys), mid + 8, Math.max(...ys), { short: 'AV. RIO DE JANEIRO' });
   }
   m.zone('centro', 'Centro de Assaí', ...WORLD_CITY, {});
   m.zone('rural', 'Zona Rural de Assaí', 0, 0, WORLD_MW - 1, WORLD_MH - 1, {});
 
   // =================== Moradores: cada um no seu lugar real ===================
-  WORLD_SPOTS.praca = near(px - 4, py + 3, is(T.PLAZA, T.SIDEWALK));   // oeste da escadaria, entre a fonte e a porta
+  WORLD_SPOTS.praca = near(px - 1, hy0 + 2, is(T.PLAZA, T.MEADOW, T.SIDEWALK));   // sul da igreja, entre a fonte e o quadro
   WORLD_SPOTS.entrada = near(P.entrada[0] + 1, P.entrada[1] + 1, sidewalk);
-  WORLD_SPOTS.ikeda = near(ix - 2, iy + 4, is(T.MEADOW, T.PATH));
-  WORLD_SPOTS.memorial = near(mx, my + 4, is(T.PLAZA));
-  WORLD_SPOTS.valedosol = near(vx - 2, vy + 4, is(T.PLAZA, T.SIDEWALK));
-  // na calçada em frente à escadaria (procurar jardim/trilha caía no quintal dos fundos, fora da zona)
-  WORLD_SPOTS.shoshinji = near(sx - 1, sy + 2, sidewalk);
-  WORLD_SPOTS.kato = near(kx, ky + 8);
+  WORLD_SPOTS.ikeda = near(ix - 1, iy + 2, is(T.MEADOW, T.PATH));
+  WORLD_SPOTS.memorial = near(mx, my + 3, is(T.PLAZA));
+  // na calçada em frente à entrada (procurar jardim/trilha caía no quintal dos fundos, fora da zona)
+  WORLD_SPOTS.shoshinji = spotOf('shoshinji');
+  WORLD_SPOTS.kato = near(kx, kby1 + 2);
   const avMid = WORLD_AV_ROWS.length ? WORLD_AV_ROWS[Math.floor(WORLD_AV_ROWS.length * 0.45)] : [py, px, px];
   WORLD_SPOTS.algodao = F.algodao ? near(F.algodao.at[0] - 2, F.algodao.at[1] + 2) : near(px, py);
   WORLD_SPOTS.avenida = near(avMid[2] + 2, avMid[0], sidewalk);
-  // Rua Manoel Ribas: sem ponto próprio, a viagem caía no centro da faixa, dentro do Memorial; vai para um trecho só dela
+  // Rua Manoel Ribas: sem ponto próprio, a viagem caía no centro da faixa; vai para um trecho só dela
   if (WORLD_IPES.length) { const ys = WORLD_IPES.map((p) => p[1]).sort((a, b) => a - b), ip = WORLD_IPES.find((p) => p[1] === ys[Math.floor(ys.length * 0.3)]); const x0 = Math.min(...WORLD_IPES.map((p) => p[0])), x1 = Math.max(...WORLD_IPES.map((p) => p[0]));
     // tile com os 4 vizinhos livres dentro da faixa dos ipês (a calçada tem 1 tile e os ipês ocupam a borda)
     const open = (x, y) => !WT_SOLID.has(m.get(x, y)) && m.isFree(x, y);
     for (let d = 0; d < 20 && !WORLD_SPOTS.ipes; d++) for (const y of [ip[1] + d, ip[1] - d]) for (let x = x0; x <= x1; x++) if (!WORLD_SPOTS.ipes && open(x, y) && open(x - 1, y) && open(x + 1, y) && open(x, y - 1) && open(x, y + 1)) WORLD_SPOTS.ipes = [x, y];
   }
-  WORLD_SPOTS.parque = near(ix, iy + 3, is(T.MEADOW, T.PATH));
-  WORLD_SPOTS.kiyokoTemple = near(sx - 2, sy + 2, sidewalk);
+  WORLD_SPOTS.parque = near(ix, iy + 1, is(T.MEADOW, T.PATH));
+  WORLD_SPOTS.nitirem = spotOf('nitirem');
+  if (F.cafe) WORLD_SPOTS.cafe = near(F.cafe.at[0], F.cafe.at[1]);
+  WORLD_SPOTS.kiyokoTemple = near(SS.door[0] - 1, SS.door[1] + 1, sidewalk);
   const where = {
-    tuti: near(px - 5, py + 1, is(T.PLAZA, T.SIDEWALK)),
-    severino: near(px - 2, py - 1, is(T.PLAZA)),          // sanfoneiro no meio da praça
-    cida: near(px + 8, py + 4, is(T.PLAZA, T.MEADOW)),    // protetora dos animais, na praça
-    kiyoko: near(px + 1, py + 7, is(T.PLAZA, T.MEADOW)),  // na praça; depois da travessia mora no templo
-    kenji: near(mx + 2, my + 3, is(T.PLAZA)),              // guia do Memorial
-    mari: near(ix + 2, iy + 3, is(T.MEADOW, T.PATH)),      // fotógrafa no Parque Ikeda
-    davi: near(vx - 3, vy + 3, is(T.PLAZA)),               // estudante no pátio do CEEP
-    yumi: WORLD_SPOTS.avenida,                             // floricultura na Av. Rio de Janeiro
-    tonho: WORLD_SPOTS.algodao,                            // agricultor na lavoura de algodão
+    tuti: near(px - 2, hy0 + 2, is(T.PLAZA, T.MEADOW, T.SIDEWALK)),
+    severino: near(px, hy0 + 1, is(T.PLAZA, T.MEADOW)),            // sanfoneiro no meio da praça
+    cida: near(pxb - 1, hy0 + 4, is(T.PLAZA, T.MEADOW)),           // protetora dos animais, na praça
+    kiyoko: near(px - 1, hy0 + 5, is(T.PLAZA, T.MEADOW)),          // na praça; depois da travessia mora no templo
+    kenji: near(mx + 2, my + 2, is(T.PLAZA)),                       // guia do Memorial
+    mari: near(ix + 1, iy + 2, is(T.MEADOW, T.PATH)),               // fotógrafa no Parque Ikeda
+    davi: near(SL.valedosol.door[0] - 2, SL.valedosol.door[1], is(T.PLAZA)),   // estudante no pátio do CEEP
+    yumi: WORLD_SPOTS.avenida,                                      // floricultura na Av. Rio de Janeiro
+    tonho: WORLD_SPOTS.algodao,                                     // agricultor na lavoura de algodão
   };
   for (const n of WORLD_NPCS) if (where[n.id]) [n.x, n.y] = where[n.id];
 }
@@ -649,6 +645,12 @@ const WORLD_PLAQUES = {
   pl_ginasio: ['GINÁSIO MUNICIPAL DE ESPORTES', 'Ginásio coberto para vôlei, basquete, futsal e treinos das escolas.', 'Um ótimo lugar para fazer amigos e se mexer!'],
   pl_rodoviaria: ['RODOVIÁRIA DE ASSAÍ', 'Daqui saem os ônibus para as cidades vizinhas do norte do Paraná.', 'Chegando de viagem? Assaí recebe você de braços abertos!'],
   pl_kato: ['LAGOA KATO', 'Lagoa tranquila que reflete o pôr do sol. Ótima para fotos!', 'Não é permitido nadar. No fim da tarde, leve repelente. Aberta das 6h às 19h.'],
+  // PROVISÓRIO – marcos novos do mapa reduzido (ids pedidos em docs/narrativa/roteiro-ciclo4.md); texto definitivo é do narrative-designer
+  pl_prefeitura: ['PREFEITURA MUNICIPAL', 'Sede do governo municipal de Assaí.', ''],
+  pl_colegio_barao: ['COLÉGIO ESTADUAL BARÃO DO RIO BRANCO', 'Escola estadual no centro de Assaí.', ''],
+  pl_colegio_carrao: ['COLÉGIO CÍVICO-MILITAR CONSELHEIRO CARRÃO', 'Escola estadual ao norte do centro de Assaí.', ''],
+  pl_centro_eventos: ['CENTRO DE EVENTOS', 'Espaço municipal para festas e apresentações.', ''],
+  pl_centro_idosos: ['CENTRO DE CONVIVÊNCIA DO IDOSO', 'Espaço municipal de encontro e cuidado com a pessoa idosa.', ''],
 };
 
 const WORLD_TALK = {

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!-- PROTOTIPO MEDIDO (Ciclo 4, tarefa 1). NAO faz parte do jogo: nao e carregado por index.html.
+     Mede escala 4 m x 6 m e relevo (sombreamento / degraus / altura na tela) usando a arte real (world-art.js).
+     ?m=4 (mapa de teste js/proto-map-m4.js) ou ?m=6 (js/world-map.js atual). Modo visual: adicione &play (setas/WASD, Shift, teclas 1-6 = relevo, N = noite, B = mede). -->
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Proto escala/relevo</title>
+  <style>body{margin:0;background:#111;color:#ddd;font:12px monospace}canvas{width:768px;height:432px;image-rendering:pixelated;display:block}#o{white-space:pre;padding:4px}</style>
+</head>
+<body>
+  <canvas id="c" width="1536" height="864"></canvas>
+  <div id="o"></div>
+  <script>
+    // escolhe o mapa ANTES dos demais scripts (as duas versoes declaram os mesmos globais WORLD_*)
+    const __q = new URLSearchParams(location.search);
+    document.write('<script src="' + (__q.get('m') === '4' ? 'js/proto-map-m4.js' : 'js/world-map.js') + '"><\/script>');
+    document.write('<script src="js/proto-height-m' + (__q.get('m') === '4' ? '4' : '6') + '.js"><\/script>');
+  </script>
+  <script src="js/sprites.js"></script>
+  <script src="js/world-art.js"></script>
+  <script src="js/proto-mapa.js"></script>
+</body>
+</html>

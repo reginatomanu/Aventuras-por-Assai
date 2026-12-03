@@ -8,7 +8,8 @@ const World = (() => {
   const MIN_PER_FRAME = 10 / (7 * 60); // 10 minutos do jogo a cada 7 segundos
   const DAY_START = 6 * 60, DAY_END = 26 * 60; // 6:00 até 2:00
   const WEEK = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
-  const SAVE_KEY = 'assai_world_v3'; // v3: missões novas (js/quests.js) e moradores novos
+  const SAVE_KEY = 'assai_world_v4'; // v4: mapa novo (300x296, 10 m/tile): as posições do v3 não valem mais (ver migrateOldSave)
+  const OLD_SAVE_KEY = 'assai_world_v3';
 
   let map = null, reserved = null, built = false;
   const objects = [], decals = [], zones = [], chunks = new Map();
@@ -29,6 +30,8 @@ const World = (() => {
   let autosave = 0;
   let pendingStart = false;
   let viewing = false;
+  let relief = null;      // altura do terreno (ver 'Relevo'); null = mapa plano
+  let waterList = new Int32Array(0);   // tiles de água (brilho animado): evita varrer a tela inteira a cada quadro
   let solidGrid = null;   // grade espacial das caixas de colisão dos objetos (ver buildSolidGrid): blockedStatic só olha as células tocadas
   let session = 0;   // sobe a cada start()/leave(): timers de uma partida anterior (ex.: oferta de bônus) se invalidam sozinhos
   const tutiZoneCooldown = {};
@@ -55,7 +58,11 @@ const World = (() => {
     for (const b of L) { x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[0] + b[2]); y1 = Math.max(y1, b[1] + b[3]); }
     return [x0, y0, x1 - x0, y1 - y0];
   }
+  // Mapa recomeçando do zero: nenhuma construção (casas, comércios, sítios, templos, igrejas, marcos) entra no mundo por ora.
+  const NO_BUILDINGS = new Set(['house', 'shop', 'shopside', 'farmhouse', 'castle', 'church', 'church_w', 'chapel', 'tenrikyo', 'nitirem',
+    'shoshinji', 'greenhouse', 'gym', 'ceep', 'watertower', 'torii', 'minitorii', 'cemwall', 'cemgate', 'grave', 'stand', 'busstop']);
   function addObj(k, tx, ty, props = {}) {
+    if (NO_BUILDINGS.has(k)) return null;
     const kind = WORLD_KINDS[k];
     if (CANOPY[k]) {   // árvore, palmeira e arbusto nunca nascem na mata, na estrada, na água ou no barranco
       const tt = mget(tx, ty);
@@ -80,8 +87,70 @@ const World = (() => {
       for (const b of bl) for (let y = Math.floor(b[1] / TILE); y <= Math.floor((b[1] + b[3] - 1) / TILE); y++)
         for (let x = Math.floor(b[0] / TILE); x <= Math.floor((b[0] + b[2] - 1) / TILE); x++) if (inb(x, y)) reserved[y * MW + x] = 1;
     } else if (inb(tx, ty)) reserved[ty * MW + tx] = 1;
+    o.el = relief ? elevAt(o.x, o.y - 1) : 0;   // altura do chão sob o objeto (px de tela); objetos criados antes do relevo ganham a sua em initRelief()
     objects.push(o);
     return o;
+  }
+
+  // ================= Construções (js/world-buildings.js) =================
+  // WORLD_BUILDINGS = [[tx, ty_base, w, d, tipo, seed, frente], ...]: pegada = [tx..tx+w-1] x [ty-d+1..ty] (em tiles), tipo 0 residência,
+  // 1 comércio, 2 galpão, 3 decoração (sem porta); frente 0 S, 1 N, 2 E, 3 W. O modelo de cada uma vem de WORLD_BUILD.assign
+  // (js/world-art-houses.js, sem vizinhos iguais); sem a arte nova, vale o modelo antigo ('house'/'shop'), só voltado para o sul.
+  // Sem WORLD_BUILDINGS o mapa fica sem casas de quarteirão (o resto do jogo funciona igual).
+  const bldStats = { total: 0, placed: 0, art: 0, legacy: 0, drop: { bad: 0, bounds: 0, terrain: 0, overlap: 0, slot: 0 } };
+  const buildings = [];   // objetos criados a partir de WORLD_BUILDINGS (para a auditoria de portas e para o relevo)
+  function legacyBuilding(r) {
+    const K = WORLD_KINDS;
+    if (r.type === 1 && K.shop && r.d === 4) return { k: 'shop', props: { w: r.w, seed: r.seed } };
+    return { k: 'house', props: { w: r.w, d: r.d, seed: r.seed, garage: false, roof: r.type === 2 ? '#94a3b8' : undefined } };
+  }
+  function placeBuildings() {
+    if (true || typeof WORLD_BUILDINGS === 'undefined' || !Array.isArray(WORLD_BUILDINGS)) return;
+    const occ = new Uint8Array(MW * MH);   // só as pegadas das construções (o "reserved" inclui folgas e não serve para achar sobreposição)
+    const lots = typeof WORLD_SLOTS === 'object' && WORLD_SLOTS ? Object.values(WORLD_SLOTS).map((s) => s.lot).filter(Boolean) : [];
+    const recs = [];
+    bldStats.total = WORLD_BUILDINGS.length;
+    for (const b of WORLD_BUILDINGS) {
+      if (!Array.isArray(b) || b.length < 7 || !b.slice(0, 7).every(isNum)) { bldStats.drop.bad++; continue; }
+      const [tx, ty, w, d, type, seed, face] = b;
+      if (!Number.isInteger(tx) || !Number.isInteger(ty) || w < 1 || d < 1 || w > 24 || d > 24 || type < 0 || type > 3 || face < 0 || face > 3) { bldStats.drop.bad++; continue; }
+      const x0 = tx, x1 = tx + w - 1, y0 = ty - d + 1;
+      if (x0 < 1 || y0 < 1 || x1 >= MW - 1 || ty >= MH - 2) { bldStats.drop.bounds++; continue; }
+      if (lots.some((l) => x1 >= l[0] && x0 <= l[2] && ty >= l[1] && y0 <= l[3])) { bldStats.drop.slot++; continue; }
+      let ok = true, over = false;
+      for (let y = y0; y <= ty && ok; y++) for (let x = x0; x <= x1; x++) {
+        const t = map[y * MW + x];
+        if (WT_SOLID.has(t) || isRoadT(t) || t === WT.STAIRS) { ok = false; break; }
+        if (occ[y * MW + x]) over = true;
+      }
+      if (!ok) { bldStats.drop.terrain++; continue; }
+      if (over) { bldStats.drop.overlap++; continue; }
+      for (let y = y0; y <= ty; y++) for (let x = x0; x <= x1; x++) occ[y * MW + x] = 1;
+      recs.push({ tx, ty, w, d, type: Math.floor(type), face: Math.floor(face), seed: Math.floor(seed) >>> 0 });
+    }
+    let asg = null;
+    if (typeof WORLD_BUILD === 'object' && WORLD_BUILD && typeof WORLD_BUILD.assign === 'function') {
+      try { asg = WORLD_BUILD.assign(recs); } catch (e) { asg = null; }
+      if (!Array.isArray(asg) || asg.length !== recs.length) asg = null;
+    }
+    recs.forEach((r, i) => {
+      // famílias ainda sem arte (comércio, galpão, decoração) caem no modelo antigo em vez de virar uma residência
+      const hasArt = asg && asg[i] && WORLD_KINDS[asg[i].k] && !(r.type > 0 && !(WORLD_BUILD.FAM && WORLD_BUILD.FAM[r.type] && WORLD_BUILD.FAM[r.type].length));
+      const pick = hasArt ? asg[i] : legacyBuilding(r);
+      if (hasArt) bldStats.art++; else bldStats.legacy++;
+      const o = addObj(pick.k, r.tx, r.ty, { ...pick.props, face: pick.props.face !== undefined ? pick.props.face : r.face, bld: true, btype: r.type, bface: r.face });
+      if (!o) return;
+      // porta: tile logo FORA dela (a arte nova informa em o.doorTx/doorTy); a frente fica livre de objetos
+      if (o.doorTx === undefined) {
+        const fc = r.face, cx = r.tx + (r.w >> 1), cy = r.ty - (r.d >> 1);
+        [o.doorTx, o.doorTy] = fc === 1 ? [cx, r.ty - r.d] : fc === 2 ? [r.tx + r.w, cy] : fc === 3 ? [r.tx - 1, cy] : [cx, r.ty + 1];
+      }
+      o.fpr = r;
+      const dx = r.face === 2 ? 1 : r.face === 3 ? -1 : 0, dy = r.face === 0 ? 1 : r.face === 1 ? -1 : 0;
+      for (let k = 0; k < 2; k++) { const x = o.doorTx + dx * k, y = o.doorTy + dy * k; if (inb(x, y)) reserved[y * MW + x] = 1; }
+      buildings.push(o);
+      bldStats.placed++;
+    });
   }
 
   function build() {
@@ -123,51 +192,25 @@ const World = (() => {
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const t = mget(tx + dx, ty + dy); if (t === WT.CROSS_H || t === WT.CROSS_V) return; }
         addObj('lamp', tx, ty);
       },
-      houseBlocks(blocks, opts = {}) {
-        // Casas no tamanho dos personagens: 5 a 7 tiles de largura e 4 de fundo, fileiras de 5 em 5 tiles
-        const D = 4;
-        let homeDone = false;
-        for (const [x0, y0, x1, y1] of blocks) {
-          const isHome = opts.home && opts.home[0] === x0 && opts.home[1] === y0;
-          for (let base = y1; base - D >= y0; base--) {   // tenta toda linha: a área reservada de cada casa evita sobreposição
-            let x = x0 + 1;
-            while (x <= x1 - 4) {
-              const w = Math.min(x1 - x, 5 + Math.floor(rnd() * 3));
-              if (w < 4) break;
-              let free = true;
-              for (let yy = base - D; yy <= base && free; yy++) for (let xx = x; xx < x + w; xx++) {
-                const t = mget(xx, yy);
-                if (reserved[yy * MW + xx] || t !== WT.GRASS) { free = false; break; }
-              }
-              if (!free) { x++; continue; }
-              const home = isHome && !homeDone;
-              addObj('house', x, base, { w, d: D, seed: Math.floor(rnd() * 100000), garage: !home && w >= 6 && rnd() > 0.6, home, id: home ? 'home' : undefined, roof: home ? '#0055a4' : undefined });
-              if (home) homeDone = true;
-              x += w + 1;
-              // quintal com árvore de vez em quando (a copa precisa caber, senão não planta)
-              if (x <= x1 - 1 && rnd() > 0.5) {
-                const r = rnd();
-                const o = addObj(r > 0.5 ? 'bush' : 'tree', x, base, { type: ['green', 'ipe-amarelo', 'sakura', 'green'][Math.floor(rnd() * 4)], flowers: r > 0.8 ? '#f9a8d4' : null });
-                if (o) x += 2;
-              }
-            }
-          }
-        }
-      },
     };
+    // As construções entram ANTES dos objetos do mapa: o terreno já está pintado aqui (decodeWorldMap é idempotente, buildAssaiMap
+    // o repete), e árvores, postes, bancos e plaquinhas que vêm depois respeitam a área reservada (isFree) em vez de nascer na porta.
+    if (typeof decodeWorldMap === 'function') decodeWorldMap(m);
+    placeBuildings();
     buildAssaiMap(m);
     for (const n of WORLD_NPCS) {
       // nunca nascer dentro de prédio: procura o tile livre mais próximo
-      if (reserved[n.y * MW + n.x] || WT_SOLID.has(mget(n.x, n.y))) {
+      const bad = (x, y) => reserved[y * MW + x] || WT_SOLID.has(mget(x, y)) || blockedStatic(...playerBox(x * TILE + 8, (y + 1) * TILE - 2));
+      if (bad(n.x, n.y)) {
         outer: for (let d = 1; d < 12; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
           const x = n.x + dx, y = n.y + dy;
-          if (inb(x, y) && !reserved[y * MW + x] && !WT_SOLID.has(mget(x, y))) { n.x = x; n.y = y; break outer; }
+          if (inb(x, y) && !bad(x, y)) { n.x = x; n.y = y; break outer; }
         }
       }
     }
     npcs = WORLD_NPCS.map(makeNpc);
-    solidGrid = null;
     built = true;
+    if (typeof initRelief === "function") initRelief();   // depois de TODOS os objetos: o terreno se achata sob cada prédio e cada objeto guarda a sua altura (o.el)
   }
   // Estado inicial de um morador a partir da definição (WORLD_NPCS). Fonte única: build() cria com ela e resetNpcs() volta a ela.
   function makeNpc(n) {
@@ -194,7 +237,21 @@ const World = (() => {
       totalStars: 0, tookDamage: false,   // da sessão (game.js); 'character' só existe depois do primeiro save (ver normalizeSave)
     };
   }
-  function hasSave() { const s = loadJSON(SAVE_KEY, null); return isObj(s) && s.v === 1; }   // mesmo critério de start(): lixo no storage não mostra "Novo Jogo"
+  function hasSave() { return !!readSave(); }   // mesmo critério de start(): lixo no storage não mostra "Novo Jogo"
+  // Save do mapa antigo (v3, 464x479 tiles de 6 m): o progresso vale (dia, hora, corações, pontos, missões, lugares achados, fases,
+  // personagem), mas coordenadas não: posição, retorno de fase (ret) e itens já pegos (got, índices de pontos que mudaram) são
+  // descartados e normalizeSave() põe o jogador em casa. O v3 fica intacto no storage (só wipe() o remove); o v4 passa a ser gravado.
+  function migrateOldSave() {
+    const old = loadJSON(OLD_SAVE_KEY, null);
+    if (!isObj(old) || old.v !== 1) return null;
+    const m = { ...old };
+    delete m.x; delete m.y; delete m.ret; delete m.got;
+    return m;
+  }
+  function readSave() {
+    const cur = loadJSON(SAVE_KEY, null);
+    return isObj(cur) && cur.v === 1 ? cur : migrateOldSave();
+  }
   function save() {
     if (!S || !pl) return;
     S.x = pl.x; S.y = pl.y; S.dir = pl.dir; S.score = score;
@@ -259,15 +316,14 @@ const World = (() => {
     if (validSpot(home[0], home[1])) return home;
     return WORLD_SPOTS.praca ? safeSpot(WORLD_SPOTS.praca[0], WORLD_SPOTS.praca[1]) : home;
   }
-  function wipe() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* sem storage */ } }
+  function wipe() { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(OLD_SAVE_KEY); } catch (e) { /* sem storage */ } }
 
   // ================= Início / fim =================
   function start(fresh) {
     build();
     session++;
     resetNpcs();   // cada partida (novo jogo OU continuar) parte dos moradores originais; applyFlags reaplica o que o save diz
-    const loaded = fresh ? null : loadJSON(SAVE_KEY, null);
-    const saved = isObj(loaded) && loaded.v === 1 ? loaded : null;   // lixo no lugar do save (número, texto, array) = como se não existisse
+    const saved = fresh ? null : readSave();   // lixo no lugar do save (número, texto, array) = como se não existisse
     S = saved ? normalizeSave(saved) : newState();
     score = S.score || 0;
     lives = 3;
@@ -1317,20 +1373,51 @@ const World = (() => {
   const PLACE_ORDER = ['memorial', 'praca', 'shoshinji', 'parque', 'ipes', 'avenida', 'valedosol', 'tenrikyo', 'nitirem', 'kato'];
   let placeTab = 'map';
   function placeZones() { return PLACE_ORDER.map((id) => zones.find((z) => z.id === id)).filter(Boolean); }
-  let reach = null;
+  // Alcance a pé a partir da Praça: busca em largura sobre os tiles, com a MESMA colisão do jogador (caixa 10x5 contra tiles sólidos
+  // e caixas de objetos). Antes só olhava o tipo do tile e ignorava prédios/árvores/cercas: um quintal murado parecia "alcançável".
+  // Um tile só serve se a caixa do jogador cabe em alguma de 3 posições dele (esquerda, centro, direita); a passagem de um tile ao
+  // vizinho só vale se a caixa também cabe sobre a divisa (a 2 alturas). Tudo em Int32Array/Int8Array, sem alocar por tile.
+  let reach = null, reachCount = 0;
   function walkable(x, y) { return inb(x, y) && !WT_SOLID.has(mget(x, y)) && !reserved[y * MW + x]; }
+  const REACH_XS = [8, 4, 12];
+  const feetFree = (x, y) => !blockedStatic(x - 5, y - 5, 10, 5);   // sem o array de playerBox(): a busca chama isto milhões de vezes
+  function tileFits(tx, ty) {
+    if (WT_SOLID.has(mget(tx, ty))) return false;
+    const y = (ty + 1) * TILE - 2;
+    for (const ox of REACH_XS) if (feetFree(tx * TILE + ox, y)) return true;
+    return false;
+  }
   function buildReach() {
     reach = new Uint8Array(MW * MH);
-    const sp = WORLD_SPOTS.praca || [Math.floor(pl.x / TILE), Math.floor(pl.y / TILE)];
-    const q = [sp]; reach[sp[1] * MW + sp[0]] = 1;
-    while (q.length) {
-      const [x, y] = q.pop();
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const a2 = x + dx, b2 = y + dy;
-        if (!inb(a2, b2) || reach[b2 * MW + a2] || WT_SOLID.has(mget(a2, b2))) continue;
-        reach[b2 * MW + a2] = 1; q.push([a2, b2]);
+    const fit = new Int8Array(MW * MH);   // 0 = não calculado, 1 = cabe, 2 = não cabe
+    const fits = (x, y) => { const i = y * MW + x; return fit[i] || (fit[i] = tileFits(x, y) ? 1 : 2); };
+    // divisa entre o tile (x,y) e o vizinho à direita (horiz) ou abaixo: a caixa precisa caber sobre ela, em duas alturas / três colunas
+    const edge = (x, y, horiz) => {
+      if (horiz) { const bx = (x + 1) * TILE, fy = (y + 1) * TILE - 2; return feetFree(bx, fy) || feetFree(bx, y * TILE + 9); }
+      const by = (y + 1) * TILE + 6, fx = x * TILE;
+      return feetFree(fx + 8, by) || feetFree(fx + 4, by) || feetFree(fx + 12, by);
+    };
+    let sx, sy;
+    const sp = WORLD_SPOTS.praca || (pl ? [Math.floor(pl.x / TILE), Math.floor(pl.y / TILE)] : [MW >> 1, MH >> 1]);
+    sx = sp[0]; sy = sp[1];
+    if (!inb(sx, sy) || fits(sx, sy) !== 1) {   // a Praça pode estar sob um objeto: o tile que cabe mais perto
+      outer: for (let d = 1; d < 40; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
+        const x = sp[0] + dx, y = sp[1] + dy;
+        if (inb(x, y) && fits(x, y) === 1) { sx = x; sy = y; break outer; }
       }
     }
+    const q = new Int32Array(MW * MH);
+    let h = 0, t = 0;
+    q[t++] = sy * MW + sx; reach[sy * MW + sx] = 1;
+    while (h < t) {
+      const i = q[h++], x = i % MW, y = (i / MW) | 0;
+      if (x + 1 < MW && !reach[i + 1] && fits(x + 1, y) === 1 && edge(x, y, true)) { reach[i + 1] = 1; q[t++] = i + 1; }
+      if (x > 0 && !reach[i - 1] && fits(x - 1, y) === 1 && edge(x - 1, y, true)) { reach[i - 1] = 1; q[t++] = i - 1; }
+      if (y + 1 < MH && !reach[i + MW] && fits(x, y + 1) === 1 && edge(x, y, false)) { reach[i + MW] = 1; q[t++] = i + MW; }
+      if (y > 0 && !reach[i - MW] && fits(x, y - 1) === 1 && edge(x, y - 1, false)) { reach[i - MW] = 1; q[t++] = i - MW; }
+    }
+    reachCount = t;
   }
   function safeSpot(tx, ty) {
     if (!reach) buildReach();

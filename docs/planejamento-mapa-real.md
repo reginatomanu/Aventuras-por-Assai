@@ -38,12 +38,14 @@ Outros fatos medidos no mapa atual (varredura do world-designer): ruas desconect
 
 ## 4. Casas e quarteirões a partir dos dados reais
 
-### 4.1 Escala (decisão a validar com protótipo)
-- Hoje: 1 tile = 6 m. Uma construção mediana (12 m) vira 2 tiles, pequena demais para ter porta, janela e telhado legíveis.
-- **Proposta: 1 tile = 4 m no miolo** (quarteirão = 30 × 30 tiles; casa mediana = 3 tiles = 48 px; rua local = 3 tiles; Av. Rio de Janeiro = 6 a 7 tiles com canteiro). A zona rural continua em escala maior (13 m).
-- Custo: mapa cresce ~1,5× por eixo no miolo (cerca de 2× mais tiles). Caminhar o miolo leva ~1,5× mais tempo: compensar com ônibus/viagem (já existem) e missões em sequência geográfica.
-- Plano B se o desempenho não aguentar: manter 6 m e fundir pegadas vizinhas em "frentes de lote" de 3 a 4 tiles.
-- **Primeira tarefa do architect: protótipo medido (FPS e memória no celular) antes de fixar a escala.**
+### 4.1 Escala: DECISÃO DA USUÁRIA = MAPA MENOR, PROPORCIONAL, COM ESPAÇO RESERVADO PARA OS MARCOS
+(substitui a proposta de 4 m, que o protótipo mostrou viável mas que deixava o mapa maior; a usuária quer o mapa reduzido)
+- **Redução proporcional:** a posição relativa dos lugares (direção e razão de distâncias entre Praça, Memorial, Templo, Zerinho/Ikeda, Rodoviária, Fórum, Hospital, Ginásio, Vale do Sol, Nitirem, Tenrikyo, Lagoa Kato etc.) segue a cidade real. A escala é uniforme no miolo, e as áreas rurais vazias são comprimidas (como já faz a classe `Axis`).
+- **Meta:** miolo a **8 a 10 m por tile** (hoje 6) e zona rural a ≥ 20 m por tile; mapa total ≤ ~300 × 300 tiles (hoje 464 × 479; ~1/3 dos tiles). Atravessar a cidade fica mais rápido (bom para crianças e idosos), e o relevo fica mais visível (a inclinação real de 13 % vira ~1,3 m por tile).
+- **Espaço reservado (slots de marcos):** cada marco ganha um lote reservado no tamanho REAL da sua pegada (escolas ≈ 117 m × 117 m = ~12 × 12 tiles a 10 m; hospital, ginásio, estádios, rodoviária, fórum, prefeitura, centro de eventos, centro de convivência do idoso, Zerinho/Parque Ikeda, Memorial, templo budista, Matriz, cemitério etc.). Ruas e casas se encaixam em volta; **nenhuma casa ou rua invade um slot**, e todo slot tem entrada voltada para a rua e calçada livre.
+- **Casas em escala menor que as reais:** a 8 a 10 m por tile, uma casa real (12 m) viraria 1 tile, ilegível. Por isso as casas passam a ser **representativas**: cada quarteirão recebe o número e a disposição de casas proporcionais à densidade real do shapefile (pegadas vizinhas fundidas em frentes de lote de 3 × 3 tiles), sempre de frente para a rua. Marcos mantêm o tamanho real.
+- **Ruas:** largura mínima de 2 a 3 tiles (exagero legível); a Av. Rio de Janeiro, de 5 a 6 com canteiro (conferir com a ficha).
+- Protótipo medido (software-architect): o custo por quadro depende dos objetos visíveis, não do tamanho do mapa; a escala maior só reduz o custo. Mapa menor = menos memória e geração de chunks mais rápida.
 
 ### 4.2 Regras de transformação pegada → casa
 1. Cada pegada vira um objeto: posição e tamanho vêm do retângulo mínimo; largura/altura arredondadas para tiles inteiros (mínimo 2×2).
