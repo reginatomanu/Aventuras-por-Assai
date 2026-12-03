@@ -11,7 +11,6 @@
 const SCENES = {
   matriz: { w: 34, h: 27, build: buildMatriz },
   ikeda: { w: 44, h: 34, build: buildIkeda },
-  uel: { w: 64, h: 42, build: buildUel },
   memorial: { w: 40, h: 37, build: buildMemorial },
 };
 let CUR_SCENE = 'matriz';
@@ -22,7 +21,6 @@ const WORLD_SPOTS = {};
 let PRACA_MATRIZ = null;   // forma do chão da praça (lida pelo desenho em world-art-praca.js)
 let IKEDA = null;          // forma do lago do Parque Ikeda (lida por world-art-ikeda.js)
 let MEMORIAL = null;       // geometria do Memorial da Imigração Japonesa (lida por world-art-memorial.js)
-let UEL = null;            // geometria do Polo da UEL (lida por world-art-uel.js)
 
 function buildAssaiMap(m) { SCENES[CUR_SCENE].build(m); }
 
@@ -152,48 +150,6 @@ function buildMemorial(m) {
   m.zone('memorial', 'Memorial da Imigração Japonesa', 0, 0, W - 1, H - 1, { short: 'MEMORIAL' });
   WORLD_SPOTS.praca = [W / 2 - 4, 30];
   WORLD_SPOTS.start = [W / 2 - 4, 33];   // no portão vermelho, olhando o torii e o castelo
-}
-
-// Polo da UEL (fotos aéreas e de frente, PR.GOV.BR): dois anéis octogonais de alas em volta de pátios de piso escuro,
-// a ala comprida reta na frente do anel da esquerda e o bloco de empena com o emblema; o estacionamento de asfalto à
-// esquerda, a quadra cercada no alto à direita, o gramado em declive com a mureta verde e o bloquete na frente; cerca
-// branca de ripas com as duas entradas, terra roxa arada atrás e a rua embaixo. Desenho em world-art-uel.js.
-function buildUel(m) {
-  const T = WT, W = WORLD_MW, H = WORLD_MH;
-  UEL = { fenceT: 170, fenceL: 40, fenceR: 990, fenceB: 600, walkY: 606, streetY: 624,
-    lot: [40, 170, 140, 430], court: [750, 215, 210, 108], paver: 560, curbAt: (x) => 478 - (x - 560) * 0.16 + Math.sin(x / 70) * 6,
-    gates: [[56, 176], [640, 976]], access: [910, 566],
-    // foto aérea: os dois anéis se cruzam numa ala comum; o de baixo abre o pátio para a frente à direita e a sua ala
-    // de baixo segue reta e comprida; o de cima abre o pátio para trás, à esquerda
-    rings: [{ cx: 380, cy: 440, r: 160, sq: 0.8, wid: 80, rot: 0, ext: { 1: [0, 70] } },   // ala comprida segue reta para a esquerda, até o bloco de empena
-      { r: 112, sq: 0.8, wid: 60, rot: 0, attach: { ring: 0, edge: 6, my: 2 } }],
-    // anel de trás menor (foto 5)
-    wings: [] };
-  UEL.geom = uelGeom(UEL);
-  const U = UEL, inR = (x, y, r) => x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3];
-  for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
-    const px = tx * TILE + 8, py = ty * TILE + 8;
-    let t;
-    if (py >= U.streetY) t = T.ROAD;
-    else if (py >= U.walkY) t = T.SIDEWALK;
-    else if (py < U.fenceT + 8 || px < U.fenceL + 8 || px >= U.fenceR - 8) t = T.CLIFF;             // campo, fora da cerca
-    else if (py >= U.fenceB - 8) t = U.gates.some(([a, b]) => px >= a && px < b) ? T.SIDEWALK : T.CLIFF;
-    else if ([[0, 0], [-7, -7], [7, -7], [-7, 7], [7, 7]].some(([dx, dy]) => uelSolid(U, px + dx, py + dy))) t = T.CLIFF;   // qualquer ponta do tile dentro do prédio já bloqueia                                                      // prédio e pátios
-    else if (inR(px, py, U.lot) || inR(px, py, U.court) || (px >= U.paver && py >= U.curbAt(px))) t = T.PLAZA;
-    else t = T.GRASS;
-    m.set(tx, ty, t);
-  }
-  m.decal(0, 0, W - 1, H - 1, 'uel_chao');
-  m.obj('uel_predio', 0, 0, { x: 500, y: 520 });
-  m.obj('uel_portico', 0, 0, { x: 850, y: 614, w: 84, d: 170 });
-  m.obj('uel_placa', 0, 0, { x: 200, y: 598, s: 1.2 });
-  m.obj('palm', 60, 12);
-  for (const [x, y] of [[61, 14], [43, 13], [35, 12], [60, 24], [38, 36], [21, 36]]) m.obj('bush', x, y);
-  m.obj('uel_guarita', 0, 0, { x: 968, y: 560 });   // entrada do bloquete, à direita (foto 5); só o pé esquerdo colide
-  for (const [x, y, o] of [[250, 590, {}], [470, 596, {}], [194, 330, {}], [194, 500, {}], [800, 590, { flip: 1 }], [930, 345, { flip: 1 }], [690, 470, {}]]) m.obj('poste_branco', 0, 0, { x, y, ...o });
-  m.zone('uel', 'Polo UEL', 0, 0, W - 1, H - 1, { short: 'POLO UEL' });
-  WORLD_SPOTS.praca = [44, 34];
-  WORLD_SPOTS.start = [44, 38];   // na calçada, na entrada do bloquete, olhando o prédio
 }
 
 // Sem moradores, ônibus, lixo, capítulos, placas nem falas por enquanto.
