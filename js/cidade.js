@@ -87,13 +87,13 @@ function buildIkeda(m) {
   // portais vermelhos sobre a entrada
   for (const ty of [26, 30]) m.obj('torii_caminho', 0, 0, { x: cx, y: ty * TILE, half: 24 });
   // ipês-brancos na grama dos dois lados da entrada e nas laterais do lago
-  const ipes = [[6, 24], [10, 27], [14, 24], [8, 31], [16, 31], [28, 24], [33, 27], [37, 24], [30, 31], [38, 31], [2, 12], [3, 19], [41, 12], [40, 19], [12, 29], [35, 29]];
+  const ipes = [[6, 24], [10, 27], [14, 24], [16, 31], [28, 24], [33, 27], [37, 24], [30, 31], [12, 29], [35, 29]];
   for (const [x, y] of ipes) if (m.get(x, y) === T.GRASS) m.obj('ipe_branco', x, y);
   // mata em volta do parque: uma faixa de borda (fundo, laterais e cantos de baixo) vira FOREST, que não se atravessa —
   // é a barreira invisível — e recebe árvores densas, com posição e tamanho sorteados para não formar fileira certinha.
   // Só vira mata o tile de grama sem pista/água a 1 tile, então a borda nunca encosta no caminho.
   const ipeSet = new Set(ipes.map(([x, y]) => x + ',' + y));
-  const near = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const t = m.get(x + dx, y + dy); if (t !== undefined && t !== T.GRASS && t !== T.FOREST) return true; } return false; };
+  const near = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const t = m.get(x + dx, y + dy); if (t !== undefined && t !== T.GRASS && t !== T.FOREST && t !== T.CLIFF) return true; } return false; };
   const zone = (x, y) => y <= 3 + (hash2(x, 0, 61) > 0.5 ? 1 : 0) || x <= 1 + (hash2(0, y, 62) > 0.6 ? 1 : 0) || x >= W - 2 - (hash2(1, y, 63) > 0.6 ? 1 : 0) || (y >= H - 3 && Math.abs(x + 0.5 - W / 2) > 9 + hash2(x, 1, 64) * 3);
   const mata = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (zone(x, y) && m.get(x, y) === T.GRASS && !near(x, y) && !ipeSet.has(x + ',' + y)) mata.push([x, y]);
@@ -102,7 +102,7 @@ function buildIkeda(m) {
     if (k === 1 && h < 0.45) continue;   // um pouco mais de uma árvore por tile, em média
     m.obj('tree', x, y, { x: x * TILE + 3 + Math.floor(hash2(x, y + k, 72) * 11), y: y * TILE + 4 + Math.floor(hash2(x + k, y, 73) * 11), type: 'green', dense: true });
   }
-  for (const [x, y] of mata) m.set(x, y, T.FOREST);   // depois das árvores: o jogo não planta árvore em tile de mata
+  for (const [x, y] of mata) m.set(x, y, T.CLIFF);   // barreira: CLIFF bloqueia sem desenhar nada (FOREST pinta copas soltas); depois das árvores, que não nascem em tile sólido
   // algumas árvores soltas no gramado, longe da pista e espaçadas (não prendem: dá para contornar)
   const used = ipes.map(([x, y]) => [x, y]);
   const free = (x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const t = m.get(x + dx, y + dy); if (t !== undefined && t !== T.GRASS) return false; } return true; };
