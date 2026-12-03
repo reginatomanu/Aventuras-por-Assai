@@ -42,30 +42,19 @@ DECAL_DRAW.parque_ikeda = (g, d) => {
     }
     wr(g, c, x, y, 1, 1);
   }
-  // passarela: tabuleiro claro, pilares de concreto na água, guarda-corpo amarelo dos dois lados
+  // passarela: tabuleiro de madeira, pilares de concreto na água, guarda-corpo amarelo dos dois lados. As pontas acabam
+  // na beira da pista, seguindo a curva dela (cantos arredondados), sem passar por cima do caminho.
   const { bx0, bx1, by0, by1 } = P.bridge;
-  wr(g, '#5e4c3c', bx0, by1, bx1 - bx0, 3);                             // sombra do tabuleiro na água
-  for (let x = bx0 + 6; x < bx1 - 4; x += 26) { wr(g, '#b9b39f', x, by1, 4, 6); wr(g, '#8f8a78', x + 3, by1, 1, 6); }
-  wr(g, '#9c7f60', bx0, by0, bx1 - bx0, by1 - by0);
-  for (let y = by0 + 4; y < by1 - 2; y += 5) wr(g, '#7f654c', bx0, y, bx1 - bx0, 1);
+  const span = (y) => { let a = bx0, b = bx1; while (a < b && ikedaDist(a, y) > P.path0 - 1) a++; while (b > a && ikedaDist(b - 1, y) > P.path0 - 1) b--; return [a, b]; };
+  const row = (y, c) => { const [a, b] = span(y); if (b > a) wr(g, c, a, y, b - a, 1); };
+  for (let y = by1; y < by1 + 3; y++) row(y, '#5e4c3c');                      // sombra do tabuleiro na água
+  for (let x = bx0 + 6; x < bx1 - 4; x += 26) if (ikedaDist(x, by1 + 3) < 0) { wr(g, '#b9b39f', x, by1, 4, 6); wr(g, '#8f8a78', x + 3, by1, 1, 6); }
+  for (let y = by0; y < by1; y++) row(y, (y - by0) % 5 === 4 ? '#7f654c' : '#9c7f60');
   for (const ry of [by0, by1 - 3]) {
-    wr(g, '#e6cf5c', bx0, ry, bx1 - bx0, 1); wr(g, '#b89f2e', bx0, ry + 2, bx1 - bx0, 1);
-    for (let x = bx0; x < bx1; x += 6) wr(g, '#d4bb45', x, ry, 1, 3);
-  }
-  // pontas: o tabuleiro para numa cabeceira de concreto mais larga que a pista, com as tábuas de comprimentos
-  // desencontrados e um pilar amarelo fechando cada guarda-corpo
-  for (const [ex, dir] of [[bx0, -1], [bx1, 1]]) {
-    const ax = dir < 0 ? ex - 6 : ex;                                   // cabeceira (6 px para fora do tabuleiro)
-    wr(g, '#b9b2a2', ax, by0 - 3, 6, by1 - by0 + 6); wr(g, '#d3cdbf', ax, by0 - 3, 6, 1); wr(g, '#8f8a7c', ax, by1 + 2, 6, 1);
-    wr(g, dir < 0 ? '#d3cdbf' : '#8f8a7c', dir < 0 ? ax : ax + 5, by0 - 3, 1, by1 - by0 + 6);
-    for (let y = by0 + 3, i = 0; y < by1 - 3; y += 5, i++) {            // pontas das tábuas, desencontradas
-      const len = 1 + (i % 3);
-      wr(g, '#9c7f60', dir < 0 ? ex - len : ex, y - 1, len, 4); wr(g, '#7f654c', dir < 0 ? ex - len : ex + len - 1, y - 1, 1, 4);
-    }
-    for (const ry of [by0, by1 - 3]) {                                   // pilar no fim do guarda-corpo
-      const px = dir < 0 ? ex - 1 : ex - 2;
-      wr(g, '#b89f2e', px, ry - 4, 3, 7); wr(g, '#e6cf5c', px, ry - 4, 3, 1); wr(g, '#f2dd78', px, ry - 3, 1, 5);
-    }
+    const [a, b] = span(ry);
+    wr(g, '#e6cf5c', a, ry, b - a, 1); wr(g, '#b89f2e', a, ry + 2, b - a, 1);
+    for (let x = a; x < b; x += 6) wr(g, '#d4bb45', x, ry, 1, 3);
+    wr(g, '#d4bb45', a, ry, 1, 3); wr(g, '#d4bb45', b - 1, ry, 1, 3);
   }
 };
 

@@ -781,7 +781,7 @@ function showSpots(fresh) {
     b.dataset.lock = t('spot_soon');
     if (!sp.open) b.setAttribute('aria-disabled', 'true');
     const img = document.createElement('img');
-    img.src = 'assets/fotos/' + (sp.img || sp.id + '.jpg') + '?v=6'; img.alt = '';
+    img.src = 'assets/fotos/' + (sp.img || sp.id + '.jpg') + '?v=7'; img.alt = '';
     if (sp.img && sp.img.endsWith('.png')) img.className = 'pixel';   // captura do jogo: sem suavizar
     const label = document.createElement('span'); label.textContent = t('spot_' + sp.id);
     b.append(img, label);
