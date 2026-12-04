@@ -1825,11 +1825,7 @@ const World = (() => {
     vis.push({ player: true, y: pl.y });
     vis.sort(depthCmp);
     for (const v of vis) {
-      if (v.player) {
-        if (typeof heroReady === 'function' && heroReady(selectedCharacter)) {
-          drawHeroWorld(ctx, selectedCharacter, { dir: pl.dir, moving: pl.moving, walkIdx: pl.walkIdx, dist: pl.walkIdx * 26, idleT: pl.moving ? 0 : frame }, frame, state === 'talk' && !!talkNpc);
-        } else drawWorldChar(ctx, selectedCharacter, null, pl.dir, pl.lastH, pl.moving, pl.walkIdx, pl.x, pl.y, frame);
-      }
+      if (v.player) drawWorldChar(ctx, selectedCharacter, null, pl.dir, pl.lastH, pl.moving, pl.walkIdx, pl.x, pl.y, frame);
       else if (v.npc) drawWorldChar(ctx, v.npc.id, v.npc.look, v.npc.dir, v.npc.lastH, v.npc.moving, v.npc.walkIdx, v.npc.x, v.npc.y, frame, 0.95);
       else v.kind.draw(ctx, v, e);
     }

@@ -1776,10 +1776,6 @@ function drawSign() {
 
 function drawPlayer() {
   if (player.inv > 0 && Math.floor(frame / 4) % 2 === 0) return;
-  if (typeof heroReady === 'function' && heroReady(selectedCharacter)) {
-    drawHeroPlatform(ctx, selectedCharacter, player, frame, state === 'end');
-    return;
-  }
   let anim = 'idle';
   let idx = 0;
   let yOffset = 0;
