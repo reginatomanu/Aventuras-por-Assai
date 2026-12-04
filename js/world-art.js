@@ -1002,6 +1002,8 @@ const WORLD_KINDS = {
     lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 40, r: 90 }, { x: o.x + 59, y: o.y - 108, r: 10 }] : [],
   },
   antenna: { box: (o) => [o.x - 4, o.y - 4, 8, 4], draw: () => {} },
+  // barreira invisível: só a caixa de colisão (mureta, corrimão, beirada) onde o desenho já mostra o obstáculo
+  barreira: { box: (o) => [o.x, o.y, o.w, o.h], draw: () => {} },
   // Templo Budista Shoshinji (foto de drone, Rua Petrópolis 224): conjunto RECUADO atrás de um muro na
   // calçada (branco com faixas e base de pedras pretas de rejunte branco), escadaria vermelha e portão de
   // ferro; dentro, jardim, o sino (shōrō) num terraço vermelho no canto esquerdo, o salão com grande

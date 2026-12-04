@@ -236,7 +236,7 @@
 
   // casa de alvenaria branca com telhado de barro de quatro águas (ao lado do templo, fotos de frente e do pórtico)
   const casa_tenrikyo = {
-    box: (o) => [o.x, o.y - 30, o.w, 30],
+    box: (o) => [o.x, o.y - 48, o.w, 48],   // a casa inteira, até o fundo do telhado (não se anda por trás dela)
     draw: (g, o, env) => {
       const x = o.x, y = o.y, w = o.w, n = env.night;
       wr(g, 'rgba(15,30,15,0.28)', x - 2, y - 2, w + 6, 4);

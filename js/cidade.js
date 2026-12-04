@@ -78,7 +78,10 @@ function buildIkeda(m) {
     const px = tx * TILE + 8, py = ty * TILE + 8, dd = ikedaDist(px, py);
     const onBridge = py > by0 && py < by1 && px > bx0 && px < bx1;
     let t = T.GRASS;
-    if (dd < 9 && !onBridge) t = T.WATER;   // água e pedras da margem: não se anda
+    // água e pedras da margem: não se anda. Além do centro do tile, qualquer canto dentro d'água bloqueia (senão os
+    // cantos da margem em degrau ficavam pisáveis)
+    const wet = dd < 9 || [[-8, -8], [7, -8], [-8, 7], [7, 7]].some(([ox, oy]) => ikedaDist(px + ox, py + oy) < 0);
+    if (wet && !onBridge) t = T.WATER;
     else if (onBridge || (dd > IKEDA.path0 && dd < IKEDA.path1) || (Math.abs(px - cx) < IKEDA.entryHalf && py > IKEDA.cy && dd > IKEDA.path0)) t = T.PLAZA;
     m.set(tx, ty, t);
   }
@@ -166,6 +169,12 @@ function buildMemorial(m) {
   m.obj('bandeiras', 0, 0, { x: cx + 160, y: 452 + oy });
   m.obj('grade_vermelha', 0, 0, { x: M.lower[0] - 4, y0: M.lower[1] + M.lower[3], y: M.fenceY + 8 });   // continua a mureta da escada até a rua
   m.obj('cerca_bambu', 0, 0, { x: M.gate[1], y: M.fenceY + 8, w: W * TILE - M.gate[1] });
+  // barreiras invisíveis onde o desenho mostra mureta ou corrimão: lado esquerdo do patamar e da escada de baixo, a faixa
+  // entre a escada de baixo e o jardim, as muretas das pontas do terraço, o corrimão da direita da rampa e o de cima do
+  // passeio dos fundos
+  { const [lx, ly, lw, lh] = M.lower, [ax, ay] = M.landing, [tx, ty, tw] = M.terrace, [rx, ry, rw, rh] = M.ramp, [bx, by] = M.back;
+    for (const [x, y, w, h] of [[lx - 6, ay, 6, ly + lh - ay], [lx + lw, ay + 24, M.garden[0] - lx - lw, ly + lh - ay - 24],
+      [tx - 4, ty - 6, 4, 30], [tx + tw, ty - 6, 4, 30], [rx + rw, by, 3, ry + rh - by], [bx + 6, by, rx + rw - bx - 6, 3]]) m.obj('barreira', 0, 0, { x, y, w, h }); }
   // árvores: atrás do castelo, à direita do morro (foto aérea) e no alto à esquerda
   for (const [x, y, dn] of [[1, 1, 1], [3, 0, 1], [5, 1, 1], [8, 0, 1], [27, 0, 1], [30, 1, 1], [33, 0, 1], [36, 1, 1], [38, 0, 1], [2, 3, 1], [6, 3, 1], [10, 2, 1], [29, 3, 1], [32, 2, 1], [37, 3, 1],
     [34, 5, 0], [37, 8, 0], [35, 12, 0], [38, 15, 0], [36, 19, 0], [38, 23, 0], [1, 6, 0], [3, 10, 0], [1, 15, 0], [4, 14, 0], [2, 19, 0]]) if (m.get(x, y + (dn ? 0 : 3)) === T.GRASS) m.obj('tree', x, y + (dn ? 0 : 3), { type: 'green', dense: !!dn });
@@ -215,8 +224,9 @@ function buildTenrikyo(m) {
   for (const [x, y] of [[2, 7], [5, 9], [1, 11], [9, 6], [33, 7], [36, 9], [31, 10], [35, 18], [36, 21], [27, 6]]) m.obj('tree', x, y, { type: 'green' });
   for (const [x, y] of [[29, 13], [24, 9], [12, 8], [14, 22], [24, 23], [7, 23], [31, 22]]) m.obj('bush', x, y);
   for (const [x, y] of [[4, 24], [34, 24]]) m.obj('tree', x, y, { type: 'green' });
-  // barreira invisível: mata do fundo e as laterais (CLIFF bloqueia sem desenhar; depois das árvores, que não nascem em tile sólido)
-  for (let ty = 0; ty < K.roadY / TILE; ty++) for (let tx = 0; tx < W; tx++) if (ty <= 3 || tx === 0 || tx === W - 1) m.set(tx, ty, T.CLIFF);
+  // barreira invisível: só a mata do fundo (CLIFF bloqueia sem desenhar; depois das árvores, que não nascem em tile sólido).
+  // Nas laterais quem segura é a borda do mapa.
+  for (let ty = 0; ty <= 3; ty++) for (let tx = 0; tx < W; tx++) m.set(tx, ty, T.CLIFF);
   m.zone('tenrikyo', 'Igreja Tenrikyo Três Barras', 0, 0, W - 1, H - 1, { short: 'TENRIKYO' });
   WORLD_SPOTS.praca = [W / 2, 20];
   WORLD_SPOTS.start = [W / 2, 23];   // no caminho de cascalho, olhando o templo

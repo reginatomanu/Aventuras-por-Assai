@@ -61,7 +61,7 @@
   const matriz = {
     init: (o) => { o.x = o.tx * TILE; },   // centro na divisa entre dois tiles: a quadra tem largura par
     // pisável só a escadaria: a caixa cobre o corpo da igreja (do fundo até o topo dos degraus)
-    box: (o) => o.top ? [o.x - 56, o.top, 112, o.y - 24 - o.top] : [o.x - 56, o.y - 74, 112, 50],
+    box: (o) => o.top ? [o.x - 56, o.top, 112, o.y - 24 - o.top] : [o.x - 56, o.y - 142, 112, 118],   // sem o.top: até o fundo da nave desenhada
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night;
       const base = y - 24;                       // linha de chão da fachada (topo da escadaria)
