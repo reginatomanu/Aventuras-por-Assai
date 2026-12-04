@@ -212,7 +212,7 @@ function buildTenrikyo(m) {
   m.obj('torii_pedra', 0, 0, { x: 528, y: 236 });
   for (let x = 0; x < W; x += 1) for (const y of [0, 2, 3]) if (hash2(x, y, 81) > 0.25)
     m.obj('tree', x, y, { x: x * TILE + 2 + Math.floor(hash2(x, y, 82) * 12), y: y * TILE + 10 + Math.floor(hash2(x, y, 83) * 10), type: 'green', dense: true });
-  for (const [x, y] of [[2, 7], [5, 9], [1, 11], [9, 6], [33, 7], [36, 9], [31, 10], [35, 18], [36, 21], [27, 6], [2, 17]]) m.obj('tree', x, y, { type: 'green' });
+  for (const [x, y] of [[2, 7], [5, 9], [1, 11], [9, 6], [33, 7], [36, 9], [31, 10], [35, 18], [36, 21], [27, 6]]) m.obj('tree', x, y, { type: 'green' });
   for (const [x, y] of [[29, 13], [24, 9], [12, 8], [14, 22], [24, 23], [7, 23], [31, 22]]) m.obj('bush', x, y);
   for (const [x, y] of [[4, 24], [34, 24]]) m.obj('tree', x, y, { type: 'green' });
   // barreira invisível: mata do fundo e as laterais (CLIFF bloqueia sem desenhar; depois das árvores, que não nascem em tile sólido)
