@@ -966,7 +966,7 @@ const World = (() => {
         break;
       case 'board': showBoard(); break;
       case 'totem':
-        say([t('w_totem')], { speaker: t('w_totem_title'), portrait: '', choices: [[t('w_totem_see'), () => openRankingFromWorld()], [t('w_totem_save'), () => scorePanelFromWorld()], [t('close'), null]] });
+        say([t('w_totem')], { speaker: t('w_totem_title'), portrait: '', choices: [[t('w_totem_save'), () => scorePanelFromWorld()], [t('close'), null]] });
         break;
       case 'bus': busMenu(o.stop); break;
       case 'portal': {
@@ -1026,11 +1026,6 @@ const World = (() => {
     }
   }
   function closeBoard() { $('quest-modal').classList.add('hidden'); if (state === 'worldmap') state = 'world'; }
-
-  function openRankingFromWorld() {
-    renderRanking($('ranking-list'), 10);
-    openModal('ranking-modal');
-  }
 
   function scorePanelFromWorld() {
     save();
@@ -1830,7 +1825,11 @@ const World = (() => {
     vis.push({ player: true, y: pl.y });
     vis.sort(depthCmp);
     for (const v of vis) {
-      if (v.player) drawWorldChar(ctx, selectedCharacter, null, pl.dir, pl.lastH, pl.moving, pl.walkIdx, pl.x, pl.y, frame);
+      if (v.player) {
+        if (typeof heroReady === 'function' && heroReady(selectedCharacter)) {
+          drawHeroWorld(ctx, selectedCharacter, { dir: pl.dir, moving: pl.moving, walkIdx: pl.walkIdx, dist: pl.walkIdx * 26, idleT: pl.moving ? 0 : frame }, frame, state === 'talk' && !!talkNpc);
+        } else drawWorldChar(ctx, selectedCharacter, null, pl.dir, pl.lastH, pl.moving, pl.walkIdx, pl.x, pl.y, frame);
+      }
       else if (v.npc) drawWorldChar(ctx, v.npc.id, v.npc.look, v.npc.dir, v.npc.lastH, v.npc.moving, v.npc.walkIdx, v.npc.x, v.npc.y, frame, 0.95);
       else v.kind.draw(ctx, v, e);
     }
@@ -2064,7 +2063,7 @@ const World = (() => {
   $('btn-quests').addEventListener('click', () => { if (state === 'world') showBoard(); else if (!$('quest-modal').classList.contains('hidden')) closeBoard(); });
   $('btn-wpause').addEventListener('click', () => togglePause());
   $('btn-wmenu').addEventListener('click', (e) => { e.stopPropagation(); setWMenu($('wh-menu').classList.contains('hidden')); });
-  ['btn-map', 'btn-quests', 'btn-places', 'btn-wpause'].forEach((id) => $(id).addEventListener('click', () => setWMenu(false)));
+  ['btn-map', 'btn-quests', 'btn-places', 'btn-wpause', 'btn-spots', 'btn-spot-prev', 'btn-spot-next'].forEach((id) => $(id).addEventListener('click', () => setWMenu(false)));
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#wh-menu, #btn-wmenu')) setWMenu(false); });
   // cruz de setas de toque: cada botão vira a tecla de seta (estado próprio do toque, não apaga a seta física)
   for (const [d, k] of [['up', 'ArrowUp'], ['down', 'ArrowDown'], ['left', 'ArrowLeft'], ['right', 'ArrowRight']]) bindTouch($('wbtn-' + d), k);

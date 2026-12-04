@@ -20,12 +20,13 @@ const Minigame = (() => {
   let ground = GROUND_PC, touch = false, fall = 1, layoutT = 0;   // layout: chão, "tem botões virtuais?", ajuste da velocidade de queda
   let overLock = 0;                   // quadros em que o Pular é ignorado após o fim (dá tempo de ver a pontuação)
   let evGain = 0, evLeft = null;      // pontos do EVENTO ganhos nesta partida e o que falta do teto do dia (reportPoints, game.js)
-  let p, items, fx, stars, tk, pts, lives, combo, maxCombo, best, newBest, spawnT, hurtT, shake, prevJump, prevDown;
+  let p, items, fx, stars, tk, pts, lives, combo, maxCombo, caught, gold, leaves, hearts, maxMult, best, newBest, spawnT, hurtT, shake, prevJump, prevDown;
 
   function reset() {
     p = { x: 192, vx: 0, dir: 1, walk: 0, walkT: 0 };
     items = []; fx = [];
-    tk = 0; pts = 0; lives = 3; combo = 0; maxCombo = 0; spawnT = 40; hurtT = 0; shake = 0; newBest = false;
+    tk = 0; pts = 0; lives = 3; combo = 0; maxCombo = 0; caught = 0; gold = 0; leaves = 0; hearts = 0; maxMult = 1;   // contadores da meta do evento (finish)
+    spawnT = 40; hurtT = 0; shake = 0; newBest = false;
   }
 
   // Topo dos botões virtuais em px do jogo (216 de altura), medido no DOM: o tamanho deles varia com a tela e a configuração.
@@ -105,7 +106,10 @@ const Minigame = (() => {
       const all = loadJSON(BEST_KEY, {}) || {}; all[id] = best; saveJSON(BEST_KEY, all);
     }
     score += pts;   // os pontos do minigame entram na pontuação da sessão (HUD); os do EVENTO têm teto diário e são outra conta
-    const ev = reportPoints('minigame', id, pts, { frames: tk, maxCombo, lives });
+    // meta para o app validar: pts <= maxMult * (10*caught + 50*stars) (papel vale 10, estrela 50, vezes o multiplicador de cada captura,
+    // que nunca passa de maxMult). `lives` é o que sobrou: a partida só acaba com 0 vidas, então vale sempre 0 (mantido por compatibilidade);
+    // `leaves` = folhas que acertaram a cesta, `hearts` = corações pegos (leaves <= 3 + hearts).
+    const ev = reportPoints('minigame', id, pts, { frames: tk, maxCombo, lives, caught, stars: gold, leaves, hearts, maxMult });
     evGain = ev.gained; evLeft = ev.left;
   }
 
@@ -152,14 +156,16 @@ const Minigame = (() => {
         items.splice(i, 1);
         if (it.kind === 'leaf') {
           if (hurtT > 0) continue;
-          lives--; combo = 0; hurtT = 50; shake = 10;
+          lives--; leaves++; combo = 0; hurtT = 50; shake = 10;
           Audio8.sfx.hurt(); burst(it.x, it.y, '#a0612f');
           if (lives <= 0) { finish(); return; }
         } else if (it.kind === 'heart') {
-          lives = Math.min(3, lives + 1); Audio8.sfx.achievement(); pop(it.x, it.y, '+1', '#ff6b81');
+          lives = Math.min(3, lives + 1); hearts++; Audio8.sfx.achievement(); pop(it.x, it.y, '+1', '#ff6b81');
         } else {
           combo++; maxCombo = Math.max(maxCombo, combo);
           const mult = Math.min(5, 1 + Math.floor(combo / 5));
+          if (it.kind === 'star') gold++; else caught++;
+          if (mult > maxMult) maxMult = mult;
           const gain = (it.kind === 'star' ? 50 : 10) * mult;
           pts += gain;
           if (it.kind === 'star') Audio8.sfx.lantern(); else Audio8.sfx.coin();

@@ -31,13 +31,13 @@ window.AventurasAssai.onPointsEvent = (ev) => { /* app recebe e valida */ };
 | `type` | `id` | `value` | `meta` (para o app validar) |
 |---|---|---|---|
 | `place` | id da zona | — | — |
-| `quest` | id da missão | — | passos, tempo |
+| `quest` | id da missão | recompensa da missão (informativo) | passos, tempo |
 | `heart` | id da missão | — | — |
-| `stage` | código (1-1, 1-2, 1-3, BÔNUS, ★) | — | estrelas, `par`, tempo em quadros, sem dano |
-| `minigame` | `tanabata` | pontos da partida | duração em quadros, combo máximo, vidas |
+| `stage` | código (1-1, 1-2, 1-3, BÔNUS, ★) | pontuação da fase (`base + timeBonus`) | estrelas, `par`, quadros, sem dano, `secret`, `base`, `timeBonus`, contagens pegas/totais (lanternas, inimigos, flores), `hits` |
+| `minigame` | `tanabata` | pontos da partida | `frames`, `maxCombo`, `maxMult`, `caught` (papéis), `stars` (estrelas), `leaves`, `hearts`, `lives` (sempre 0) |
 | `achievement` | id da conquista | — | — |
 
-## 3. Tabela de pontos proposta (a aprovar)
+## 3. Tabela de pontos (aprovada e implementada)
 
 Pontos que valem **uma vez por jogador**, para todo o evento:
 
@@ -62,9 +62,11 @@ O recorde pessoal do minigame (`assai_mini_best`) segue livre e não vale pontos
 
 O jogo roda no navegador, então qualquer valor enviado por ele pode ser alterado. Por isso o app deve:
 1. Aceitar cada `(playerId, type, id)` único uma só vez, para `place`, `quest`, `heart`, `achievement` e a 1ª `stage`.
-2. Limitar `minigame` pela duração: pontos ≤ duração em quadros × taxa máxima possível (a taxa teórica dá para calcular a partir do spawn mínimo de 13 quadros e do multiplicador ×5).
+2. Limitar `minigame` por `meta`: `10*caught + 50*stars <= pontos <= maxMult * (10*caught + 50*stars)`, `maxMult == min(5, 1 + floor(maxCombo/5))`, `3 <= leaves <= 3 + hearts` e `caught + stars + leaves + hearts <= 1 + floor((frames - 40) / 13)` (no máximo um item novo a cada 13 quadros, o primeiro aos 40). A estrela vale 50 (não 40) por captura.
+2b. Validar `stage` por `meta`: `value == base + timeBonus`; contagens `<=` totais; `base = max(0, lanterns*(golden?500:300) + enemies*400 + flowers*50 + 500 se todas as lanternas + 500 se todos os inimigos - 50*hits)`; `timeBonus <= floor(par*20)` e `0` se `secret`. Tabela de máximos por fase no `README.md`.
 3. Rejeitar `seq` repetido, fora de ordem ou `sessionId` desconhecido.
 4. Aplicar o teto diário e converter pontos só do lado do servidor.
+5. **Não ranquear por `entry.eventPoints` (ranking) nem por `resultado.eventPoints` (`onGameEnd`)**: são só a estimativa local, forjável. Recalcular a partir dos eventos; validar o `id` (lugares `matriz`/`ikeda`/`memorial`/`tenrikyo`, fases `1-1`/`1-2`/`1-3`/`BÔNUS`/`★`, conquistas e missões: lista no `README.md`); deduplicar (`place` é reemitido depois de "Novo jogo"); tratar `secret` (sem bônus de tempo); e definir `onPointsEvent` **antes** de o jogo começar (eventos anteriores se perdem; antes de `setPlayer` saem com `playerId: null`).
 
 Limite honesto: com tudo isso, um jogador determinado ainda consegue forjar eventos plausíveis. Para prêmios de valor, o app pode somar uma prova de presença (QR no local do evento) ou sorteio entre os melhores, em vez de prêmio fixo para o 1º do ranking.
 
@@ -73,12 +75,13 @@ Limite honesto: com tudo isso, um jogador determinado ainda consegue forjar even
 Feito em `js/game.js` (`reportPoints`, `onPointsEvent`, `getEventPoints`), `js/world.js` (lugar, missão, coração), `js/minigame-tanabata.js` (`finish()` e tela de fim) e `README.md` (seção de integração). Diferenças e decisões:
 
 - **`value`**: lugar, coração e conquista vão com `null`; missão leva a recompensa (informativo, o app usa a própria tabela); fase leva a **pontuação da fase** (pontos + bônus de tempo), necessária para o app calcular "a diferença do recorde"; minigame leva os pontos da partida.
-- **`meta` extra**: fase ganhou `secret` (concluída pela fase secreta); `noDamage` é por fase (não da sessão inteira). Minigame leva `lives`, mas o jogo só termina com 0 vidas, então hoje sempre vale 0.
+- **`meta` extra**: fase ganhou `secret` (concluída pela fase secreta); `noDamage` é por fase (não da sessão inteira). Minigame leva `lives`, mas o jogo só termina com 0 vidas, então vale sempre 0 (mantido por compatibilidade; use `leaves`). Campos acrescentados depois, para o app conseguir validar: no minigame `caught`, `stars`, `leaves`, `hearts` e `maxMult`; na fase `base`, `timeBonus`, as contagens pegas e totais e `hits` (campos antigos e `value` não mudaram).
 - **Teto diário por atividade**: 300 para o Tanabata e 300 (separado) para fases já concluídas. A tabela da seção 3 lista um teto em cada linha. **Decidido pelo usuário: o teto é por atividade** (máximo de 600 pontos repetíveis por dia por jogador). Para mudar para um teto único, seria a constante `EVENT_DAILY_CAP` e a chave do contador (`reportPoints`).
 - **Recorde de fase**: a 1ª conclusão grava a pontuação como recorde. Nas seguintes, a diferença vale até o teto do dia; o que passou do teto continua disponível no dia seguinte (o recorde local só avança pelo que foi concedido).
+- **Espelho em memória**: se o `localStorage` não grava (modo privado, cheio), o contador local passa a viver em memória na sessão (dedupe e teto continuam valendo até recarregar a página) e volta ao storage assim que ele voltar a gravar.
 - **Armazenamento**: `assai_pts_once` guarda `{ done, rec, total }` por jogador (`playerId` do app ou `local`); `assai_pts_day` guarda `{ day, used }` e zera quando o dia (America/Sao_Paulo) muda. Os dois toleram JSON corrompido (viram vazio). Trocar de jogador (`setPlayer`) troca o contador: o que foi ganho como `local` não passa para a conta.
 - **Sempre reporta**: o evento vai ao app mesmo se o ponto já tinha sido concedido; localmente só soma na 1ª vez.
 - **Não reportado**: itens de missão (+50), bônus em dupla (`api.bonus`), lanternas/bichinhos e bônus de tempo das fases entram só no `score`/pontuação da fase. Missões e `heart` não chegam hoje ao jogador, porque as cenas atuais não têm moradores nem missões (o código está pronto e só foi revisado, não exercitado).
 - **Minigame**: o `score` do HUD continua somando a partida inteira; os pontos do evento respeitam o teto. A tela de fim mostra "pontos do evento +N" e "faltam X hoje" (ou "teto do dia atingido"). Partida abandonada no meio pelo menu de pausa não gera evento (nem soma no `score`, como antes).
-- **Fim de jogo** (pendência de `docs/PENDENCIAS.md`): hoje só a 1ª chegada ao castelo (fase 1-3) chama `endGame(true)`/`onGameEnd`; não existe mais game over por morte (a fase volta do checkpoint). O ranking pode ser gravado a qualquer hora pelo totem da Praça da Matriz.
+- **Fim de jogo** (pendência de `docs/PENDENCIAS.md`): hoje só a 1ª chegada ao castelo (fase 1-3) chama `endGame(true)`/`onGameEnd`; não existe mais game over por morte (a fase volta ao começo, sem checkpoints). O ranking pode ser gravado a qualquer hora pelo totem da Praça da Matriz.
 

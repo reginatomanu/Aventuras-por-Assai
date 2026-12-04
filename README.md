@@ -81,8 +81,85 @@ Há dois números: `score` (HUD e diversão, sem teto) e `eventPoints` (estimati
 | `quest` | id da missão | recompensa da missão (informativo) | `{ steps, seconds }` | valor da missão, uma vez |
 | `heart` | id da missão | `null` | `{}` | 500, uma vez |
 | `achievement` | id da conquista | `null` | `{}` | 200, uma vez |
-| `stage` | código da fase (`1-1`, `1-2`, `1-3`, `BÔNUS`, `★`) | pontuação da fase (pontos + bônus de tempo) | `{ stars, par, frames, noDamage, secret }` | 1ª vez: 300 + 50 por estrela; depois, só a diferença do recorde, com teto de 300 por dia |
-| `minigame` | `tanabata` | pontos da partida | `{ frames, maxCombo, lives }` | 1 a cada 10 pontos do minigame, teto de 300 por dia |
+| `stage` | código da fase (`1-1`, `1-2`, `1-3`, `BÔNUS`, `★`) | pontuação da fase = `meta.base + meta.timeBonus` | `{ stars, par, frames, noDamage, secret, base, timeBonus, lanterns, lanternsTotal, goldenLanterns, enemies, enemiesTotal, flowers, flowersTotal, hits }` | 1ª vez: 300 + 50 por estrela; depois, só a diferença do recorde, com teto de 300 por dia |
+| `minigame` | `tanabata` | pontos da partida | `{ frames, maxCombo, lives, caught, stars, leaves, hearts, maxMult }` | 1 a cada 10 pontos do minigame, teto de 300 por dia |
+
+#### `meta` do `stage`
+
+| Campo | Significado |
+|---|---|
+| `base` | pontos da fase **sem** o bônus de tempo (nunca negativo) |
+| `timeBonus` | bônus de tempo: `max(0, floor((par - frames/60) * 20))`. **Na rota secreta (`secret: true`) o bônus não existe: vem `0`**. `value` continua sendo `base + timeBonus` |
+| `lanterns` / `lanternsTotal` | lanternas acesas / existentes na fase |
+| `goldenLanterns` | `true` nas fases `BÔNUS` e `★` (lanterna vale 500 em vez de 300) |
+| `enemies` / `enemiesTotal` | bichinhos derrotados / existentes |
+| `flowers` / `flowersTotal` | flores de sakura pegas / existentes |
+| `hits` | vezes que o jogador levou dano na fase (`noDamage` = `hits === 0`) |
+| `stars`, `par`, `frames`, `secret` | como antes (`frames` a 60 por segundo; `secret`: a fase foi concluída pelo portal secreto) |
+
+A `base` é recalculável exatamente a partir dos contadores (confere com o código, `hitLantern`, `hurt` e a pisada em `js/game.js`):
+
+```
+raw  = lanterns * (goldenLanterns ? 500 : 300) + enemies * 400 + flowers * 50
+     + (lanterns == lanternsTotal ? 500 : 0)      // todas as lanternas
+     + (enemies  == enemiesTotal  ? 500 : 0)      // todos os bichinhos
+     - 50 * hits
+base = max(0, raw)
+```
+
+Limites que o app deve impor (`<=` em todos): `lanterns <= lanternsTotal`, `enemies <= enemiesTotal`, `flowers <= flowersTotal`, `timeBonus <= floor(par * 20)` (0 se `secret`), `value == base + timeBonus`, `stars` de acordo com `1 + (frames/60 <= par) + (raw >= 0.6 * (lanternsTotal*unit + enemiesTotal*400 + flowersTotal*50))`. Os totais devem bater com a tabela abaixo (não confie neles se vierem diferentes).
+
+Tabela por fase (derivada dos dados estáticos de `STAGES` em `js/game.js`; **teórica**: supõe tudo alcançável e `hits = 0`; o jogo não prova que 100% é jogável em toda fase):
+
+| `id` | Lanternas (valor) | Inimigos | Flores | `par` (s) | `base` máxima | `timeBonus` máximo (teto teórico: exige tempo 0; na prática 10–25% menor) | Limiar de 3ª estrela (`raw >=`) |
+|---|---|---|---|---|---|---|---|
+| `1-1` | 8 (300) | 5 | 15 | 75 | 6150 | 1500 | 3090 |
+| `1-2` | 7 (300) | 6 | 16 | 85 | 6300 | 1700 | 3180 |
+| `1-3` | 8 (300) | 7 | 15 | 100 | 6950 | 2000 | 3570 |
+| `BÔNUS` | 6 (500) | 2 | 95 | 40 | 9550 | 800 | 5130 |
+| `★` | 4 (500) | 3 | 51 | 45 | 6750 | 900 | 3450 |
+
+A rota secreta sai da fase `1-2` e chega ao app como `id: "1-2"` com `secret: true`: só vale a `base` (sem bônus de tempo).
+
+#### `meta` do `minigame` (Tanabata)
+
+| Campo | Significado |
+|---|---|
+| `frames` | duração da partida em quadros (60 por segundo) |
+| `caught` | pedidos de papel pegos (cada um vale 10 × multiplicador) |
+| `stars` | estrelas douradas pegas (cada uma vale **50** × multiplicador) |
+| `leaves` | folhas secas que acertaram a cesta e tiraram uma vida (folha que bate durante a invulnerabilidade curta pós-dano não conta) |
+| `hearts` | corações pegos (devolvem uma vida) |
+| `maxCombo` / `maxMult` | maior sequência de capturas sem perder e maior multiplicador atingido (`maxMult = min(5, 1 + floor(maxCombo / 5))`, de 1 a 5) |
+| `lives` | vidas restantes ao fim. A partida só termina com 0 vidas, então vale **sempre 0** (mantido por compatibilidade; use `leaves`) |
+
+Regra real (`update()` em `js/minigame-tanabata.js`): cada captura soma `(10 papel | 50 estrela) × mult`, com `mult = min(5, 1 + floor(combo / 5))` e `combo` contado já com a captura atual. Logo, a fórmula de limite do `value` (pontos da partida, `pts`) que o código sustenta é:
+
+```
+10*caught + 50*stars  <=  pts  <=  maxMult * (10*caught + 50*stars)
+```
+
+(a estrela vale 50 por captura, então o termo é `50 * stars`; usar 40 subestimaria o limite). Outras condições coerentes: `maxMult == min(5, 1 + floor(maxCombo / 5))`; `maxCombo <= caught + stars`; `3 <= leaves <= 3 + hearts` (o evento só sai quando a 3ª vida acaba, e cada coração devolve no máximo uma); e a taxa máxima de itens: no máximo 1 item novo a cada 13 quadros, o primeiro aos 40, portanto `caught + stars + leaves + hearts <= (frames >= 40 ? 1 + floor((frames - 40) / 13) : 0)`. Conversão do evento: 1 ponto a cada 10 de `pts`, teto de 300 por dia.
+
+#### Como o app deve usar isso (importante)
+
+- **Não ranqueie por `entry.eventPoints` (ranking) nem por `resultado.eventPoints` (`onGameEnd`).** São só a estimativa local para mostrar ao jogador; vêm do navegador e são forjáveis (basta editar o `localStorage` ou o objeto). **Recalcule os pontos no servidor a partir dos eventos** de `onPointsEvent`.
+- **Defina `onPointsEvent` antes de o jogo começar** (antes de carregar `game.js` ou logo que `window.AventurasAssai` existir). Eventos emitidos antes de o callback existir **se perdem**; os emitidos antes de `setPlayer` saem com `playerId: null` (o app deve descartá-los ou atribuí-los só se a sessão for a mesma de um `setPlayer` posterior).
+- **Valide o `id` contra as listas abaixo**; id desconhecido = descarte.
+- **Deduplique**: `place`, `quest`, `heart`, `achievement` e a 1ª `stage` valem uma vez por `(playerId, type, id)`. O jogo reemite `place` depois de "Novo jogo" (o progresso local é apagado), então a mesma zona pode chegar de novo para o mesmo jogador. `seq` e `sessionId` ajudam a detectar repetição.
+- **Trate `secret`**: `stage` com `secret: true` não tem bônus de tempo (`timeBonus = 0`).
+- Aplique o teto diário (fuso America/Sao_Paulo) no servidor e use os limites acima para `stage` e `minigame`.
+
+Ids válidos hoje:
+
+| `type` | ids |
+|---|---|
+| `place` | `matriz`, `ikeda`, `memorial`, `tenrikyo` (um por cenário). O mapa aberto antigo ainda tem outras zonas em `js/world-data.js` (`praca`, `parque`, `kato`, `cafe`, `soja`, `algodao`, `ipes`, `avenida`, `cemiterio`, ...), mas as cenas atuais não as alcançam |
+| `stage` | `1-1`, `1-2`, `1-3`, `BÔNUS`, `★` |
+| `achievement` | `lanterns`, `enemies`, `secret`, `stars`, `nohit`, `heart`, `hearts5`, `explorer`, `tibagi` (as quatro últimas dependem do mapa aberto e hoje não são alcançáveis) |
+| `quest` | `q1`..`q7` (principais), `s1`..`s4` (secundárias) — as cenas atuais não têm missões; código pronto |
+| `heart` | id da missão que deu o coração (idem: sem origem nas cenas atuais) |
+| `minigame` | `tanabata` |
 
 Observações: `meta.seconds` da missão é tempo real desde que ela começou (`null` em save antigo) e serve só como mínimo plausível; `meta.frames` é a duração em quadros (60 por segundo). O "dia" é o dia civil em America/Sao_Paulo. O contador local fica em `localStorage` (`assai_pts_once`: o que já foi concedido, por jogador; `assai_pts_day`: consumo do teto do dia) e só serve para mostrar "faltam X pontos hoje" no fim do minigame.
 

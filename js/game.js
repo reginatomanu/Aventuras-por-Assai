@@ -118,6 +118,7 @@ function cleanPtsMap(v) {
 // "Dia" do evento = dia civil em America/Sao_Paulo (Assaí), não o do aparelho. Intl pode faltar: o Brasil está sem horário de verão (UTC-3).
 let eventDayFmt = null;
 function eventDay(now = Date.now()) {
+  if (typeof now !== 'number' || !isFinite(now)) now = Date.now();   // NaN/Infinity faria Intl e Date lançarem RangeError
   try {
     if (!eventDayFmt) eventDayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
     const s = eventDayFmt.format(now);
@@ -126,8 +127,16 @@ function eventDay(now = Date.now()) {
   return new Date(now - 3 * 3600e3).toISOString().slice(0, 10);
 }
 const playerKey = () => (hostPlayer && hostPlayer.id != null ? String(hostPlayer.id) : 'local');
+// Espelho em memória: se o localStorage não grava (modo privado, cheio, bloqueado) o contador não pode "esquecer" o que acabou de
+// conceder, ou a estimativa local ignoraria dedupe e teto na sessão. Só existe enquanto a gravação falha; ao voltar a gravar, some.
+let ptsMem = null;
 // Relê do storage a cada uso (eventos são raros): outra aba ou o app podem ter mexido, e o JSON corrompido vira vazio
 function readPointsStore() {
+  if (ptsMem) {
+    const today = eventDay();
+    if (ptsMem.day.day !== today) ptsMem.day = { day: today, used: cleanPtsMap(null) };
+    return ptsMem;
+  }
   const o = loadJSON(PTS_ONCE_KEY, null), d = loadJSON(PTS_DAY_KEY, null), today = eventDay();
   const od = o && typeof o === 'object' ? o : {};
   return {
@@ -170,7 +179,11 @@ function reportPoints(type, id, value, meta) {
     }
   }
   if (gained > 0) once.total[pid + '|T'] = (once.total[pid + '|T'] || 0) + gained;
-  if (dirty || gained > 0) { saveJSON(PTS_ONCE_KEY, once); if (repeat) saveJSON(PTS_DAY_KEY, day); }
+  if (dirty || gained > 0) {
+    // Com o espelho ativo grava os dois (o estado completo está em memória); senão só o que mudou
+    const ok1 = saveJSON(PTS_ONCE_KEY, once), ok2 = (repeat || ptsMem) ? saveJSON(PTS_DAY_KEY, day) : true;
+    ptsMem = ok1 && ok2 ? null : { once, day };
+  }
   callHost('onPointsEvent', 'onPointsEvent', {
     type, id, value: typeof value === 'number' && isFinite(value) ? value : null,
     playerId: hostPlayer ? hostPlayer.id : null, sessionId: pointsSession, seq: ++pointsSeq, ts: Date.now(), meta: { ...(meta || {}) },
@@ -316,8 +329,8 @@ let typewriterTimer = null, bannerTimer = null, pausedFrom = null, settingsRetur
 const GRAV = 0.22, MAXFALL = 5.2, SPEED = 1.75, ACC = 0.3, JUMP = -5.25, JUMP_CUT = -2;
 // Dificuldade baixa (jogo para todas as idades): bichinhos mais lentos, invencibilidade longa depois do dano, perdão maior
 // para pular fora da borda (coyote) e apertar cedo (buffer), pisão mais tolerante e penalidade de pontos pequena.
-// Os toriis da fase são checkpoints: ao perder todos os corações o jogador volta do último torii com os corações cheios,
-// sem fim de jogo dentro dos desafios.
+// Sem checkpoints: ao perder todos os corações o jogador volta ao começo da fase com os corações cheios, sem fim de jogo
+// dentro dos desafios. Os toriis são só cenário.
 const EASY = { enemySpeed: 0.75, invFrames: 150, hurtPenalty: 50, coyote: 9, buffer: 10, stompTol: 7 };
 
 const STARS_BG = Array.from({ length: 70 }, (_, i) => ({ x: (i * 137 + 11) % W, y: 4 + ((i * 89) % 120), big: i % 7 === 0, ph: i * 0.7 }));
@@ -793,7 +806,6 @@ async function saveScore() {
   scoreSaved = true;
   $('save-msg').classList.remove('hidden');
   refreshNameRow();
-  renderRanking($('end-ranking'), 5, entry.date);
 }
 
 function heartsHTML() {
@@ -848,7 +860,7 @@ function loadStage(id) {
   particles = []; popups = [];
   player = { x: 70, y: GY - 26, w: 14, h: 26, vx: 0, vy: 0, onGround: true, facing: 1, inv: 0, standOn: null, dropTimer: 0, walkDist: 0, stepTick: 0, walkIdx: 0, walkTimer: 0, landTimer: 0, sx: 1, sy: 1, tilt: 0 };
   camX = 0;
-  st = { frames: 0, score: 0, lanterns: 0, enemies: 0, flowers: 0, checkX: 70, hurt: false };   // checkX: ponto de volta (início ou último torii)
+  st = { frames: 0, score: 0, lanterns: 0, enemies: 0, flowers: 0, hits: 0, startX: 70, hurt: false };   // startX: onde o jogador volta ao perder todos os corações (início da fase)
   cfg.maxBase = lanterns.length * (cfg.golden ? 500 : 300) + enemies.length * 400 + flowers.length * 50;
   initPetals();
   Audio8.playMusic(theme.music);
@@ -948,11 +960,36 @@ $('spot-back').addEventListener('click', () => {
 // "Trocar de lugar" no menu ☰ do jogo: salva, volta à tela inicial e abre a escolha
 $('btn-spots').addEventListener('click', () => { goToMenu(); showSpots(false); });
 
+// "Lugar anterior" / "Próximo lugar" no menu ☰ do jogo: percorre os lugares abertos em círculo. goToMenu salva o lugar atual
+// (World.leave) e a gente entra direto no outro, sem passar pela tela de escolha.
+function stepSpot(dir) {
+  const open = SPOTS.filter((s) => s.open);
+  const i = open.findIndex((s) => s.id === CUR_SCENE);
+  const to = open[(i + dir + open.length) % open.length];
+  if (!to || to.id === CUR_SCENE) return;
+  Audio8.sfx.select && Audio8.sfx.select();
+  goToMenu();
+  spotFresh = false;   // continua o que já tinha no lugar de destino
+  enterSpot(to.id);
+}
+// Os botões dizem para onde vão (leitor de tela e dica ao parar o mouse)
+function updateSpotNav() {
+  const open = SPOTS.filter((s) => s.open), i = open.findIndex((s) => s.id === CUR_SCENE);
+  if (i < 0) return;
+  for (const [id, dir, key] of [['btn-spot-prev', -1, 'spot_prev'], ['btn-spot-next', 1, 'spot_next']]) {
+    const label = t(key) + ': ' + t('spot_' + open[(i + dir + open.length) % open.length].id);
+    $(id).setAttribute('aria-label', label); $(id).title = label;
+  }
+}
+$('btn-spot-prev').addEventListener('click', () => stepSpot(-1));
+$('btn-spot-next').addEventListener('click', () => stepSpot(1));
+
 function startGame(fresh = false) { Audio8.ensure(); closeAllModals(); showSpots(fresh); }
 function enterSpot(id) {
   const fresh = spotFresh;
   hideSpots();
   World.setScene(id);
+  updateSpotNav();
   Audio8.ensure();
   lives = 3; sakuraCount = 0; totalStars = 0; totalFrames = 0;
   secretFound = false; tookDamage = false; newScoreRound();
@@ -1106,8 +1143,16 @@ function completeStage(viaSecret) {
   bestStars[stageId] = Math.max(bestStars[stageId] || 0, stars);
   saveJSON('assai_stars', bestStars);
   if (stars === 3) unlock('stars');
-  // Evento de pontos: value = pontuação da fase (pontos + bônus de tempo), que é o "recorde" das próximas vezes; o app confere pelo par/tempo
-  reportPoints('stage', cfg.code, Math.max(0, st.score) + timeBonus, { stars, par: cfg.par, frames: st.frames, noDamage: !st.hurt, secret: !!viaSecret });
+  // Evento de pontos: value = pontuação da fase (pontos + bônus de tempo), que é o "recorde" das próximas vezes; o app confere pelo par/tempo.
+  // meta traz as peças da conta (base = st.score sem o bônus de tempo; contagens pegas e totais da fase; golpes sofridos) para o app
+  // refazer a base: lanternas*(300|500 se goldenLanterns) + inimigos*400 + flores*50 + 500 se todas as lanternas + 500 se todos os
+  // inimigos - 50*hits (docs/pontos.md). Na rota secreta (secret: true) o bônus de tempo não existe: timeBonus vem 0.
+  const base = Math.max(0, st.score);
+  reportPoints('stage', cfg.code, base + timeBonus, {
+    stars, par: cfg.par, frames: st.frames, noDamage: !st.hurt, secret: !!viaSecret,
+    base, timeBonus, lanterns: st.lanterns, lanternsTotal: lanterns.length, goldenLanterns: !!cfg.golden,
+    enemies: st.enemies, enemiesTotal: enemies.length, flowers: st.flowers, flowersTotal: flowers.length, hits: st.hits,
+  });
   World.stageCleared(stageId, stars);
   nextStageId = stageId === 2 && viaSecret ? 'S' : 'map';
   if (cfg.bonus) { const ws = World.state; if (ws) { ws.bonusPlays = (ws.bonusPlays || 0) + 1; } }
@@ -1156,7 +1201,6 @@ function showScorePanel(title, message, fromWorld) {
   $('final-stars-val').innerHTML = `${totalStars} ${lucideSvg('star')}`;
   $('save-msg').classList.add('hidden');
   refreshNameRow();
-  renderRanking($('end-ranking'), 5);
   $('end-screen').classList.remove('hidden');
   updateMobileControls();
 }
@@ -1174,7 +1218,6 @@ function endGame(won) {
   $('final-stars-val').innerHTML = `${totalStars} ${lucideSvg('star')}`;
   $('save-msg').classList.add('hidden');
   refreshNameRow();
-  renderRanking($('end-ranking'), 5);
   $('end-screen').classList.remove('hidden');
   if (hostPlayer) saveScore();
   callHost('onGameEnd', 'onGameEnd', {
@@ -1222,7 +1265,7 @@ function hitLantern(l) {
 
 function hurt(e) {
   lives--;
-  tookDamage = true; st.hurt = true;   // tookDamage é da sessão inteira; st.hurt é só desta fase (meta do evento "sem dano")
+  tookDamage = true; st.hurt = true; st.hits++;   // tookDamage é da sessão inteira; st.hurt é só desta fase (meta do evento "sem dano")
   addScore(-EASY.hurtPenalty, player.x + 6, player.y - 4);
   Audio8.sfx.hurt();
   player.inv = EASY.invFrames;
@@ -1230,14 +1273,14 @@ function hurt(e) {
   player.vx = (player.x + 6 < e.x + 7 ? -1 : 1) * 2.4;
   burst(player.x + 6, player.y + 8, 10, ['#ff5d5d', '#ffffff']);
   updateHUD();
-  if (lives <= 0) respawnAtCheckpoint();
+  if (lives <= 0) respawnAtStart();
 }
 
-// Sem fim de jogo nas fases: volta do último checkpoint com os corações cheios. Pontos, lanternas e flores já pegos ficam.
+// Sem fim de jogo nas fases: volta ao começo da fase com os corações cheios. Pontos, lanternas e flores já pegos ficam.
 // Os bichinhos perto do ponto de volta são empurrados para longe, para o jogador não reaparecer levando dano.
-function respawnAtCheckpoint() {
+function respawnAtStart() {
   lives = 3;
-  player.x = st.checkX; player.y = GY - player.h; player.vx = 0; player.vy = 0;
+  player.x = st.startX; player.y = GY - player.h; player.vx = 0; player.vy = 0;
   player.onGround = true; player.standOn = null; player.dropTimer = 0; player.inv = EASY.invFrames;
   for (const en of enemies) {
     if (en.dead || Math.abs(en.x - player.x) > 60) continue;
@@ -1446,16 +1489,6 @@ function update() {
   const target = player.x + 6 - W * 0.4;
   camX += (target - camX) * 0.18;
   camX = Math.max(0, Math.min(cfg.width - W, camX));
-
-  // Checkpoint: passar por um torii (com folga, já sobre o chão) grava o ponto de volta
-  for (const tx of cfg.toriis) {
-    if (tx > st.checkX && player.x > tx + 4 && player.onGround) {
-      st.checkX = tx + 4;
-      Audio8.sfx.coin();
-      popups.push({ text: t('checkpoint'), x: tx, y: GY - 48, life: 70, color: '#ffe27a' });
-      burst(tx, GY - 30, 12, ['#ffe27a', '#ffffff']);
-    }
-  }
 
   if (frame % 6 === 0) updateHUD();
 
@@ -1743,6 +1776,10 @@ function drawSign() {
 
 function drawPlayer() {
   if (player.inv > 0 && Math.floor(frame / 4) % 2 === 0) return;
+  if (typeof heroReady === 'function' && heroReady(selectedCharacter)) {
+    drawHeroPlatform(ctx, selectedCharacter, player, frame, state === 'end');
+    return;
+  }
   let anim = 'idle';
   let idx = 0;
   let yOffset = 0;

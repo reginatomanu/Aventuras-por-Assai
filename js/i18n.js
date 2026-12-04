@@ -1,7 +1,7 @@
 // Traduções — Aventuras por Assaí
 const I18N = {
   pt: {
-    spot_title: 'ESCOLHA UM LUGAR', spot_back: 'VOLTAR', spot_soon: 'EM BREVE', spot_change: 'Trocar de lugar',
+    spot_title: 'ESCOLHA UM LUGAR', spot_back: 'VOLTAR', spot_soon: 'EM BREVE', spot_change: 'Trocar de lugar', spot_prev: 'Lugar anterior', spot_next: 'Próximo lugar',
     zone_matriz: 'Igreja Matriz', zone_short_matriz: 'IGREJA MATRIZ', zone_ikeda: 'Parque Ikeda', zone_short_ikeda: 'PARQUE IKEDA', zone_memorial: 'Memorial da Imigração Japonesa', zone_short_memorial: 'MEMORIAL', zone_tenrikyo: 'Igreja Tenrikyo Três Barras', zone_short_tenrikyo: 'TENRIKYO',
     spot_matriz: 'Igreja Matriz', spot_tenrikyo: 'Igreja Tenrikyo', spot_memorial: 'Memorial da Imigração Japonesa', spot_ikeda: 'Parque Ikeda', spot_budista: 'Templo Budista', spot_suculentas: 'Rancho das Suculentas',
     start: 'INICIAR JOGO', ranking: 'RANKING', achievements: 'CONQUISTAS', settings: 'CONFIGURAÇÕES',
@@ -42,7 +42,7 @@ const I18N = {
     hud_task: 'MISSÃO',
     // Acessibilidade: objetivo das fases, checkpoints e tutorial de controles
     hud_goal: 'OBJETIVO', goal_stage: 'Siga para a direita até o portal dourado', goal_castle: 'Siga para a direita até o Castelo',
-    goal_lanterns: 'Lanternas {l}/{n}', checkpoint: 'CHECKPOINT!', respawn: 'Força! Você volta do último torii',
+    goal_lanterns: 'Lanternas {l}/{n}', respawn: 'Força! Você volta ao começo da fase',
     tut_title: 'COMO JOGAR', tut_skip: 'PULAR', tut_next: 'PRÓXIMO', tut_prev: 'VOLTAR', tut_done: 'BORA JOGAR!', tut_again: 'CONTROLES',
     tut_kbd_1: 'Setas ou WASD: andar. Segure Shift para correr.',
     tut_kbd_2: 'Espaço, E ou Enter: conversar com os moradores e interagir.',
@@ -115,7 +115,6 @@ const I18N = {
     w_board_title: 'Quadro de missões',
     w_totem_title: 'Ranking da Praça',
     w_totem: 'Totem do ranking de Assaí. Os corações e a pontuação contam para o ranking.',
-    w_totem_see: 'Ver ranking',
     w_totem_save: 'Registrar pontuação',
     w_score_msg: 'Registre sua pontuação no ranking e depois volte a explorar.',
     w_portal: 'Entrar no desafio "{name}"?',
@@ -140,7 +139,7 @@ const I18N = {
     ach_tibagi_d: 'Chegue ao mirante do Rio Tibagi',
   },
   en: {
-    spot_title: 'CHOOSE A PLACE', spot_back: 'BACK', spot_soon: 'COMING SOON', spot_change: 'Change place',
+    spot_title: 'CHOOSE A PLACE', spot_back: 'BACK', spot_soon: 'COMING SOON', spot_change: 'Change place', spot_prev: 'Previous place', spot_next: 'Next place',
     zone_matriz: 'Mother Church', zone_short_matriz: 'MOTHER CHURCH', zone_ikeda: 'Ikeda Park', zone_short_ikeda: 'IKEDA PARK', zone_memorial: 'Japanese Immigration Memorial', zone_short_memorial: 'MEMORIAL', zone_tenrikyo: 'Tenrikyo Church of Três Barras', zone_short_tenrikyo: 'TENRIKYO',
     spot_matriz: 'Mother Church', spot_tenrikyo: 'Tenrikyo Church', spot_memorial: 'Japanese Immigration Memorial', spot_ikeda: 'Ikeda Park', spot_budista: 'Buddhist Temple', spot_suculentas: 'Succulent Ranch',
     start: 'START GAME', ranking: 'RANKING', achievements: 'ACHIEVEMENTS', settings: 'SETTINGS',
@@ -183,7 +182,7 @@ const I18N = {
     hud_task: 'MISSION',
     // Accessibility: stage goal, checkpoints and controls tutorial
     hud_goal: 'GOAL', goal_stage: 'Head right to the golden portal', goal_castle: 'Head right to the Castle',
-    goal_lanterns: 'Lanterns {l}/{n}', checkpoint: 'CHECKPOINT!', respawn: 'Keep going! Back at the last torii',
+    goal_lanterns: 'Lanterns {l}/{n}', respawn: 'Keep going! Back at the start of the stage',
     tut_title: 'HOW TO PLAY', tut_skip: 'SKIP', tut_next: 'NEXT', tut_prev: 'BACK', tut_done: "LET'S PLAY!", tut_again: 'CONTROLS',
     tut_kbd_1: 'Arrows or WASD: walk. Hold Shift to run.',
     tut_kbd_2: 'Space, E or Enter: talk to people and interact.',
@@ -256,7 +255,6 @@ const I18N = {
     w_board_title: 'Quest board',
     w_totem_title: 'Square ranking',
     w_totem: 'Assaí ranking totem. Hearts and score count toward the ranking.',
-    w_totem_see: 'View ranking',
     w_totem_save: 'Save score',
     w_score_msg: 'Save your score to the ranking, then go back to exploring.',
     w_portal: 'Enter the "{name}" challenge?',
@@ -281,7 +279,7 @@ const I18N = {
     ach_tibagi_d: 'Reach the Tibagi River lookout',
   },
   es: {
-    spot_title: 'ELIGE UN LUGAR', spot_back: 'VOLVER', spot_soon: 'PRÓXIMAMENTE', spot_change: 'Cambiar de lugar',
+    spot_title: 'ELIGE UN LUGAR', spot_back: 'VOLVER', spot_soon: 'PRÓXIMAMENTE', spot_change: 'Cambiar de lugar', spot_prev: 'Lugar anterior', spot_next: 'Lugar siguiente',
     zone_matriz: 'Iglesia Matriz', zone_short_matriz: 'IGLESIA MATRIZ', zone_ikeda: 'Parque Ikeda', zone_short_ikeda: 'PARQUE IKEDA', zone_memorial: 'Memorial de la Inmigración Japonesa', zone_short_memorial: 'MEMORIAL', zone_tenrikyo: 'Iglesia Tenrikyo Três Barras', zone_short_tenrikyo: 'TENRIKYO',
     spot_matriz: 'Iglesia Matriz', spot_tenrikyo: 'Iglesia Tenrikyo', spot_memorial: 'Memorial de la Inmigración Japonesa', spot_ikeda: 'Parque Ikeda', spot_budista: 'Templo Budista', spot_suculentas: 'Rancho de las Suculentas',
     start: 'INICIAR JUEGO', ranking: 'RANKING', achievements: 'LOGROS', settings: 'AJUSTES',
@@ -322,7 +320,7 @@ const I18N = {
     hud_task: 'MISIÓN',
     // Accesibilidad: objetivo de las fases, puntos de control y tutorial
     hud_goal: 'OBJETIVO', goal_stage: 'Avanza a la derecha hasta el portal dorado', goal_castle: 'Avanza a la derecha hasta el Castillo',
-    goal_lanterns: 'Linternas {l}/{n}', checkpoint: '¡PUNTO DE CONTROL!', respawn: '¡Ánimo! Vuelves desde el último torii',
+    goal_lanterns: 'Linternas {l}/{n}', respawn: '¡Ánimo! Vuelves al principio de la fase',
     tut_title: 'CÓMO JUGAR', tut_skip: 'SALTAR', tut_next: 'SIGUIENTE', tut_prev: 'ATRÁS', tut_done: '¡A JUGAR!', tut_again: 'CONTROLES',
     tut_kbd_1: 'Flechas o WASD: caminar. Mantén Shift para correr.',
     tut_kbd_2: 'Espacio, E o Enter: hablar con los vecinos e interactuar.',
@@ -395,7 +393,6 @@ const I18N = {
     w_board_title: 'Tablón de misiones',
     w_totem_title: 'Ranking de la Plaza',
     w_totem: 'Tótem del ranking de Assaí. Los corazones y la puntuación cuentan para el ranking.',
-    w_totem_see: 'Ver ranking',
     w_totem_save: 'Registrar puntuación',
     w_score_msg: 'Registra tu puntuación en el ranking y luego vuelve a explorar.',
     w_portal: '¿Entrar al desafío "{name}"?',
@@ -519,7 +516,6 @@ const I18N = {
     w_board_title: 'ミッション掲示板',
     w_totem_title: '広場のランキング',
     w_totem: 'アサイのランキングトーテム。ハートとスコアがランキングに反映されるよ。',
-    w_totem_see: 'ランキングを見る',
     w_totem_save: 'スコアを登録',
     w_score_msg: 'スコアをランキングに登録して、また探検に戻ろう。',
     w_portal: '「{name}」に挑戦する？',

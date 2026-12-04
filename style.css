@@ -640,8 +640,9 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
 .wh-menu {
   position: absolute;
   top: 3.9em; right: 1em;
-  display: flex; flex-direction: column; gap: 0.5em;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 0.5em;
 }
+.wh-menu-row { display: flex; gap: 0.5em; }
 .wh-left { min-width: 0; flex: 1 1 auto; }
 .wh-task {
   min-width: 0;
