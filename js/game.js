@@ -766,9 +766,11 @@ function restoreSession(ws) {
 let introBack = false;
 // Pontos turísticos com foto (assets/fotos/). O jogo não é mais de mundo aberto: depois do personagem a pessoa escolhe um lugar
 // e visita só ele. Os que ainda não foram construídos aparecem bloqueados ("em breve").
+// Todos os cards mostram a foto real do lugar (assets/fotos/<id>.jpg). As capturas do jogo (<id>-jogo.png) continuam na
+// pasta; para voltar a usar uma, é só pôr img: '<id>-jogo.png' no lugar.
 const SPOTS = [
-  { id: 'matriz', open: true, img: 'matriz-jogo.png' },   // lugar pronto: mostra a cena do jogo no lugar da foto
-  { id: 'ikeda', open: true, img: 'ikeda-jogo.png' }, { id: 'memorial', open: true, img: 'memorial-jogo.png' }, { id: 'tenrikyo', open: true, img: 'tenrikyo-jogo.png' }, { id: 'budista' }, { id: 'suculentas' },
+  { id: 'matriz', open: true }, { id: 'ikeda', open: true }, { id: 'memorial', open: true }, { id: 'tenrikyo', open: true },
+  { id: 'budista' }, { id: 'suculentas' },
 ];
 let spotFresh = false;
 function showSpots(fresh) {
