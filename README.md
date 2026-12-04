@@ -61,7 +61,30 @@ window.AventurasAssai.setRankingProvider({
 // Callbacks opcionais
 window.AventurasAssai.onGameEnd = (result) => { console.log(result); };
 window.AventurasAssai.onAchievement = (id) => { console.log('Conquista:', id); };
+
+// Pontos do evento: o jogo reporta EVENTOS; o app valida, aplica tetos e deduplica (a fonte da verdade é o app)
+window.AventurasAssai.onPointsEvent = (ev) => { /* { type, id, value, playerId, sessionId, seq, ts, meta } */ };
+window.AventurasAssai.getEventPoints();   // estimativa local dos pontos do evento do jogador atual (só para mostrar)
 ```
+
+Erro (exceção ou Promise rejeitada) em qualquer callback vai só para o console: não derruba o jogo.
+
+### Pontos do evento (`onPointsEvent`)
+
+Há dois números: `score` (HUD e diversão, sem teto) e `eventPoints` (estimativa local do que o app vai validar, com teto diário). O ranking local e o `onGameEnd` carregam os dois (`score` continua sendo o campo de ordenação). Detalhes e anti-fraude em `docs/pontos.md`.
+
+`ev.seq` cresce a cada evento da sessão e `ev.sessionId` é fixo por carregamento da página; `ev.ts` é a hora do aparelho (informativa: use a do servidor). O jogo **sempre** reporta o evento, mesmo que o ponto já tenha sido concedido antes: quem deduplica é o app.
+
+| `type` | `id` | `value` | `meta` | Pontos (estimativa local) |
+|---|---|---|---|---|
+| `place` | id da zona | `null` | `{}` | 100, uma vez por jogador |
+| `quest` | id da missão | recompensa da missão (informativo) | `{ steps, seconds }` | valor da missão, uma vez |
+| `heart` | id da missão | `null` | `{}` | 500, uma vez |
+| `achievement` | id da conquista | `null` | `{}` | 200, uma vez |
+| `stage` | código da fase (`1-1`, `1-2`, `1-3`, `BÔNUS`, `★`) | pontuação da fase (pontos + bônus de tempo) | `{ stars, par, frames, noDamage, secret }` | 1ª vez: 300 + 50 por estrela; depois, só a diferença do recorde, com teto de 300 por dia |
+| `minigame` | `tanabata` | pontos da partida | `{ frames, maxCombo, lives }` | 1 a cada 10 pontos do minigame, teto de 300 por dia |
+
+Observações: `meta.seconds` da missão é tempo real desde que ela começou (`null` em save antigo) e serve só como mínimo plausível; `meta.frames` é a duração em quadros (60 por segundo). O "dia" é o dia civil em America/Sao_Paulo. O contador local fica em `localStorage` (`assai_pts_once`: o que já foi concedido, por jogador; `assai_pts_day`: consumo do teto do dia) e só serve para mostrar "faltam X pontos hoje" no fim do minigame.
 
 ---
 

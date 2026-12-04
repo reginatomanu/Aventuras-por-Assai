@@ -194,6 +194,11 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
   box-shadow: 0 0.2em 0 #7a5800;
 }
 
+/* HUD no minigame (toque): só o botão de pausa, no canto; o resto (vidas, tempo, fase) é da plataforma e o minigame desenha o próprio placar */
+#hud.mini { justify-content: flex-end; }
+#hud.mini > .hud-group:first-child, #hud.mini .hud-goal-item, #hud.mini .hud-group:last-child .hud-item { display: none; }
+#hud.mini .hud-group:last-child { background: none; border: 0; box-shadow: none; padding: 0; margin-left: auto; }
+#hud.mini .hud-btn { min-width: 46px; min-height: 46px; display: flex; align-items: center; justify-content: center; }
 
 /* ---------- Controles touch ---------- */
 .mobile-controls {

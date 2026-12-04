@@ -3,7 +3,7 @@
 Lista viva mantida pela sessão principal entre os ciclos. Marque `[x]` ao resolver.
 
 ## Decisões do usuário / Game Director
-- [ ] Ranking: o que conta como "fim de jogo" (hoje cada morte em fase grava no ranking e dispara `onGameEnd`).
+- [x] Ranking: o que conta como "fim de jogo" -> hoje só a 1ª chegada ao castelo (1-3) dispara `onGameEnd`; não há mais game over por morte e o totem grava o ranking quando o jogador quiser (ver `docs/pontos.md`). Reabrir só se o usuário quiser outro critério.
 - [ ] Corações: limite 5 vs. 11 distribuídos (redistribuir ou subir para 7).
 - [ ] Idioma JA: manter ou remover (regra do projeto é PT/EN/ES).
 - [ ] Citar pioneiros reais (Miyuki Saito, Heiju Akagui) — depende de fonte e da Secretaria.

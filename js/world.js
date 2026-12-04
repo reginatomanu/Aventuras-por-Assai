@@ -291,6 +291,7 @@ const World = (() => {
       if (!isObj(e)) continue;   // entrada inválida: a missão volta a "não iniciada" (autoStartQuests/qAvailable a reavaliam)
       const done = e.done === true;
       s.q[q.id] = { step: done ? q.steps.length : intIn(e.step, 0, q.steps.length - 1, 0), done };
+      if (isNum(e.t0) && e.t0 > 0) s.q[q.id].t0 = e.t0;   // início da missão (ms), para a meta de tempo do evento de pontos
     }
     if (isObj(r.got)) for (const k of Object.keys(r.got)) if (k !== '__proto__' && Array.isArray(r.got[k])) s.got[k] = r.got[k].filter((i) => Number.isInteger(i) && i >= 0 && i < 1000);
     if (isObj(r.ret) && isNum(r.ret.x) && isNum(r.ret.y)) s.ret = { x: r.ret.x, y: r.ret.y };
@@ -448,12 +449,12 @@ const World = (() => {
   function autoStartQuests(quiet) {
     for (const q of QUESTS) {
       if (!qAvailable(q) || (q.steps[0] && q.steps[0].talk)) continue;
-      if (quiet) { S.q[q.id] = { step: 0, done: false }; if (!S.track || !qById(S.track) || (S.q[S.track] && S.q[S.track].done)) S.track = q.id; }
+      if (quiet) { S.q[q.id] = { step: 0, done: false, t0: Date.now() }; if (!S.track || !qById(S.track) || (S.q[S.track] && S.q[S.track].done)) S.track = q.id; }
       else startQuest(q);
     }
   }
   function startQuest(q) {
-    S.q[q.id] = { step: 0, done: false };
+    S.q[q.id] = { step: 0, done: false, t0: Date.now() };
     // Missão secundária não rouba o rastreamento de uma principal em andamento (antes a seta e o HUD sumiam da história
     // ao aceitar um favor); o jogador pode rastreá-la pelo quadro de missões.
     const tr = S.track && qById(S.track), trActive = !!(tr && tr.main && !(S.q[tr.id] && S.q[tr.id].done));
@@ -512,6 +513,8 @@ const World = (() => {
     const rw = q.reward || {};
     for (let i = 0; i < (rw.hearts || 0); i++) heart(q.id);
     if (rw.score) { score += rw.score; popW(pl.x, pl.y - 40, '+' + rw.score); }
+    // Evento de pontos: a missão inteira (não cada item coletado). t0 = quando começou (tempo real; só serve como mínimo plausível)
+    reportPoints('quest', q.id, rw.score || 0, { steps: q.steps.length, seconds: st.t0 ? Math.max(0, Math.round((Date.now() - st.t0) / 1000)) : null });
     Audio8.sfx.achievement();
     toast(`${lucideSvg('heart')} <b>${t('w_q_done')}</b> ${q.title}`);
     if (S.track === q.id) S.track = nextMainId();
@@ -652,6 +655,7 @@ const World = (() => {
   function heart(id) {
     S.hearts = Math.min(5, (S.hearts || 0) + 1);
     score += 500;
+    reportPoints('heart', id);
     Audio8.sfx.achievement();
     toast(`${lucideSvg('heart')} <b>${t('w_heart_got')}</b> ${S.hearts}/5`);
     burstW(pl.x, pl.y - 30, 18, ['#e11d48', '#fecdd3', '#ffffff']);
@@ -966,6 +970,10 @@ const World = (() => {
         break;
       case 'bus': busMenu(o.stop); break;
       case 'portal': {
+        if (o.mini) {
+          say([t('w_mini_' + o.mini)], { speaker: t('mg_' + o.mini.slice(0, 4) + '_title'), portrait: '', choices: [[t('w_portal_go'), () => enterMini(o.mini)], [t('w_portal_no'), null]] });
+          break;
+        }
         const key = 'stage' + o.stage;
         const best = S.stages[o.stage] ? ` (${S.stages[o.stage]}★)` : '';
         say([t('w_portal', { name: t(key) }) + best], { speaker: `${t('stage_word')} ${STAGES[o.stage].code}`, portrait: '', choices: [[t('w_portal_go'), () => enterStage(o.stage)], [t('w_portal_no'), null]] });
@@ -1046,6 +1054,26 @@ const World = (() => {
       showBanner();
       fade = 0; fadeTarget = 0;
       Curtain.reveal();   // a fase aparece "dissolvendo" em pixels, em vez de surgir de repente
+    }, null, true);
+  }
+
+  // Minigame (js/minigame-tanabata.js): mesma transição da fase; sai dele direto para a cena, no mesmo ponto
+  function enterMini(id) {
+    save();
+    S.ret = { x: pl.x, y: pl.y };
+    fadeTo(() => {
+      closeAllModals();
+      $('world-hud').classList.add('hidden');
+      viewing = false;
+      state = 'playing';
+      // Os botões de toque precisam estar na tela (e dimensionados) ANTES do start: o minigame mede o topo deles para pôr o chão.
+      // Depois do start de novo, para o #hud pegar a classe .mini (Minigame.active só vale a partir dele).
+      updateMobileControls();
+      Minigame.start(id, () => { Minigame.stop(); returnFromStage(); });   // volta direta: o fade só anda com a cena ativa
+      consumeKeys('Space'); jumpHeld = true;
+      updateMobileControls();
+      fade = 0; fadeTarget = 0;
+      Curtain.reveal();
     }, null, true);
   }
 
@@ -1314,6 +1342,7 @@ const World = (() => {
     if (!S.found[z.id] && z.id !== 'rural' && z.id !== 'centro') {
       S.found[z.id] = 1;
       score += 100;
+      reportPoints('place', z.id);
       if (bannerTimer) clearTimeout(bannerTimer);
       $('stage-banner-sub').textContent = t('w_new_place') + ' +100';
       $('stage-banner-title').textContent = z.name;

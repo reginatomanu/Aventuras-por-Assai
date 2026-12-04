@@ -42,6 +42,8 @@ let bestStars = loadJSON('assai_stars', {});
 //   AventurasAssai.setRankingProvider({ submit(entry): Promise, fetchTop(n): Promise<entry[]> })
 //   AventurasAssai.onGameEnd = (resultado) => {...}
 //   AventurasAssai.onAchievement = (id) => {...}
+//   AventurasAssai.onPointsEvent = (ev) => {...}   // ev = { type, id, value, playerId, sessionId, seq, ts, meta } (docs/pontos.md)
+//   AventurasAssai.getEventPoints()                // estimativa local dos pontos do evento do jogador atual
 let hostPlayer = null;
 // Ranking local: o que estiver no localStorage pode ter sido editado/corrompido; só entra o que é objeto, o resto recomeça do vazio
 function readLocalRanking() {
@@ -63,7 +65,9 @@ window.AventurasAssai = {
   setRankingProvider(p) { rankingProvider = p || localRanking; },
   onGameEnd: null,
   onAchievement: null,
+  onPointsEvent: null,
   getAchievements: () => ({ ...achievements }),
+  getEventPoints: () => getEventPoints(),
 };
 // Erros que o jogo engole de propósito (hospedeiro, ranking, quadro do loop) vão para o console no máximo 1 vez por segundo
 // por origem+mensagem, para um erro que se repete a cada quadro não inundar o console.
@@ -83,6 +87,95 @@ function callHost(what, method, ...args) {
     const r = host[method](...args);
     if (r && typeof r.then === 'function') r.then(undefined, (e) => reportError('host ' + what, e));
   } catch (e) { reportError('host ' + what, e); }
+}
+
+// ================= Pontos do evento (docs/pontos.md) =================
+// `score` é do HUD e da diversão; `eventPoints` é a ESTIMATIVA LOCAL do que o app do evento vai validar (a fonte da verdade é o app).
+// O jogo reporta EVENTOS (reportPoints -> AventurasAssai.onPointsEvent) e guarda, só para mostrar ao jogador, o que já foi
+// concedido: pontos únicos (uma vez por jogador) em assai_pts_once e o consumo do teto diário em assai_pts_day.
+const PTS_ONCE_KEY = 'assai_pts_once', PTS_DAY_KEY = 'assai_pts_day';
+const EVENT_DAILY_CAP = 300;                                   // por atividade repetível (minigame, fase já concluída), por dia
+const EVENT_ONCE = { place: 100, heart: 500, achievement: 200 };   // quest vale o que a missão informa; stage: 300 + 50 por estrela
+const EVENT_MINI_RATE = 10;                                    // 1 ponto do evento a cada 10 do minigame
+const pointsSession = (() => {
+  try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) { /* sem crypto */ }
+  return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+})();
+let pointsSeq = 0;
+// Mapa { chave: inteiro >= 0 } sem protótipo: o localStorage pode trazer qualquer coisa (editado, truncado), e chave '__proto__' não pode poluir nada
+function cleanPtsMap(v) {
+  const out = Object.create(null);
+  if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+    let n = 0;
+    for (const k of Object.keys(v)) {
+      if (k === '__proto__' || ++n > 5000) continue;
+      const x = v[k];
+      if (typeof x === 'number' && isFinite(x) && x >= 0) out[k] = Math.min(1e9, Math.floor(x));
+    }
+  }
+  return out;
+}
+// "Dia" do evento = dia civil em America/Sao_Paulo (Assaí), não o do aparelho. Intl pode faltar: o Brasil está sem horário de verão (UTC-3).
+let eventDayFmt = null;
+function eventDay(now = Date.now()) {
+  try {
+    if (!eventDayFmt) eventDayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' });
+    const s = eventDayFmt.format(now);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  } catch (e) { /* cai no cálculo manual */ }
+  return new Date(now - 3 * 3600e3).toISOString().slice(0, 10);
+}
+const playerKey = () => (hostPlayer && hostPlayer.id != null ? String(hostPlayer.id) : 'local');
+// Relê do storage a cada uso (eventos são raros): outra aba ou o app podem ter mexido, e o JSON corrompido vira vazio
+function readPointsStore() {
+  const o = loadJSON(PTS_ONCE_KEY, null), d = loadJSON(PTS_DAY_KEY, null), today = eventDay();
+  const od = o && typeof o === 'object' ? o : {};
+  return {
+    once: { done: cleanPtsMap(od.done), rec: cleanPtsMap(od.rec), total: cleanPtsMap(od.total) },   // done: pontos concedidos por (jogador|tipo:id); rec: recorde de fase; total: por jogador
+    day: { day: today, used: d && typeof d === 'object' && d.day === today ? cleanPtsMap(d.used) : cleanPtsMap(null) },   // dia de outro dia = contador zerado
+  };
+}
+function getEventPoints() { return readPointsStore().once.total[playerKey() + '|T'] || 0; }
+
+// Reporta um evento de pontos ao app e devolve a estimativa local { gained, left, total }: gained = pontos do evento somados AGORA
+// (0 se o ponto único já tinha sido concedido ou o teto do dia acabou), left = o que falta do teto do dia (null nos pontos únicos).
+// O evento vai sempre ao app (ele deduplica); localmente só soma na primeira vez.
+//   place/heart/achievement: id da zona/missão/conquista.  quest: id; value = recompensa da missão.
+//   stage: id = código da fase; value = pontuação da fase (recorde); meta.stars.   minigame: value = pontos da partida.
+function reportPoints(type, id, value, meta) {
+  id = String(id);
+  const pid = playerKey();
+  const num = typeof value === 'number' && isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+  const { once, day } = readPointsStore();
+  const k = pid + '|' + type + ':' + id;
+  let want = 0, repeat = false, dirty = false;
+  if (type === 'minigame') { want = Math.floor(num / EVENT_MINI_RATE); repeat = true; }
+  else if (type === 'stage') {
+    const stars = meta && typeof meta.stars === 'number' ? Math.max(1, Math.min(3, Math.floor(meta.stars))) : 1;
+    if (!(k in once.done)) { want = 300 + 50 * stars; once.done[k] = want; once.rec[k] = num; dirty = true; }   // 1ª vez: valor fixo (já conta o 1º recorde)
+    else { want = Math.max(0, num - (once.rec[k] || 0)); repeat = true; }                                      // de novo: só a diferença do recorde
+  } else if (!(k in once.done)) {
+    want = type === 'quest' ? num : (EVENT_ONCE[type] || 0);
+    once.done[k] = want; dirty = true;
+  }
+  let gained = want, left = null;
+  if (repeat) {
+    const rk = pid + '|' + type, used = day.used[rk] || 0, room = Math.max(0, EVENT_DAILY_CAP - used);
+    gained = Math.min(want, room);
+    left = room - gained;
+    if (gained > 0) {
+      day.used[rk] = used + gained;
+      if (type === 'stage') once.rec[k] = (once.rec[k] || 0) + gained;   // o que passou do teto continua valendo para outro dia
+      dirty = true;
+    }
+  }
+  if (gained > 0) once.total[pid + '|T'] = (once.total[pid + '|T'] || 0) + gained;
+  if (dirty || gained > 0) { saveJSON(PTS_ONCE_KEY, once); if (repeat) saveJSON(PTS_DAY_KEY, day); }
+  callHost('onPointsEvent', 'onPointsEvent', {
+    type, id, value: typeof value === 'number' && isFinite(value) ? value : null,
+    playerId: hostPlayer ? hostPlayer.id : null, sessionId: pointsSession, seq: ++pointsSeq, ts: Date.now(), meta: { ...(meta || {}) },
+  });
+  return { gained, left, total: once.total[pid + '|T'] || 0 };
 }
 
 // ================= Fases =================
@@ -400,6 +493,15 @@ function updateMobileControls() {
   $('world-controls').classList.toggle('hidden', !showW);
   if (flip) releaseAllInputs();   // controle que aparece/some não pode deixar direção ou botão preso
   if (show || showW) updateTouchControlSize();
+  syncMiniHud(touchOn);
+}
+// Minigame da cena (js/minigame-tanabata.js): no toque só o botão de pausa do #hud aparece (classe .mini esconde o resto do HUD da fase);
+// sem toque o teclado já pausa (P/Esc) e o #hud segue escondido. Fora do minigame só tira a classe: o #hud da fase não é mexido aqui.
+function syncMiniHud(touchOn) {
+  const hud = $('hud');
+  const mini = typeof Minigame !== 'undefined' && Minigame.active;
+  hud.classList.toggle('mini', mini);
+  if (mini) hud.classList.toggle('hidden', !(touchOn && (state === 'playing' || state === 'paused')));
 }
 
 // ================= Entrada =================
@@ -634,6 +736,7 @@ function unlock(id) {
     Audio8.sfx.achievement();
   }, 350);
   callHost('onAchievement', 'onAchievement', id);
+  reportPoints('achievement', id);
 }
 
 function renderAchievements() {
@@ -678,7 +781,7 @@ async function saveScore() {
   savingScore = true;
   const name = (hostPlayer && hostPlayer.name) || $('player-name').value.trim() || t('player');
   const entry = {
-    playerId: hostPlayer ? hostPlayer.id : null, name, score, stars: totalStars,
+    playerId: hostPlayer ? hostPlayer.id : null, name, score, eventPoints: getEventPoints(), stars: totalStars,
     character: selectedCharacter === 'male' ? 'José' : 'Sakura',
     timeSeconds: Math.round(totalFrames / 60), won: state === 'won', hearts: World.state ? World.state.hearts || 0 : 0, date: new Date().toISOString(),
   };
@@ -745,7 +848,7 @@ function loadStage(id) {
   particles = []; popups = [];
   player = { x: 70, y: GY - 26, w: 14, h: 26, vx: 0, vy: 0, onGround: true, facing: 1, inv: 0, standOn: null, dropTimer: 0, walkDist: 0, stepTick: 0, walkIdx: 0, walkTimer: 0, landTimer: 0, sx: 1, sy: 1, tilt: 0 };
   camX = 0;
-  st = { frames: 0, score: 0, lanterns: 0, enemies: 0, flowers: 0, checkX: 70 };   // checkX: ponto de volta (início ou último torii)
+  st = { frames: 0, score: 0, lanterns: 0, enemies: 0, flowers: 0, checkX: 70, hurt: false };   // checkX: ponto de volta (início ou último torii)
   cfg.maxBase = lanterns.length * (cfg.golden ? 500 : 300) + enemies.length * 400 + flowers.length * 50;
   initPetals();
   Audio8.playMusic(theme.music);
@@ -945,9 +1048,14 @@ function togglePause() {
     $('pause-modal').classList.add('hidden');
     $('settings-modal').classList.add('hidden');
     settingsReturn = null;
-    if (state === 'world') World.music(); else Audio8.playMusic(theme.music);
+    if (state === 'world') World.music();
+    else if (typeof Minigame !== 'undefined' && Minigame.active) Minigame.music();   // minigame da cena: tema próprio, não o da fase de plataforma
+    else Audio8.playMusic(theme.music);
   }
   updateMobileControls();
+  // Retomou o minigame: o tamanho dos botões ou a tela podem ter mudado na pausa (Configurações, giro). Só depois do
+  // updateMobileControls, que é quem mostra/dimensiona os botões que o minigame mede para pôr o chão.
+  if (state === 'playing' && typeof Minigame !== 'undefined' && Minigame.active) Minigame.relayout();
 }
 
 // Retrato num aparelho de toque: o CSS cobre o jogo com o aviso "gire o aparelho" (.rotate-hint, mesma media query), mas o jogo seguia
@@ -968,6 +1076,7 @@ if (portraitMQ) { if (portraitMQ.addEventListener) portraitMQ.addEventListener('
 
 function goToMenu() {
   orientPaused = false;
+  if (typeof Minigame !== 'undefined') Minigame.stop();
   manualCharacterSelection = false;
   World.leave();
   closeAllModals();   // mapa-múndi, quadro de missões, ranking, conquistas e configurações
@@ -997,6 +1106,8 @@ function completeStage(viaSecret) {
   bestStars[stageId] = Math.max(bestStars[stageId] || 0, stars);
   saveJSON('assai_stars', bestStars);
   if (stars === 3) unlock('stars');
+  // Evento de pontos: value = pontuação da fase (pontos + bônus de tempo), que é o "recorde" das próximas vezes; o app confere pelo par/tempo
+  reportPoints('stage', cfg.code, Math.max(0, st.score) + timeBonus, { stars, par: cfg.par, frames: st.frames, noDamage: !st.hurt, secret: !!viaSecret });
   World.stageCleared(stageId, stars);
   nextStageId = stageId === 2 && viaSecret ? 'S' : 'map';
   if (cfg.bonus) { const ws = World.state; if (ws) { ws.bonusPlays = (ws.bonusPlays || 0) + 1; } }
@@ -1067,7 +1178,7 @@ function endGame(won) {
   $('end-screen').classList.remove('hidden');
   if (hostPlayer) saveScore();
   callHost('onGameEnd', 'onGameEnd', {
-    playerId: hostPlayer ? hostPlayer.id : null, score, stars: totalStars, won,
+    playerId: hostPlayer ? hostPlayer.id : null, score, eventPoints: getEventPoints(), stars: totalStars, won,
     character: name, timeSeconds: Math.round(totalFrames / 60), achievements: { ...achievements }, secretFound,
   });
 }
@@ -1111,7 +1222,7 @@ function hitLantern(l) {
 
 function hurt(e) {
   lives--;
-  tookDamage = true;
+  tookDamage = true; st.hurt = true;   // tookDamage é da sessão inteira; st.hurt é só desta fase (meta do evento "sem dano")
   addScore(-EASY.hurtPenalty, player.x + 6, player.y - 4);
   Audio8.sfx.hurt();
   player.inv = EASY.invFrames;
@@ -1169,6 +1280,7 @@ function update() {
   for (let i = popups.length - 1; i >= 0; i--) { popups[i].y -= 0.4; if (--popups[i].life <= 0) popups.splice(i, 1); }
   if (World.isViewing()) { if (World.isActive()) World.update(); return; }
   if (state !== 'playing') return;
+  if (Minigame.active) { Minigame.update(); return; }   // minigame da cena (js/minigame-tanabata.js) no lugar da fase
 
   st.frames++;
   totalFrames++;
@@ -1885,6 +1997,7 @@ function draw() {
   ctx.scale(4, 4);
   ctx.imageSmoothingEnabled = false;
   if (state === 'menu' || state === 'spots') drawMenu();   // a tela de lugares cobre o menu, que segue desenhado por baixo
+  else if (typeof Minigame !== 'undefined' && Minigame.active) Minigame.draw(ctx);
   else if (World.isViewing() || World.pending()) World.draw();
   else drawWorld();
   pixelCurtain(ctx, Curtain.a);   // cortina de pixels das trocas de tela (0 = nada)

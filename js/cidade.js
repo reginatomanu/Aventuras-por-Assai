@@ -58,6 +58,7 @@ function buildMatriz(m) {
 
   WORLD_SPOTS.praca = [cx, by1 - 2];
   WORLD_SPOTS.start = [cx, by1 - 1];   // no pé da rampa, olhando a igreja
+  addMinigame(m, 1);
 }
 
 // Parque Ikeda (fotos em Recursos/): o lago no meio com o grande torii vermelho dentro d'água e os chafarizes, a passarela
@@ -120,6 +121,8 @@ function buildIkeda(m) {
   m.zone('ikeda', 'Parque Ikeda', 0, 0, W - 1, H - 1, { short: 'PARQUE IKEDA' });
   WORLD_SPOTS.praca = [W / 2, 27];
   WORLD_SPOTS.start = [W / 2, 32];   // na entrada, olhando o lago
+  addMinigame(m, 2);
+  addMinigame(m, null, 'tanabata');
 }
 
 // Memorial da Imigração Japonesa — "Castelo Japonês" (fotos de referência enviadas; assets/fotos/memorial.jpg), visto de
@@ -181,6 +184,7 @@ function buildMemorial(m) {
   m.zone('memorial', 'Memorial da Imigração Japonesa', 0, 0, W - 1, H - 1, { short: 'MEMORIAL' });
   WORLD_SPOTS.praca = [W / 2 - 4, 30];
   WORLD_SPOTS.start = [W / 2 - 4, 33];   // no portão vermelho, olhando o torii e o castelo
+  addMinigame(m, 3);
 }
 
 // Igreja Tenrikyo Três Barras (fotos enviadas: frente, laterais, pórtico, jardim; assets/fotos/tenrikyo.jpg), vista de frente,
@@ -230,6 +234,22 @@ function buildTenrikyo(m) {
   m.zone('tenrikyo', 'Igreja Tenrikyo Três Barras', 0, 0, W - 1, H - 1, { short: 'TENRIKYO' });
   WORLD_SPOTS.praca = [W / 2, 20];
   WORLD_SPOTS.start = [W / 2, 23];   // no caminho de cascalho, olhando o templo
+  addMinigame(m, 'B');
+}
+
+// Minigame da cena: um portal ao lado de onde o jogador chega abre a fase de plataforma (STAGES em game.js).
+// Procura o primeiro tile livre perto do início, para não cair em árvore, poste ou água.
+function addMinigame(m, stage, mini) {
+  const [sx, sy] = WORLD_SPOTS.start;
+  if (!WORLD_SPOTS.portals || WORLD_SPOTS.portalsScene !== CUR_SCENE) { WORLD_SPOTS.portals = new Set(); WORLD_SPOTS.portalsScene = CUR_SCENE; }
+  const tx0 = Math.floor(sx), ty0 = Math.floor(sy);
+  for (const [dx, dy] of [[3, -1], [-3, -1], [4, 0], [-4, 0], [3, -2], [-3, -2], [5, -1], [-5, -1]]) {
+    const t = m.get(tx0 + dx, ty0 + dy);
+    if (t === undefined || WT_SOLID.has(t) || isWaterT(t) || WORLD_SPOTS.portals.has(dx + ',' + dy)) continue;
+    WORLD_SPOTS.portals.add(dx + ',' + dy);
+    m.obj('portal', tx0 + dx, ty0 + dy, mini ? { mini, label: 'TANABATA' } : { stage, label: STAGES[stage].code });
+    return;
+  }
 }
 
 // Sem moradores, ônibus, lixo, capítulos, placas nem falas por enquanto.
