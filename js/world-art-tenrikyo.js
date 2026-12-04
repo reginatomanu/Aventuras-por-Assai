@@ -241,10 +241,20 @@
       const x = o.x, y = o.y, w = o.w, n = env.night;
       wr(g, 'rgba(15,30,15,0.28)', x - 2, y - 2, w + 6, 4);
       wr(g, '#f4f2ec', x, y - 30, w, 30); wr(g, '#ddd9cf', x, y - 4, w, 4); wr(g, '#ddd9cf', x + w - 3, y - 30, 3, 30);
-      for (let wx = x + 8; wx < x + w - 14; wx += 26) {
-        wr(g, C.frame, wx, y - 22, 12, 10); wr(g, n ? '#ffd877' : '#5f7a8f', wx + 1, y - 21, 10, 8); wr(g, C.frameL, wx + 6, y - 21, 1, 8);
+      // porta perto da ponta direita; as janelas se espalham por igual no trecho de parede antes dela (nunca por baixo)
+      const dx = x + w - 22;
+      wr(g, '#e2ded4', dx - 1, y - 25, 12, 21); wr(g, C.frame, dx, y - 24, 10, 20); wr(g, C.frameL, dx + 1, y - 23, 8, 19);
+      wr(g, C.frame, dx + 4, y - 23, 1, 19); wr(g, '#d4af37', dx + 7, y - 14, 1, 2); wr(g, '#c9c3b6', dx - 2, y - 4, 14, 1);
+      const ww = 14, wh = 11, span = dx - 6 - (x + 6), nW = Math.max(1, Math.floor((span + 8) / (ww + 8)));
+      const gap = (span - nW * ww) / (nW + 1);
+      for (let i = 0; i < nW; i++) {
+        const wx = Math.round(x + 6 + gap + i * (ww + gap)), wy = y - 23;
+        wr(g, '#ffffff', wx - 1, wy - 1, ww + 2, wh + 2);                        // moldura branca
+        wr(g, C.frame, wx, wy, ww, wh); wr(g, n ? '#ffd877' : '#5f7a8f', wx + 1, wy + 1, ww - 2, wh - 2);
+        wr(g, n ? '#fff0b8' : '#8fa6b8', wx + 1, wy + 1, 3, 3);               // reflexo
+        wr(g, C.frameL, wx + (ww >> 1), wy + 1, 1, wh - 2); wr(g, C.frameL, wx + 1, wy + 5, ww - 2, 1);   // cruz do caixilho
+        wr(g, '#d6d1c5', wx - 2, wy + wh + 1, ww + 4, 2);                        // peitoril
       }
-      const dx = x + w - 22; wr(g, C.frame, dx, y - 24, 10, 20); wr(g, C.frameL, dx + 1, y - 23, 8, 19);
       const top = y - 52, h = 24;
       for (let i = 0; i < h; i++) {
         const inset = Math.round((h - 1 - i) * 0.9);
