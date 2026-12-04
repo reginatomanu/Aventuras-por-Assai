@@ -319,6 +319,7 @@ const World = (() => {
     MW = WORLD_MW = SCENES[id].w; MH = WORLD_MH = SCENES[id].h;
     built = false;
     objects.length = 0; decals.length = 0; zones.length = 0; buildings.length = 0;
+    solidGrid = null;   // as caixas de colisão são da cena nova: sem isso, continuavam valendo as da cena anterior
     for (const c of chunks.values()) c.width = c.height = 0;
     chunks.clear();
     miniCanvas = null;

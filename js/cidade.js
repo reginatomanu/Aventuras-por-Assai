@@ -12,6 +12,7 @@ const SCENES = {
   matriz: { w: 34, h: 27, build: buildMatriz },
   ikeda: { w: 44, h: 34, build: buildIkeda },
   memorial: { w: 40, h: 37, build: buildMemorial },
+  tenrikyo: { w: 38, h: 28, build: buildTenrikyo },
 };
 let CUR_SCENE = 'matriz';
 let WORLD_MW = SCENES.matriz.w;
@@ -21,6 +22,7 @@ const WORLD_SPOTS = {};
 let PRACA_MATRIZ = null;   // forma do chão da praça (lida pelo desenho em world-art-praca.js)
 let IKEDA = null;          // forma do lago do Parque Ikeda (lida por world-art-ikeda.js)
 let MEMORIAL = null;       // geometria do Memorial da Imigração Japonesa (lida por world-art-memorial.js)
+let TENRIKYO = null;       // geometria da Igreja Tenrikyo Três Barras (lida por world-art-tenrikyo.js)
 
 function buildAssaiMap(m) { SCENES[CUR_SCENE].build(m); }
 
@@ -170,6 +172,54 @@ function buildMemorial(m) {
   m.zone('memorial', 'Memorial da Imigração Japonesa', 0, 0, W - 1, H - 1, { short: 'MEMORIAL' });
   WORLD_SPOTS.praca = [W / 2 - 4, 30];
   WORLD_SPOTS.start = [W / 2 - 4, 33];   // no portão vermelho, olhando o torii e o castelo
+}
+
+// Igreja Tenrikyo Três Barras (fotos enviadas: frente, laterais, pórtico, jardim; assets/fotos/tenrikyo.jpg), vista de frente,
+// do sul: o templo de paredes creme, cobertura de concreto cinza e telhados de barro, com a escadaria vermelha; as duas
+// lanternas de pedra e as cicas na escada, o cascalho claro na frente e canteiros de arbustos; a casa de telha, palmeiras e o
+// ipê-rosa com cicas à esquerda; o torii de pedra no gramado à direita; o gramado da frente com o caminho de cascalho até a
+// estrada embaixo e a mata no fundo (barreira). Desenho em world-art-tenrikyo.js.
+function buildTenrikyo(m) {
+  const T = WT, W = WORLD_MW, H = WORLD_MH, cx = (W / 2) * TILE;   // 304
+  TENRIKYO = {
+    cx, footY: 292,
+    grav: [cx - 132, 286, 264, 40],       // cascalho claro na frente da escada
+    drive: [cx - 32, 326, 64, 90],        // caminho de cascalho descendo até a estrada
+    beds: [[cx - 136, 296, 50, 14], [cx + 86, 296, 50, 14]],   // canteiros de arbustos na frente das paredes
+    roadY: 416,
+  };
+  const K = TENRIKYO, inR = (x, y, r) => x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3];
+  for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
+    const px = tx * TILE + 8, py = ty * TILE + 8;
+    let t = T.GRASS;
+    if (py >= K.roadY) t = T.ROAD;
+    else if (inR(px, py, K.grav) || inR(px, py, K.drive)) t = T.PLAZA;
+    m.set(tx, ty, t);
+  }
+  m.decal(0, 0, W - 1, K.roadY / TILE - 1, 'tenrikyo_chao');
+  m.obj('igreja_tenrikyo', 0, 0, { x: cx, y: K.footY });
+  // duas lanternas de pedra altas e cicas dos lados da escada
+  for (const s of [-1, 1]) { m.obj('toro', 0, 0, { x: cx + s * 60, y: 306 }); m.obj('cica', 0, 0, { x: cx + s * 76, y: 304 }); }
+  // arbustos redondos nos canteiros da frente das paredes
+  for (const dx of [-128, -112, -96, 96, 112, 128]) m.obj('bush', 0, 0, { x: cx + dx, y: 308 + (Math.abs(dx) === 112 ? 2 : 0) });
+  // casa de telha ao lado, palmeiras, pedra grande e o ipê-rosa com cicas
+  m.obj('casa_tenrikyo', 0, 0, { x: 30, y: 236, w: 110 });
+  m.obj('palm', 0, 0, { x: cx - 152, y: 252 }); m.obj('palm', 0, 0, { x: 150, y: 214 });
+  m.obj('pedra_grande', 0, 0, { x: cx - 60, y: 352 });
+  m.obj('ipe_rosa', 0, 0, { x: 56, y: 300 });
+  for (const [x, y] of [[34, 304], [80, 306], [44, 316]]) m.obj('cica', 0, 0, { x, y });
+  // torii de pedra no gramado à direita (foto do jardim) e as árvores de copa larga em volta
+  m.obj('torii_pedra', 0, 0, { x: 528, y: 236 });
+  for (let x = 0; x < W; x += 1) for (const y of [0, 2, 3]) if (hash2(x, y, 81) > 0.25)
+    m.obj('tree', x, y, { x: x * TILE + 2 + Math.floor(hash2(x, y, 82) * 12), y: y * TILE + 10 + Math.floor(hash2(x, y, 83) * 10), type: 'green', dense: true });
+  for (const [x, y] of [[2, 7], [5, 9], [1, 11], [9, 6], [33, 7], [36, 9], [31, 10], [35, 18], [36, 21], [27, 6], [2, 17]]) m.obj('tree', x, y, { type: 'green' });
+  for (const [x, y] of [[29, 13], [24, 9], [12, 8], [14, 22], [24, 23], [7, 23], [31, 22]]) m.obj('bush', x, y);
+  for (const [x, y] of [[4, 24], [34, 24]]) m.obj('tree', x, y, { type: 'green' });
+  // barreira invisível: mata do fundo e as laterais (CLIFF bloqueia sem desenhar; depois das árvores, que não nascem em tile sólido)
+  for (let ty = 0; ty < K.roadY / TILE; ty++) for (let tx = 0; tx < W; tx++) if (ty <= 3 || tx === 0 || tx === W - 1) m.set(tx, ty, T.CLIFF);
+  m.zone('tenrikyo', 'Igreja Tenrikyo Três Barras', 0, 0, W - 1, H - 1, { short: 'TENRIKYO' });
+  WORLD_SPOTS.praca = [W / 2, 20];
+  WORLD_SPOTS.start = [W / 2, 23];   // no caminho de cascalho, olhando o templo
 }
 
 // Sem moradores, ônibus, lixo, capítulos, placas nem falas por enquanto.

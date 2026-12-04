@@ -768,7 +768,7 @@ let introBack = false;
 // e visita só ele. Os que ainda não foram construídos aparecem bloqueados ("em breve").
 const SPOTS = [
   { id: 'matriz', open: true, img: 'matriz-jogo.png' },   // lugar pronto: mostra a cena do jogo no lugar da foto
-  { id: 'ikeda', open: true, img: 'ikeda-jogo.png' }, { id: 'memorial', open: true, img: 'memorial-jogo.png' }, { id: 'tenrikyo' }, { id: 'budista' }, { id: 'suculentas' },
+  { id: 'ikeda', open: true, img: 'ikeda-jogo.png' }, { id: 'memorial', open: true, img: 'memorial-jogo.png' }, { id: 'tenrikyo', open: true, img: 'tenrikyo-jogo.png' }, { id: 'budista' }, { id: 'suculentas' },
 ];
 let spotFresh = false;
 function showSpots(fresh) {
