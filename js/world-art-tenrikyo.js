@@ -56,8 +56,9 @@
 
   // ---------------- o templo ----------------
   const igreja_tenrikyo = {
-    // prédio inteiro sólido, da varanda até o fundo (não se passa por trás do telhado); só a escadaria fica livre
-    box: (o) => [[o.x - 112, o.y - 170, 64, 144], [o.x + 48, o.y - 170, 64, 144], [o.x - 48, o.y - 170, 96, 140]],
+    // prédio inteiro sólido, do chão (base vermelha) até o fundo (não se passa por trás do telhado). Livre só a escadaria
+    // (x ±50 no pé) até a varanda: as laterais descem até o chão, senão dava para cruzar o templo por cima da base
+    box: (o) => [[o.x - 112, o.y - 170, 62, 170], [o.x + 50, o.y - 170, 62, 170], [o.x - 50, o.y - 170, 100, 140]],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night;
       const glass = n ? '#ffd877' : '#3d4148', glassL = n ? '#fff0b8' : '#6f7883';
