@@ -39,9 +39,9 @@ const Audio8 = (() => {
   const vol = (v, def) => (typeof v === 'number' && isFinite(v) ? Math.min(1, Math.max(0, v)) : def);
   function setVolumes(m, s) { musicVol = vol(m, 0.5); sfxVol = vol(s, 0.7); apply(); }
 
-  function note(freq, start, dur, type, vol, dest) {
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
+  function note(freq, start, dur, type, vol, dest, c = ctx) {
+    const o = c.createOscillator();
+    const g = c.createGain();
     o.type = type;
     o.frequency.setValueAtTime(freq, start);
     g.gain.setValueAtTime(0.0001, start);
@@ -74,41 +74,107 @@ const Audio8 = (() => {
     gameover: () => blip([392, 330, 262, 196], 0.16, 0.32, 'triangle', 0.16),
   };
 
-  // Trilhas em escala pentatônica japonesa (yo / in)
+  // ================= Trilha sonora: tema original "Aurora de Assaí" =================
+  // Uma melodia só (8 compassos = 64 passos de colcheia, em ré maior pentatônico com um sol de passagem), composta para o jogo,
+  // e várias versões dela: tela inicial, mapa de dia, entardecer, noite, fase de plataforma e fase secreta. Harmonia: D | Bm | G | A,
+  // D | Bm | G A | D. A frase A sobe como o sol e termina em suspenso (A); a B responde mais aguda e volta para casa em D.
+  // Cada faixa é { bpm, voices: [{ n: 64 notas MIDI (0 = pausa), type, vol, hold }], drums: 'k.h.s.h.' }; hold = quantos passos
+  // de pausa a nota segura depois de tocar. Nada aqui copia música existente.
+  const T_MEL = [
+    74, 0, 78, 0, 81, 0, 78, 76,    // D
+    74, 0, 71, 0, 74, 0, 78, 0,     // Bm
+    83, 0, 81, 0, 79, 0, 78, 79,    // G
+    81, 0, 78, 0, 76, 0, 0, 0,      // A  (suspenso)
+    78, 0, 81, 0, 86, 0, 81, 78,    // D  (resposta, mais aguda)
+    83, 0, 81, 0, 78, 0, 74, 0,     // Bm
+    79, 0, 83, 0, 81, 0, 76, 0,     // G | A
+    74, 0, 76, 0, 74, 0, 0, 0,      // D  (volta para casa)
+  ];
+  const ROOTS = [50, 50, 47, 47, 43, 43, 45, 45, 50, 50, 47, 47, 43, 45, 50, 50];   // raiz do acorde a cada meio compasso (4 passos)
+  const TRIAD = { 50: [0, 4, 7], 47: [0, 3, 7], 43: [0, 4, 7], 45: [0, 4, 7] };      // D, Bm, G, A
+  const shift = (arr, semis) => arr.map((n) => (n ? n + semis : 0));
+  function bassLine(style, semis = 0) {
+    const out = new Array(64).fill(0);
+    ROOTS.forEach((r, k) => {
+      const i = k * 4, b = r + semis;
+      if (style === 'sustain') out[i] = b;
+      else if (style === 'pulse') { out[i] = b; out[i + 2] = k % 2 ? b + 7 : b; }
+      else if (style === 'walk') { out[i] = b; out[i + 1] = b + 7; out[i + 2] = b + 12; out[i + 3] = b + 7; }
+    });
+    return out;
+  }
+  function arpLine(semis = 0, oct = 12, every = 1) {      // acorde em arpejo (colcheias); every = 2 deixa só um passo sim, um não
+    const out = new Array(64).fill(0), seq = [0, 1, 2, 1];
+    ROOTS.forEach((r, k) => { for (let j = 0; j < 4; j++) if ((k * 4 + j) % every === 0) out[k * 4 + j] = r + semis + oct + TRIAD[r][seq[j]]; });
+    return out;
+  }
+  const bell = (arr, semis = 12) => arr.map((n, i) => (n && i % 8 === 0 ? n + semis : 0));   // sininho nas cabeças de compasso
+
   const TRACKS = {
-    title: {
-      bpm: 92, lead: 'triangle',
-      melody: [74, 0, 76, 0, 79, 0, 76, 74, 71, 0, 74, 0, 76, 0, 0, 0, 79, 0, 81, 0, 83, 0, 81, 79, 76, 0, 74, 0, 76, 0, 0, 0],
-      bass: [50, 0, 0, 0, 57, 0, 0, 0, 55, 0, 0, 0, 57, 0, 0, 0, 52, 0, 0, 0, 59, 0, 0, 0, 57, 0, 0, 0, 50, 0, 0, 0],
-    },
-    day: {
-      bpm: 138, lead: 'square',
-      melody: [74, 76, 79, 81, 79, 76, 74, 0, 76, 79, 81, 83, 81, 0, 79, 0, 86, 0, 83, 81, 79, 0, 76, 0, 74, 76, 79, 76, 74, 0, 0, 0],
-      bass: [50, 0, 57, 0, 50, 0, 57, 0, 55, 0, 62, 0, 55, 0, 62, 0, 52, 0, 59, 0, 52, 0, 59, 0, 57, 0, 64, 0, 50, 0, 57, 0],
-    },
-    sunset: {
-      bpm: 118, lead: 'square',
-      melody: [79, 0, 81, 0, 83, 86, 83, 81, 79, 0, 76, 0, 74, 0, 76, 0, 79, 81, 83, 0, 86, 0, 88, 86, 83, 0, 81, 0, 79, 0, 0, 0],
-      bass: [43, 0, 50, 0, 43, 0, 50, 0, 40, 0, 47, 0, 40, 0, 47, 0, 45, 0, 52, 0, 45, 0, 52, 0, 38, 0, 45, 0, 43, 0, 50, 0],
-    },
-    night: {
-      bpm: 104, lead: 'triangle',
-      melody: [76, 0, 77, 0, 81, 0, 83, 0, 84, 0, 83, 81, 77, 0, 76, 0, 72, 0, 76, 0, 77, 0, 81, 0, 77, 0, 76, 0, 0, 0, 0, 0],
-      bass: [52, 0, 0, 0, 53, 0, 0, 0, 57, 0, 0, 0, 53, 0, 0, 0, 48, 0, 0, 0, 52, 0, 0, 0, 53, 0, 0, 0, 52, 0, 0, 0],
-    },
-    secret: {
-      bpm: 150, lead: 'square',
-      melody: [84, 88, 91, 88, 84, 88, 91, 96, 93, 91, 88, 91, 93, 0, 0, 0, 84, 86, 88, 91, 93, 91, 88, 86, 84, 0, 79, 0, 84, 0, 0, 0],
-      bass: [48, 0, 55, 0, 48, 0, 55, 0, 53, 0, 60, 0, 53, 0, 60, 0, 45, 0, 52, 0, 45, 0, 52, 0, 43, 0, 50, 0, 48, 0, 55, 0],
-    },
+    // tela inicial: serena, o tema inteiro em triângulo com arpejo suave e sininho
+    title: { bpm: 88, drums: '', voices: [
+      { n: T_MEL, type: 'triangle', vol: 0.075, hold: 2 }, { n: arpLine(0, 12, 2), type: 'sine', vol: 0.035 },
+      { n: bassLine('sustain'), type: 'triangle', vol: 0.15, hold: 3 }, { n: bell(T_MEL), type: 'sine', vol: 0.03, hold: 1 }] },
+    // mapa de dia: o mesmo tema, andamento de passeio, baixo em pulso e um chimbal leve
+    town: { bpm: 100, drums: 'k...h...', drumVol: 0.6, voices: [
+      { n: T_MEL, type: 'triangle', vol: 0.075, hold: 1 }, { n: arpLine(0, 12), type: 'square', vol: 0.025 },
+      { n: bassLine('pulse'), type: 'triangle', vol: 0.15, hold: 1 }] },
+    // fase de dia: mais rápida, melodia em quadrada, baixo caminhando e marcha na caixa
+    day: { bpm: 128, drums: 'k.h.s.h.', voices: [
+      { n: T_MEL, type: 'square', vol: 0.06, hold: 0 }, { n: arpLine(0, 12), type: 'triangle', vol: 0.04 },
+      { n: bassLine('walk'), type: 'triangle', vol: 0.14, hold: 0 }] },
+    // entardecer: o tema uma quarta abaixo, lento e saudoso (as luzes da praça acendendo)
+    sunset: { bpm: 100, drums: 'k...h...', drumVol: 0.45, voices: [
+      { n: shift(T_MEL, -5), type: 'triangle', vol: 0.08, hold: 2 }, { n: arpLine(-5, 12, 2), type: 'square', vol: 0.022 },
+      { n: bassLine('sustain', -5), type: 'triangle', vol: 0.15, hold: 3 }] },
+    // noite: devagar, notas longas, arpejo de seno e sininhos no alto
+    night: { bpm: 80, drums: '', voices: [
+      { n: T_MEL, type: 'triangle', vol: 0.07, hold: 3 }, { n: arpLine(0, 12, 2), type: 'sine', vol: 0.03 },
+      { n: bassLine('sustain'), type: 'triangle', vol: 0.13, hold: 3 }, { n: bell(T_MEL, 24), type: 'sine', vol: 0.025, hold: 1 }] },
+    // fase secreta: tema uma oitava acima, rápido, arpejo agudo e marcha forte
+    secret: { bpm: 148, drums: 'k.hhs.h.', voices: [
+      { n: shift(T_MEL, 12), type: 'square', vol: 0.045, hold: 0 }, { n: arpLine(0, 24), type: 'triangle', vol: 0.035 },
+      { n: bassLine('walk'), type: 'triangle', vol: 0.14, hold: 0 }] },
   };
 
-  // Trilha do mapa aberto (dia na cidade): calma, em escala pentatônica
-  TRACKS.town = {
-    bpm: 96, lead: 'triangle',
-    melody: [74, 0, 76, 79, 0, 81, 79, 0, 76, 0, 74, 0, 71, 0, 74, 0, 76, 0, 79, 81, 0, 83, 81, 0, 79, 0, 76, 0, 74, 0, 0, 0],
-    bass: [50, 0, 0, 0, 57, 0, 0, 0, 55, 0, 0, 0, 52, 0, 0, 0, 50, 0, 0, 0, 57, 0, 0, 0, 55, 0, 0, 0, 50, 0, 0, 0],
-  };
+  // Percussão sintética: bumbo (seno que cai), caixa e chimbal (ruído filtrado)
+  let noiseBuf = null;
+  function noiseFor(c) {
+    if (c !== ctx) { const b = c.createBuffer(1, c.sampleRate * 0.2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
+    if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.2, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    return noiseBuf;
+  }
+  function drum(kind, start, vol, dest, c = ctx) {
+    const g = c.createGain();
+    g.connect(dest);
+    if (kind === 'k') {
+      const o = c.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(150, start); o.frequency.exponentialRampToValueAtTime(45, start + 0.1);
+      g.gain.setValueAtTime(0.0001, start); g.gain.linearRampToValueAtTime(0.2 * vol, start + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, start + 0.13);
+      o.connect(g); o.start(start); o.stop(start + 0.16);
+    } else {
+      const src = c.createBufferSource(), f = c.createBiquadFilter();
+      src.buffer = noiseFor(c);
+      f.type = kind === 's' ? 'bandpass' : 'highpass';
+      f.frequency.value = kind === 's' ? 1800 : 7000;
+      const dur = kind === 's' ? 0.1 : 0.04, peak = (kind === 's' ? 0.07 : 0.035) * vol;
+      g.gain.setValueAtTime(0.0001, start); g.gain.linearRampToValueAtTime(peak, start + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      src.connect(f); f.connect(g); src.start(start); src.stop(start + dur + 0.02);
+    }
+  }
+
+  // Toca o passo i de uma faixa no instante t (usado pelo agendador ao vivo e pela renderização offline)
+  function playStep(tr, i, t, spb, dest, c = ctx) {
+    for (const v of tr.voices) {
+      const m = v.n[i % v.n.length];
+      if (!m) continue;
+      let h = 0;
+      while (h < (v.hold || 0) && !v.n[(i + 1 + h) % v.n.length]) h++;
+      note(midi(m), t, spb * (1 + h) * 0.92, v.type, v.vol, dest, c);
+    }
+    if (tr.drums) { const d = tr.drums[i % tr.drums.length]; if (d && d !== '.') drum(d, t, tr.drumVol || 1, dest, c); }
+  }
 
   function schedule() {
     if (!track || !ctx) return;
@@ -117,14 +183,22 @@ const Audio8 = (() => {
     // uma vez ao voltar. Pula para agora em vez de despejar a rajada.
     if (nextTime < ctx.currentTime) nextTime = ctx.currentTime + 0.05;
     while (nextTime < ctx.currentTime + 0.15) {
-      const i = step % track.melody.length;
-      const m = track.melody[i];
-      if (m) note(midi(m), nextTime, spb * 0.9, track.lead, 0.07, musicGain);
-      const b = track.bass[i % track.bass.length];
-      if (b) note(midi(b), nextTime, spb * 1.8, 'triangle', 0.15, musicGain);
+      playStep(track, step, nextTime, spb, musicGain);
       step++;
       nextTime += spb;
     }
+  }
+
+  // Renderiza uma faixa inteira (loops voltas) num AudioBuffer, sem tocar: serve para conferir/ouvir a trilha fora do jogo
+  async function renderTrack(name, loops = 1, rate = 22050) {
+    const tr = TRACKS[name];
+    if (!tr) return null;
+    const spb = 60 / tr.bpm / 2, steps = 64 * loops, off = new OfflineAudioContext(1, Math.ceil((steps * spb + 1.5) * rate), rate);
+    const g = off.createGain();
+    g.gain.value = 0.9;
+    g.connect(off.destination);
+    for (let i = 0; i < steps; i++) playStep(tr, i, i * spb, spb, g, off);
+    return off.startRendering();
   }
 
   function playMusic(name) {
@@ -154,5 +228,5 @@ const Audio8 = (() => {
     } catch (e) { /* navegador sem suspend/resume: segue como está */ }
   });
 
-  return { ensure, setVolumes, sfx, playMusic, stopMusic };
+  return { ensure, setVolumes, sfx, playMusic, stopMusic, renderTrack, tracks: TRACKS };
 })();
