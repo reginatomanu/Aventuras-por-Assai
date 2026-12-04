@@ -31,7 +31,7 @@
       wr(g, c, x - half, y - h + j, half * 2, 1);
       wr(g, gray ? '#57544e' : '#5a4a3b', x + half - 2, y - h + j, 2, 1);
     }
-    wr(g, 'rgba(30,20,10,0.3)', x - w / 2, y, w, 2);
+    softShadow(g, x - w / 2, y, w, 2);
   }
   function rail(g, x0, y0, x1, y1) {           // corrimão vermelho: tubo e postes
     const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
@@ -59,6 +59,7 @@
     const paved = (x, y) => inR(x, y, M.ramp) || inR(x, y, M.back);
     // grama: um tom só com pintas leves e tufos; nada de manchas em bloco
     wr(g, C.grass, qx0, qy0, qx1 - qx0, qy1 - qy0);
+    const deco = new Uint8Array((qx1 - qx0) * (qy1 - qy0));   // grama livre onde cabem tufos e florzinhas
     for (let y = qy0; y < qy1; y++) for (let x = qx0; x < qx1; x++) {
       const h = hash2(x, y, 5);
       let c = null;
@@ -72,9 +73,12 @@
       } else {
         if (h > 0.992) c = C.grassL; else if (h < 0.008) c = C.grassD;
         else if (h > 0.9 && hash2(x, y + 1, 5) > 0.9 && hash2(x - 1, y, 5) < 0.5) c = '#5a9a44';
+        else { const t = grassTone(x, y, C.grass); if (t !== C.grass) c = t; }
+        if (y < M.walkY - 4 && !inR(x - 4, y, M.plaza) && !inR(x + 4, y, M.plaza) && !inR(x, y + 4, M.plaza) && !inR(x, y - 4, M.plaza)) deco[(y - qy0) * (qx1 - qx0) + (x - qx0)] = 1;
       }
       if (c) wr(g, c, x, y, 1, 1);
     }
+    for (let y = qy0; y < qy1; y++) for (let x = qx0; x < qx1; x++) if (deco[(y - qy0) * (qx1 - qx0) + (x - qx0)]) grassDeco(g, x, y);
     // tufos de grama espalhados (2 px), que quebram o liso sem virar xadrez
     for (let i = 0; i < 260; i++) {
       const x = Math.floor(hash2(i, 1, 31) * WORLD_MW * TILE), y = Math.floor(hash2(i, 2, 31) * M.walkY);
@@ -172,7 +176,7 @@
       const x = o.x, y = o.y, n = env.night;
       const day = { wall: K.wall, wallS: K.wallS, wallD: K.wallD, eave: K.eave, rafter: K.rafter, latL: K.latL, lat: K.lat, win: K.win };
       if (n) Object.assign(K, { wall: '#f6dc84', wallS: '#e2c164', wallD: '#c9a64c', eave: '#f8e6a4', rafter: '#d9bd6a', latL: '#fbe9a8', lat: '#b39550', win: '#6e521c' });   // fachada banhada de luz dourada (fotos noturnas)
-      wr(g, 'rgba(20,30,20,0.25)', x - 100, y - 4, 200, 6);
+      softShadow(g, x - 100, y - 4, 200, 6);
       // faixa de pedra escura na frente toda, com a porta de madeira dentro dela (fotos 2-4)
       const SB = 18, b0 = y;   // a pedra encosta direto no terraço, sem faixa de grama
       for (let j = 0; j < SB; j++) {
@@ -223,7 +227,7 @@
     box: (o) => [o.x - 8, o.y - 4, 16, 4],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, H = o.h || 150, f = env.frame || 0;
-      wr(g, 'rgba(20,30,20,0.22)', x - 12, y - 2, 24, 3);
+      softShadow(g, x - 12, y - 2, 24, 3);
       for (let j = 0; j < H; j++) {
         const half = Math.round(9 - 6 * (j / H));
         const c = o.red ? (Math.floor(j / 16) % 2 ? '#f4f4f0' : '#d8352b') : (j % 2 ? '#8e959b' : '#a9b0b5');
@@ -247,7 +251,7 @@
     box: (o) => [o.x - 2, o.y - 3, 4, 3],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, H = 150;
-      wr(g, 'rgba(20,30,20,0.22)', x - 4, y - 1, 8, 2);
+      softShadow(g, x - 4, y - 1, 8, 2);
       wr(g, C.red, x - 1, y - H, 2, H); wr(g, C.redL, x - 1, y - H, 1, H);
       for (const hy of [H, H - 14, H - 28]) { wr(g, '#5a5f64', x - 6, y - hy, 12, 1); wr(g, env.night ? '#fff4c8' : '#d9dde0', x - 7, y - hy - 3, 4, 3); wr(g, env.night ? '#fff4c8' : '#d9dde0', x + 3, y - hy - 3, 4, 3); }
     },
@@ -259,7 +263,7 @@
     box: (o) => [o.x, o.y, 0, 0],
     draw: (g, o) => {
       const x = o.x, y = o.y, half = 24;
-      wr(g, 'rgba(20,20,20,0.22)', x - half - 3, y - 1, half * 2 + 6, 3);
+      softShadow(g, x - half - 3, y - 1, half * 2 + 6, 3);
       for (const lx of [x - half, x + half - 4]) { wr(g, C.red, lx, y - 52, 4, 52); wr(g, C.redL, lx, y - 52, 1, 52); wr(g, C.redD, lx + 3, y - 52, 1, 52); }
       wr(g, C.red, x - half - 4, y - 42, half * 2 + 8, 3); wr(g, C.redD, x - half - 4, y - 40, half * 2 + 8, 1);   // nuki
       wr(g, C.red, x - 2, y - 52, 4, 10);
@@ -273,7 +277,7 @@
     box: (o) => [o.x - 4, o.y - 3, 8, 3],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, s = '#8d8a82', sd = '#5f5c56', sl = '#b1aea5';
-      wr(g, 'rgba(20,20,20,0.25)', x - 6, y - 1, 12, 2);
+      softShadow(g, x - 6, y - 1, 12, 2);
       wr(g, s, x - 5, y - 3, 10, 3); wr(g, s, x - 2, y - 11, 4, 8); wr(g, s, x - 5, y - 13, 10, 2);
       wr(g, sd, x - 4, y - 19, 8, 6); wr(g, env.night ? '#ffd877' : '#3a3834', x - 2, y - 18, 4, 4);
       wr(g, s, x - 8, y - 22, 16, 3); wr(g, sl, x - 6, y - 24, 12, 2); wr(g, s, x - 1, y - 27, 2, 3);
@@ -285,7 +289,7 @@
     box: (o) => [o.x, o.y, 0, 0],
     draw: (g, o) => {
       const x = o.x, y = o.y;
-      wr(g, 'rgba(20,30,20,0.25)', x - 12, y - 1, 24, 3);
+      softShadow(g, x - 12, y - 1, 24, 3);
       for (let i = 0; i < 12; i++) {
         const a = Math.PI * (i / 11), L = 12 + (i % 3) * 2;
         for (let k = 1; k <= L; k++) {
@@ -301,7 +305,7 @@
     box: (o) => [o.x, o.y, 0, 0],
     draw: (g, o) => {
       const x = o.x, y = o.y;
-      wr(g, 'rgba(20,30,20,0.25)', x - 8, y - 1, 16, 2);
+      softShadow(g, x - 8, y - 1, 16, 2);
       for (const [dx, h] of [[-7, 6], [-5, 9], [-2, 12], [0, 13], [2, 11], [5, 9], [7, 6]]) {
         for (let k = 0; k < h; k++) wr(g, k > h - 3 ? '#a8c79a' : '#6f9e78', x + Math.round(dx * k / h), y - k, 1, 1);
       }
@@ -331,7 +335,7 @@
       ];
       for (let i = 0; i < 4; i++) {
         const px = o.x + i * 22, py = o.y, h = 62;
-        wr(g, 'rgba(20,20,20,0.2)', px - 1, py - 1, 4, 2);
+        softShadow(g, px - 1, py - 1, 4, 2);
         wr(g, C.red, px, py - h, 2, h); wr(g, '#d9d9d4', px - 1, py - h - 2, 4, 2);
         const wave = Math.round(Math.sin(f * 0.08 + i));
         flags[i](px + 2, py - h + 1 + wave);
@@ -347,7 +351,7 @@
       const x = o.x;
       for (let y = o.y0; y <= o.y; y += 4) { wr(g, C.red, x - 1, y - 18, 2, 18); wr(g, C.redL, x - 1, y - 18, 1, 18); }
       wr(g, C.redD, x - 2, o.y0 - 20, 4, o.y - o.y0 + 2); wr(g, C.red, x - 2, o.y0 - 20, 4, 1);
-      wr(g, C.red, x - 2, o.y0 - 4, 4, o.y - o.y0); wr(g, 'rgba(20,20,20,0.2)', x + 2, o.y0, 3, o.y - o.y0);
+      wr(g, C.red, x - 2, o.y0 - 4, 4, o.y - o.y0); softShadow(g, x + 2, o.y0, 3, o.y - o.y0);
     },
   };
 
@@ -365,7 +369,7 @@
     box: (o) => [o.x, o.y - 4, o.w, 4],
     draw: (g, o) => {
       const y = o.y;
-      wr(g, 'rgba(20,20,20,0.2)', o.x, y - 1, o.w, 2);
+      softShadow(g, o.x, y - 1, o.w, 2);
       wr(g, C.red, o.x - 2, y - 26, 3, 26);
       for (let x = o.x + 2; x < o.x + o.w; x += 4) {
         const h = 20 + Math.round(hash2(x, 1, 9) * 4);
@@ -381,7 +385,7 @@
     box: (o) => [o.x, o.y - o.d, o.w, o.d],
     draw: (g, o) => {
       const x = o.x, y = o.y, w = o.w, d = o.d, wallC = o.c ? '#ece2cf' : '#f0eee8';
-      wr(g, 'rgba(20,20,20,0.25)', x, y - 1, w + 4, 3);
+      softShadow(g, x, y - 1, w + 4, 3);
       wr(g, wallC, x, y - 16, w, 16); wr(g, '#cfc6b4', x, y - 2, w, 2);
       for (let i = 10; i < w - 8; i += 22) { wr(g, '#5f7a8f', i + x, y - 12, 8, 6); wr(g, '#ffffff', i + x, y - 13, 8, 1); }
       const top = y - 16 - d + 18;

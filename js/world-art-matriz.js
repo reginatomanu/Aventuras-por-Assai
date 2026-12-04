@@ -59,14 +59,16 @@
   }
 
   const matriz = {
-    init: (o) => { o.x = o.tx * TILE; },   // centro na divisa entre dois tiles: a quadra tem largura par
+    init: (o) => { o.x = o.tx * TILE; },
+    // na escadaria (pisável) o jogador fica na frente: sem isso a igreja, ordenada pelo pé da escada, cobria quem sobe
+    sortY: (o, px, py) => (Math.abs(px - o.x) < 56 && py > o.y - 40 && py <= o.y + 2 ? py - 1 : o.y),   // centro na divisa entre dois tiles: a quadra tem largura par
     // pisável só a escadaria: a caixa cobre o corpo da igreja (do fundo até o topo dos degraus)
     box: (o) => o.top ? [o.x - 56, o.top, 112, o.y - 24 - o.top] : [o.x - 56, o.y - 142, 112, 118],   // sem o.top: até o fundo da nave desenhada
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night;
       const base = y - 24;                       // linha de chão da fachada (topo da escadaria)
       // sombra no chão
-      wr(g, 'rgba(20,30,20,0.22)', x - 58, base - 2, 118, 6);
+      softShadow(g, x - 58, base - 2, 118, 6);
       // ---- nave ao fundo: telhado de barro em duas águas visto de cima
       // o.top (px): fundo da nave na planta real; o telhado vai até lá (visto de cima, um pouco acima por causa da altura)
       const rTop = o.top ? Math.min(base - 118, o.top - 30) : base - 118, rH = base - 70 - rTop;
@@ -118,15 +120,18 @@
       }
       for (const mx of [x - 56, x + 50]) { wr(g, C.wallS, mx, base, 6, 22); wr(g, C.trim, mx, base - 1, 6, 2); }
     },
-    lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 70, r: 60 }, { x: o.x - 37, y: o.y - 130, r: 18 }, { x: o.x + 37, y: o.y - 130, r: 18 }] : [],
+    // brilho da nave + as três janelas altas da fachada (centros em x-13, x, x+13; y = base - 56) + as das duas torres
+    lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 70, r: 60 }, { x: o.x - 37, y: o.y - 130, r: 18 }, { x: o.x + 37, y: o.y - 130, r: 18 },
+      { x: o.x - 13, y: o.y - 80, r: 14 }, { x: o.x, y: o.y - 80, r: 14 }, { x: o.x + 13, y: o.y - 80, r: 14 }] : [],
   };
 
   // Palmeira imperial: tronco cinza-claro alto e reto, coroa verde na ponta, folhas longas arqueadas
   const palmeira = {
     box: (o) => [o.x - 3, o.y - 4, 6, 4],
-    draw: (g, o) => {
+    draw: (g, o, env) => {
       const x = o.x, y = o.y, h = o.h || 64;
-      wr(g, 'rgba(20,40,20,0.22)', x - 7, y - 2, 14, 3);
+      const fr = (env && env.frame) || 0, sway = Math.sin(fr * 0.035 + o.x * 0.07), bob = Math.sin(fr * 0.05 + o.x * 0.11);   // vento leve: as pontas das folhas balançam mais que a base
+      softShadow(g, x - 9, y - 3, 18, 4);
       for (let i = 0; i < h; i++) {
         wr(g, i % 5 === 0 ? '#9a958a' : '#bdb8ab', x - 2, y - i, 4, 1);
         wr(g, '#8a8578', x + 1, y - i, 1, 1);
@@ -136,7 +141,7 @@
       const leaves = [[-20, 6], [-15, -6], [-6, -13], [6, -13], [15, -6], [20, 6], [-11, 12], [11, 12]];
       for (const [fx, fy] of leaves) {
         for (let k = 0; k <= 10; k++) {
-          const px = Math.round(tx + (fx * k) / 10), py = Math.round(ty + (fy * k) / 10 + (k * k) / 9);
+          const kk = k / 10, px = Math.round(tx + (fx * k) / 10 + sway * 2.4 * kk * kk), py = Math.round(ty + (fy * k) / 10 + (k * k) / 9 + bob * 1.1 * kk);
           wr(g, k > 6 ? '#5fae4a' : '#2f7d3a', px - 1, py, 3, 1);
           if (k > 2 && k % 2 === 0) wr(g, '#3f8f3f', px - 1, py + 1, 3, 1);   // folíolos pendentes
         }

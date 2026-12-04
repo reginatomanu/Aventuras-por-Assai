@@ -35,6 +35,7 @@
     if (typeof TENRIKYO === 'undefined' || !TENRIKYO) return;
     const K = TENRIKYO;
     wr(g, C.grass, d.x, d.y, d.w, d.h);
+    grassArea(g, d.x, d.y, d.x + d.w, d.y + d.h, C.grass, true);   // manchas de tom, tufos e florzinhas (o cascalho e os canteiros vêm depois, por cima)
     for (let i = 0; i < 2600; i++) {
       const x = d.x + Math.floor(hash2(i, 1, 41) * d.w), y = d.y + Math.floor(hash2(i, 2, 41) * d.h);
       const h = hash2(i, 3, 41);
@@ -58,6 +59,8 @@
   const igreja_tenrikyo = {
     // prédio inteiro sólido, do chão (base vermelha) até o fundo (não se passa por trás do telhado). Livre só a escadaria
     // (x ±50 no pé) até a varanda: as laterais descem até o chão, senão dava para cruzar o templo por cima da base
+    // na escadaria (pisável) o jogador fica na frente: sem isso o templo, ordenado pelo pé da escada, cobria quem sobe
+    sortY: (o, px, py) => (Math.abs(px - o.x) < 50 && py > o.y - 60 && py <= o.y + 2 ? py - 1 : o.y),
     box: (o) => [[o.x - 112, o.y - 170, 62, 170], [o.x + 50, o.y - 170, 62, 170], [o.x - 50, o.y - 170, 100, 140]],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night;
@@ -133,7 +136,7 @@
         wr(g, C.wallS, wx - 1, wy + h, w + 2, 1);
       };
 
-      wr(g, 'rgba(15,30,15,0.28)', x - 112, y - 4, 226, 6);
+      softShadow(g, x - 112, y - 4, 226, 6);
       // salão: paredes creme, janelas pequenas em cima e grandes embaixo, pilares cinza
       wr(g, C.wall, x - 100, y - 108, 200, 82); wr(g, C.wallS, x - 100, y - 30, 200, 4); wr(g, C.wallS, x + 96, y - 108, 4, 82);
       wr(g, C.wallS, x - 100, y - 82, 200, 1);
@@ -183,7 +186,7 @@
     box: (o) => [o.x - 5, o.y - 4, 10, 4],
     draw: (g, o, env) => {
       const x = o.x, y = o.y;
-      wr(g, 'rgba(20,20,20,0.25)', x - 8, y - 1, 16, 3);
+      softShadow(g, x - 8, y - 1, 16, 3);
       wr(g, C.stoneD, x - 6, y - 4, 12, 4); wr(g, C.stone, x - 5, y - 6, 10, 2);
       wr(g, C.stone, x - 2, y - 22, 5, 16); wr(g, C.stoneL, x - 2, y - 22, 1, 16); wr(g, C.stoneD, x + 2, y - 22, 1, 16);
       wr(g, C.stoneD, x - 5, y - 25, 11, 3); wr(g, C.stoneL, x - 5, y - 25, 11, 1);
@@ -200,7 +203,7 @@
     box: (o) => [[o.x - 34, o.y - 4, 8, 4], [o.x + 26, o.y - 4, 8, 4]],
     draw: (g, o) => {
       const x = o.x, y = o.y, s = '#a19c91', sl = '#bdb8ad', sd = '#7d786e', st = '#8f8a7c';
-      wr(g, 'rgba(20,30,20,0.25)', x - 38, y - 2, 76, 4);
+      softShadow(g, x - 38, y - 2, 76, 4);
       for (const px of [x - 33, x + 27]) {
         wr(g, s, px, y - 66, 6, 66); wr(g, sl, px, y - 66, 1, 66); wr(g, sd, px + 5, y - 66, 1, 66);
         for (let k = 0; k < 6; k++) wr(g, st, px + 1 + (k % 3), y - 60 + k * 9, 2, 3);
@@ -221,7 +224,7 @@
     box: (o) => [o.x - 3, o.y - 4, 6, 4],
     draw: (g, o) => {
       const x = o.x, y = o.y, v = (n) => hash2(o.x, n, 93);
-      wr(g, 'rgba(40,30,50,0.18)', x - 22, y - 3, 44, 6);
+      softShadow(g, x - 22, y - 3, 44, 6);
       for (let i = 0; i < 24; i++) wr(g, i % 3 ? '#e78fbf' : '#f6c2dc', x - 26 + Math.floor(v(i) * 52), y - 4 + Math.floor(v(i + 30) * 9), 1, 1);
       wr(g, '#4a3526', x - 2, y - 34, 4, 34); wr(g, '#6b4c35', x - 2, y - 34, 1, 34);
       for (let k = 0; k < 10; k++) { wr(g, '#4a3526', x - 2 - k, y - 26 - k, 2, 2); wr(g, '#4a3526', x + 1 + k, y - 28 - k, 2, 2); }
@@ -240,7 +243,7 @@
     box: (o) => [o.x, o.y - 48, o.w, 48],   // a casa inteira, até o fundo do telhado (não se anda por trás dela)
     draw: (g, o, env) => {
       const x = o.x, y = o.y, w = o.w, n = env.night;
-      wr(g, 'rgba(15,30,15,0.28)', x - 2, y - 2, w + 6, 4);
+      softShadow(g, x - 2, y - 2, w + 6, 4);
       wr(g, '#f4f2ec', x, y - 30, w, 30); wr(g, '#ddd9cf', x, y - 4, w, 4); wr(g, '#ddd9cf', x + w - 3, y - 30, 3, 30);
       // porta perto da ponta direita; as janelas se espalham por igual no trecho de parede antes dela (nunca por baixo)
       const dx = x + w - 22;
@@ -272,7 +275,7 @@
     box: (o) => [o.x - 10, o.y - 5, 20, 5],
     draw: (g, o) => {
       const x = o.x, y = o.y;
-      wr(g, 'rgba(20,20,20,0.25)', x - 13, y - 2, 26, 4);
+      softShadow(g, x - 13, y - 2, 26, 4);
       for (let j = 0; j < 14; j++) {
         const t = j / 14, half = Math.round(14 * Math.sqrt(1 - (2 * t - 1) ** 2 * 0.85));
         wr(g, t < 0.3 ? '#8a7a6c' : t < 0.75 ? '#6f6256' : '#544a40', x - half, y - 14 + j, half * 2, 1);

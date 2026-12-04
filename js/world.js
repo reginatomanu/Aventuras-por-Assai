@@ -177,7 +177,15 @@ const World = (() => {
       },
       obj: addObj,
       decal(x0, y0, x1, y1, kind) { decals.push({ x: x0 * TILE, y: y0 * TILE, w: (x1 - x0 + 1) * TILE, h: (y1 - y0 + 1) * TILE, kind }); },
-      zone(id, name, x0, y0, x1, y1, opts = {}) { zones.push({ id, name, x0, y0, x1, y1, ...opts }); },
+      // nome e rótulo curto seguem o idioma: zone_<id> / zone_short_<id> em i18n.js; sem chave, fica o texto em PT passado aqui
+      zone(id, name, x0, y0, x1, y1, opts = {}) {
+        const z = { id, x0, y0, x1, y1, ...opts };
+        const pt = { name, short: opts.short };
+        const tr = (key, fb) => { const v = t(key); return v === key ? fb : v; };
+        Object.defineProperty(z, 'name', { enumerable: true, get: () => tr('zone_' + id, pt.name) });
+        if (pt.short) Object.defineProperty(z, 'short', { enumerable: true, get: () => tr('zone_short_' + id, pt.short) });
+        zones.push(z);
+      },
       sidewalks(x0, y0, x1, y1) {
         const conv = [];
         for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
@@ -1037,6 +1045,7 @@ const World = (() => {
       updateMobileControls();
       showBanner();
       fade = 0; fadeTarget = 0;
+      Curtain.reveal();   // a fase aparece "dissolvendo" em pixels, em vez de surgir de repente
     }, null, true);
   }
 
@@ -1340,8 +1349,8 @@ const World = (() => {
     if (frozen && !fadeCb) return;
     if (!frozen) updateParts();
     if (fade !== fadeTarget || fadeCb) {   // com fadeCb pendente roda mesmo se a tela já está toda escura (fade === alvo); senão o callback nunca disparava e a pausa/mapa ficariam travados
-      fade += Math.sign(fadeTarget - fade) * 0.08;
-      if (Math.abs(fade - fadeTarget) < 0.08) {
+      fade += Math.sign(fadeTarget - fade) * 0.065;
+      if (Math.abs(fade - fadeTarget) < 0.065) {
         fade = fadeTarget;
         if (fadeCb) { const cb = fadeCb; fadeCb = null; cb(); }
       }
@@ -1650,6 +1659,7 @@ const World = (() => {
     setW('wh-score', String(score).padStart(6, '0'));
     setW('wh-day', `${WEEK[dayIdx()]} · ${t('w_day')} ${S.day}`);
     setW('wh-clock', clockText());
+    { const hh = S.min / 60; $('wh-clock').dataset.tod = hh >= 19 || hh < 6 ? 'night' : 'day'; }   // ícone pixel: sol das 6h às 19h, lua na noite
     setW('wh-task', esc(taskText()));
     $('wh-task').classList.toggle('moving', !!pl.moving);
   }
@@ -1719,23 +1729,34 @@ const World = (() => {
 
   function env() {
     const h = S.min / 60;
-    return { night: h >= 18.5 || h < 6.5, frame, watered: S.watered };
+    // "night" = luzes acesas (postes, janelas, LEDs): do começo do crepúsculo até o fim do amanhecer, não só de noite fechada
+    return { night: h >= 17.75 || h < 7.25, frame, watered: S.watered };
   }
 
-  function darkness() {
-    const h = S.min / 60;
-    if (h < 7) return Math.max(0, 0.45 * (7 - h));
-    if (h < 17) return 0;
-    if (h < 19) return (h - 17) * 0.16;
-    if (h < 21) return 0.32 + (h - 19) * 0.16;
-    return 0.64;
+  // Ciclo de luz ligado ao relógio (S.min / 60 = hora; vai de 6h às 26h = 2h da manhã). Duas curvas interpoladas:
+  //  · DARK_KEYS: quanto a noite azul escurece a tela (0 = dia claro);
+  //  · SKY_KEYS: o filtro de cor da hora (r, g, b, alfa): amanhecer rosado → dourado, dia limpo, entardecer alaranjado → roxo, noite azulada.
+  const DARK_KEYS = [[6, 0.34], [7.3, 0], [17.4, 0], [19, 0.26], [21, 0.62], [22, 0.66]];
+  const SKY_KEYS = [
+    [6, 255, 150, 130, 0.17], [6.8, 255, 190, 115, 0.17], [7.6, 255, 218, 150, 0.07], [8.4, 255, 232, 180, 0],
+    [16.2, 255, 224, 160, 0], [17.3, 255, 185, 95, 0.15], [18.2, 255, 125, 50, 0.26], [19.2, 190, 85, 110, 0.15],
+    [20.4, 40, 60, 150, 0.1], [22, 30, 50, 140, 0.1],
+  ];
+  const skyOut = [0, 0, 0, 0];
+  function keyLerp(keys, h, out) {
+    if (h < keys[0][0]) h += 24;                                  // antes das 6h conta como a madrugada (fim da noite)
+    const n = keys.length;
+    if (h <= keys[0][0]) { for (let i = 1; i < keys[0].length; i++) out[i - 1] = keys[0][i]; return out; }
+    if (h >= keys[n - 1][0]) { for (let i = 1; i < keys[n - 1].length; i++) out[i - 1] = keys[n - 1][i]; return out; }
+    let k = 1;
+    while (keys[k][0] < h) k++;
+    const A = keys[k - 1], B = keys[k], f = (h - A[0]) / (B[0] - A[0]);
+    for (let i = 1; i < A.length; i++) out[i - 1] = A[i] + (B[i] - A[i]) * f;
+    return out;
   }
-  function sunsetTint() {
-    const h = S.min / 60;
-    if (h >= 16.5 && h < 19.5) return Math.sin(((h - 16.5) / 3) * Math.PI) * 0.18;
-    if (h >= 6 && h < 7.5) return Math.sin(((h - 6) / 1.5) * Math.PI) * 0.1;
-    return 0;
-  }
+  const darkOut = [0];
+  function darkness() { return keyLerp(DARK_KEYS, S.min / 60, darkOut)[0]; }
+  function skyTint() { return keyLerp(SKY_KEYS, S.min / 60, skyOut); }
 
   const drawVis = [], drawFlat = [], drawLights = [];   // buffers de draw()/drawLighting(), limpos com length = 0 a cada quadro
   // ordem de desenho: y da base, ou o sy calculado pelo hook kind.sortY (função fixa, sem alocar por quadro)
@@ -1763,6 +1784,7 @@ const World = (() => {
       }
 
     const e = env();
+    Ambient.under(ctx, cx, cy, e);   // brilhos e anéis na água, no chão, antes dos objetos
     const qt = questTarget(S.track);   // uma vez por quadro (antes: de novo no balão e no marcador, cada uma com um find)
     const vis = drawVis, flat = drawFlat;   // arrays reaproveitados: nada de alocar dois arrays novos a cada quadro
     vis.length = 0; flat.length = 0;
@@ -1790,6 +1812,7 @@ const World = (() => {
       else { ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
     }
     ctx.globalAlpha = 1;
+    Ambient.over(ctx, cx, cy, e);   // pétalas, borboletas e aves: por cima dos objetos, antes da luz da noite
 
     // balão de interação com a tecla: "E" no PC, mãozinha no celular
     if (prompt && state === 'world') {
@@ -1846,7 +1869,7 @@ const World = (() => {
 
     if (showMap) drawMap();
 
-    if (fade > 0) { ctx.fillStyle = `rgba(0,8,24,${Math.min(1, fade).toFixed(2)})`; ctx.fillRect(0, 0, W, H); }
+    pixelCurtain(ctx, Math.min(1, fade));   // transição em pixel (sprites.js)
   }
 
 
@@ -1874,39 +1897,50 @@ const World = (() => {
     drawPixelText(g, txt, tx + 2, ty + 1, '#ffd84d');
   }
   function drawLighting(cx, cy, e) {
-    const dk = darkness(), tint = sunsetTint();
-    if (tint > 0) { ctx.fillStyle = `rgba(255,120,50,${tint.toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
-    if (dk <= 0.01) return;
-    if (!lightCanvas) { lightCanvas = document.createElement('canvas'); lightCanvas.width = W; lightCanvas.height = H; lightCtx = lightCanvas.getContext('2d'); }
-    const g = lightCtx;
-    g.globalCompositeOperation = 'source-over';
-    g.clearRect(0, 0, W, H);
-    g.fillStyle = `rgba(10,16,48,${dk.toFixed(3)})`;
-    g.fillRect(0, 0, W, H);
-    g.globalCompositeOperation = 'destination-out';
+    const dk = darkness(), sky = skyTint();
+    if (sky[3] > 0.004) { ctx.fillStyle = `rgba(${Math.round(sky[0])},${Math.round(sky[1])},${Math.round(sky[2])},${sky[3].toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
+    const lamps = e.night;                                         // luzes acesas (inclui o amanhecer e o começo do entardecer, quando dk ~ 0)
+    if (dk <= 0.01 && !lamps) return;
     const lights = drawLights;
     lights.length = 0;
     for (const o of objects) {
       if (!o.kind.lights || o.x < cx - 160 || o.x > cx + W + 160 || o.y < cy - 60 || o.y > cy + H + 160) continue;
       for (const l of o.kind.lights(o, e)) lights.push(l);
     }
-    lights.push({ x: pl.x, y: pl.y - 12, r: 30, soft: true });
-    for (const l of lights) {
-      const x = l.x - cx, y = l.y - cy;
-      const gr = g.createRadialGradient(x, y, 0, x, y, l.r);
-      gr.addColorStop(0, `rgba(0,0,0,${l.soft ? 0.5 : 0.95})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr; g.fillRect(x - l.r, y - l.r, l.r * 2, l.r * 2);
+    if (dk > 0.01) {
+      if (!lightCanvas) { lightCanvas = document.createElement('canvas'); lightCanvas.width = W; lightCanvas.height = H; lightCtx = lightCanvas.getContext('2d'); }
+      const g = lightCtx;
+      g.globalCompositeOperation = 'source-over';
+      g.clearRect(0, 0, W, H);
+      g.fillStyle = `rgba(12,22,72,${dk.toFixed(3)})`;           // azul-noite
+      g.fillRect(0, 0, W, H);
+      g.globalCompositeOperation = 'destination-out';
+      lights.push({ x: pl.x, y: pl.y - 12, r: 30, soft: true });
+      for (const l of lights) {
+        const x = l.x - cx, y = l.y - cy;
+        const gr = g.createRadialGradient(x, y, 0, x, y, l.r);
+        gr.addColorStop(0, `rgba(0,0,0,${l.soft ? 0.5 : 0.95})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = gr; g.fillRect(x - l.r, y - l.r, l.r * 2, l.r * 2);
+      }
+      g.globalCompositeOperation = 'source-over';
+      ctx.drawImage(lightCanvas, 0, 0);
     }
-    g.globalCompositeOperation = 'source-over';
-    ctx.drawImage(lightCanvas, 0, 0);
+    // brilho quente (glow radial) dos postes e das janelas: já visível no amanhecer e no fim da tarde, mais forte à noite
+    const amt = 0.6 + dk * 0.9;
     ctx.globalCompositeOperation = 'lighter';
     for (const l of lights) {
       if (l.soft) continue;
-      const x = l.x - cx, y = l.y - cy, r = l.r * 0.6;
+      const x = l.x - cx, y = l.y - cy, r = l.r * 0.7;
+      const lc = l.c || '255,190,90';                              // cor do brilho (opcional na luz: c = 'r,g,b', k = intensidade)
       const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
-      const lc = l.c || '255,190,90';   // cor do brilho (opcional na luz: c = 'r,g,b', k = intensidade)
-      gr.addColorStop(0, `rgba(${lc},${((l.k || 0.22) * dk).toFixed(3)})`); gr.addColorStop(1, `rgba(${lc},0)`);
+      gr.addColorStop(0, `rgba(${lc},${((l.k || 0.22) * amt).toFixed(3)})`); gr.addColorStop(1, `rgba(${lc},0)`);
       ctx.fillStyle = gr; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      if (l.r <= 40 && !l.c) {                                     // lâmpada/janela: miolo bem claro no centro do glow
+        const cr = Math.max(4, l.r * 0.22);
+        const cg = ctx.createRadialGradient(x, y, 0, x, y, cr);
+        cg.addColorStop(0, `rgba(255,238,190,${(0.5 * amt).toFixed(3)})`); cg.addColorStop(1, 'rgba(255,238,190,0)');
+        ctx.fillStyle = cg; ctx.fillRect(x - cr, y - cr, cr * 2, cr * 2);
+      }
     }
     ctx.globalCompositeOperation = 'source-over';
   }
@@ -2003,10 +2037,8 @@ const World = (() => {
   $('btn-wmenu').addEventListener('click', (e) => { e.stopPropagation(); setWMenu($('wh-menu').classList.contains('hidden')); });
   ['btn-map', 'btn-quests', 'btn-places', 'btn-wpause'].forEach((id) => $(id).addEventListener('click', () => setWMenu(false)));
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#wh-menu, #btn-wmenu')) setWMenu(false); });
-  // joystick de toque: cada direção ligada vira a tecla de seta correspondente
-  const JOY_KEY = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
-  const joystick = createJoystick($('wjoy'), (dir, on) => { touchKeys[JOY_KEY[dir]] = on; });   // estado próprio do toque: não apaga a seta física
-  onReleaseAllInputs(() => joystick.release(true));   // transição/blur: solta o dedo virtual e zera as direções na hora
+  // cruz de setas de toque: cada botão vira a tecla de seta (estado próprio do toque, não apaga a seta física)
+  for (const [d, k] of [['up', 'ArrowUp'], ['down', 'ArrowDown'], ['left', 'ArrowLeft'], ['right', 'ArrowRight']]) bindTouch($('wbtn-' + d), k);
   bindTouch($('wbtn-act'), 'KeyE');
   $('wbtn-run').addEventListener('pointerdown', (e) => { e.preventDefault(); runToggle = !runToggle; $('wbtn-run').classList.toggle('pressed', runToggle); });
   // A corrida de toque é uma trava: toda soltura geral (transição de estado, menu, Novo Jogo, blur) a desliga, senão o

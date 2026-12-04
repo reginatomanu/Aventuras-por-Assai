@@ -47,7 +47,7 @@
     draw: (g, o) => {
       const W = o.pw, x = o.x - W / 2, y = o.y;
       const cols = [o.c1 || '#1d4ed8', o.c2 || '#f5b301'];
-      wr(g, 'rgba(15,30,15,0.28)', x + 3, y - 1, W, 4);
+      softShadow(g, x + 3, y - 1, W, 4);
       // degraus de concreto com assentos coloridos e torcedores
       for (let t = 0; t < 4; t++) {
         const ty = y - 44 + t * 7;
@@ -90,7 +90,7 @@
     box: (o) => [o.x - 96, o.y - 34, 192, 34],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night, W = 96;
-      wr(g, 'rgba(15,30,15,0.28)', x - W + 3, y - 1, W * 2, 4);
+      softShadow(g, x - W + 3, y - 1, W * 2, 4);
       // corpo de três andares, faixas azuis entre os pisos
       wr(g, '#eef3f8', x - W, y - 62, W * 2, 62);
       wr(g, '#cfd8e3', x - W, y - 66, W * 2, 4); wr(g, '#f8fafc', x - W, y - 66, W * 2, 1);
@@ -129,7 +129,7 @@
     box: (o) => [o.x - 14, o.y - 8, 28, 8],
     draw: (g, o, env) => {
       const { x, y } = o;
-      wr(g, 'rgba(15,30,15,0.3)', x - 14, y - 2, 30, 3);
+      softShadow(g, x - 14, y - 2, 30, 3);
       wr(g, '#f8fafc', x - 14, y - 17, 28, 15); wr(g, '#e2e8f0', x - 14, y - 6, 28, 3);
       wr(g, '#dc2626', x - 14, y - 11, 28, 2);
       wr(g, '#9fc5e8', x + 6, y - 15, 7, 6);
@@ -145,7 +145,7 @@
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night;
       const stone = '#e7dec7', stoneD = '#cfc3a4', col = '#f6f1e4', colD = '#d9d0b8';
-      wr(g, 'rgba(15,30,15,0.28)', x - 80, y - 2, 164, 4);
+      softShadow(g, x - 80, y - 2, 164, 4);
       wr(g, stone, x - 80, y - 56, 160, 56); wr(g, stoneD, x - 80, y - 60, 160, 5); wr(g, '#f1ead7', x - 80, y - 60, 160, 1);
       for (let c = -80; c < 80; c += 4) wr(g, stoneD, x + c, y - 64, 2, 4);                     // balaustrada
       wr(g, stoneD, x - 80, y - 66, 160, 2);
@@ -181,7 +181,7 @@
     box: (o) => [o.x - 56, o.y - 30, 112, 30],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night;
-      wr(g, 'rgba(15,30,15,0.28)', x - 56, y - 2, 116, 4);
+      softShadow(g, x - 56, y - 2, 116, 4);
       // abóbada: semielipse com nervuras
       for (let dy = 0; dy < 36; dy++) {
         const half = Math.round(56 * Math.sqrt(1 - (dy / 36) * (dy / 36)));
@@ -212,7 +212,7 @@
     box: (o) => [o.x - 24, o.y - 10, 48, 10],
     draw: (g, o) => {
       const { x, y } = o, c = o.color || '#1d4ed8';
-      wr(g, 'rgba(15,30,15,0.3)', x - 24, y - 2, 50, 3);
+      softShadow(g, x - 24, y - 2, 50, 3);
       wr(g, '#f8fafc', x - 24, y - 24, 48, 22); wr(g, c, x - 24, y - 9, 48, 5); wr(g, shadeHex(c, -0.3), x - 24, y - 5, 48, 1);
       wr(g, '#1f2937', x - 22, y - 22, 44, 10);
       for (let i = -20; i < 20; i += 8) wr(g, '#8fb4d4', x + i, y - 21, 6, 8);
@@ -227,7 +227,7 @@
     box: (o) => [o.x - 96, o.y - 30, 192, 30],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night;
-      wr(g, 'rgba(15,30,15,0.28)', x - 96, y - 2, 196, 4);
+      softShadow(g, x - 96, y - 2, 196, 4);
       // coberturas das plataformas (laterais), com pilares
       for (const side of [-1, 1]) {
         const x0 = side < 0 ? x - 96 : x + 44;
@@ -258,7 +258,7 @@
     box: (o) => [o.x - 5, o.y - 3, 10, 3],
     draw: (g, o) => {
       const { x, y } = o, v = Math.floor(hash2(o.tx, o.ty, 8) * 4);
-      wr(g, 'rgba(15,30,15,0.25)', x - 6, y - 2, 13, 3);
+      softShadow(g, x - 6, y - 2, 13, 3);
       wr(g, '#b9b3a8', x - 5, y - 4, 10, 4); wr(g, '#d6d0c4', x - 5, y - 4, 10, 1);
       if (v === 0) { wr(g, '#e5e0d4', x - 1, y - 14, 2, 10); wr(g, '#e5e0d4', x - 4, y - 12, 8, 2); wr(g, '#c4bdb0', x, y - 14, 1, 10); }
       else if (v === 1) { wr(g, '#f1ede4', x - 3, y - 12, 6, 8); wr(g, '#f1ede4', x - 2, y - 14, 4, 2); wr(g, '#c4bdb0', x + 2, y - 12, 1, 8); }
@@ -271,7 +271,7 @@
     box: (o) => [o.x - 3, o.y - 3, 6, 3],
     draw: (g, o) => {
       const { x, y } = o;
-      wr(g, 'rgba(10,30,10,0.28)', x - 7, y - 2, 14, 3);
+      softShadow(g, x - 7, y - 2, 14, 3);
       wr(g, '#5b3a1f', x - 1, y - 6, 3, 6);
       for (let r = 0; r < 46; r++) {
         const half = Math.round(7 * Math.sin(Math.min(1, (r + 2) / 36) * Math.PI * 0.5) * (1 - (r > 36 ? (r - 36) / 12 : 0) * 0.5));
@@ -286,7 +286,7 @@
     box: (o) => [o.x - 36, o.y - 22, 72, 22],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night;
-      wr(g, 'rgba(15,30,15,0.28)', x - 36, y - 2, 76, 4);
+      softShadow(g, x - 36, y - 2, 76, 4);
       wr(g, '#f4f1ea', x - 32, y - 40, 64, 40); wr(g, '#d9d4c7', x + 29, y - 40, 3, 40); wr(g, '#bdb6a6', x - 32, y - 3, 64, 3);
       for (let i = 0; i < 20; i++) wr(g, i < 2 ? '#e0765a' : (i % 4 === 3 ? '#a8442f' : '#c2553a'), x - 38 + Math.floor(i * 1.0), y - 62 + i, 76 - Math.floor(i * 2), 1);
       wr(g, '#a8442f', x - 38, y - 42, 76, 2);
@@ -303,7 +303,7 @@
     draw: (g, o) => {
       const { x, y } = o;
       if (o.pillar) {
-        wr(g, 'rgba(15,30,15,0.25)', x - 6, y - 2, 13, 3);
+        softShadow(g, x - 6, y - 2, 13, 3);
         wr(g, '#f1ead7', x - 5, y - 36, 10, 36); wr(g, '#cfc3a4', x + 3, y - 36, 2, 36); wr(g, '#e0d6bb', x - 6, y - 38, 12, 3); wr(g, '#cfc3a4', x - 6, y - 36, 12, 1);
         wr(g, '#1f2937', x - 2, y - 42, 4, 4);
         return;
@@ -344,7 +344,7 @@
       const roof = '#b5553a', roofD = '#933f2b', roofL = '#cf6f52', roofN = '#a24a33';
       const glass = n ? '#ffd66b' : '#4b5563', glassB = n ? '#fde68a' : '#3b6ea8';
       const wood = '#5b3a1f', step = '#d6d0c6', stepD = '#bdb6ab';
-      wr(g, 'rgba(15,30,15,0.28)', X - 54, Y - 4, 130, 4);
+      softShadow(g, X - 54, Y - 4, 130, 4);
       // torre: frente sul em (tx, base), altura h
       const tower = (tx, base, h) => {
         const top = base - h;

@@ -10,7 +10,7 @@
     box: (o) => [o.x - 3, o.y - 3, 6, 3],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night;
-      wr(g, 'rgba(20,30,20,0.25)', x - 4, y - 1, 9, 2);
+      softShadow(g, x - 4, y - 1, 9, 2);
       wr(g, IRON_D, x - 3, y - 4, 6, 4); wr(g, IRON, x - 2, y - 6, 4, 2);       // base
       wr(g, IRON, x - 1, y - 30, 2, 24); wr(g, IRON_L, x - 1, y - 30, 1, 24);    // coluna
       wr(g, IRON, x - 2, y - 18, 4, 1);                                          // anel
@@ -29,7 +29,7 @@
     box: (o) => [o.x - 11, o.y - 6, 22, 6],
     draw: (g, o) => {
       const x = o.x, y = o.y, north = o.face === 'n';
-      wr(g, 'rgba(20,30,20,0.22)', x - 12, y - 2, 24, 3);
+      softShadow(g, x - 12, y - 2, 24, 3);
       const wood = '#b0703c', woodL = '#cf8c52', woodD = '#7d4a24';
       if (!north) {                                 // encosto atrás (norte), assento na frente
         wr(g, woodD, x - 11, y - 14, 22, 2); wr(g, wood, x - 11, y - 13, 22, 1);
@@ -94,7 +94,7 @@ function drawGardenTile(g, get, tx, ty, px, py) {
       const x = o.x, y = o.y, s = o.seed || (o.tx * 7 + o.ty * 13);
       const v = (n) => hash2(s, n, 91);
       // pétalas no chão e sombra da copa
-      wr(g, 'rgba(40,40,60,0.16)', x - 16, y - 3, 32, 5);
+      softShadow(g, x - 16, y - 3, 32, 5);
       for (let i = 0; i < 14; i++) {
         const px = x - 18 + Math.floor(v(i) * 36), py = y - 4 + Math.floor(v(i + 20) * 8);
         wr(g, i % 3 ? '#f4f1f7' : '#ffffff', px, py, 1, 1);
@@ -128,7 +128,7 @@ function drawGardenTile(g, get, tx, ty, px, py) {
     box: (o) => [o.x - 2, o.y - 3, 4, 3],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night;
-      wr(g, 'rgba(20,30,20,0.25)', x - 4, y - 1, 9, 2);
+      softShadow(g, x - 4, y - 1, 9, 2);
       wr(g, RED_D, x - 2, y - 3, 5, 3);                                        // sapata
       wr(g, RED, x - 1, y - 40, 3, 38); wr(g, RED_L, x - 1, y - 40, 1, 38); wr(g, RED_D, x + 1, y - 40, 1, 38);
       wr(g, RED, x - 8, y - 42, 17, 2); wr(g, RED_D, x - 8, y - 40, 17, 1);   // braço
@@ -149,7 +149,7 @@ function drawGardenTile(g, get, tx, ty, px, py) {
     box: (o) => [o.x - 9, o.y - 7, 18, 7],
     draw: (g, o) => {
       const x = o.x, y = o.y;
-      wr(g, 'rgba(20,30,20,0.25)', x - 11, y - 2, 23, 3);
+      softShadow(g, x - 11, y - 2, 23, 3);
       // borda de tijolo e bloco quadrado
       wr(g, '#a4513a', x - 11, y - 3, 22, 3); wr(g, '#c0654a', x - 11, y - 3, 22, 1);
       wr(g, COL, x - 9, y - 10, 18, 7); wr(g, COL_L, x - 9, y - 10, 18, 1); wr(g, COL_D, x + 6, y - 10, 3, 7);
@@ -193,6 +193,10 @@ DECAL_DRAW.praca_matriz = (g, d) => {
   const P = typeof PRACA_MATRIZ !== 'undefined' ? PRACA_MATRIZ : null;
   if (!P) return;
   const x0 = d.x, x1 = d.x + d.w, y0 = d.y, y1 = d.y + d.h;
+  // só o pedaço (chunk) em que estamos: o decal cobre a praça toda e é desenhado uma vez por chunk
+  const tr = g.getTransform();
+  const qx0 = Math.max(x0, Math.round(-tr.e)), qy0 = Math.max(y0, Math.round(-tr.f));
+  const qx1 = Math.min(x1, qx0 + 512), qy1 = Math.min(y1, qy0 + 512);
   // borda de baixo do gramado de cima: desce suave nas laterais, sobe junto do caminho da igreja
   const edge = (px) => {
     const t = Math.abs(px - P.cx) / ((x1 - x0) / 2);
@@ -205,27 +209,49 @@ DECAL_DRAW.praca_matriz = (g, d) => {
     const ex = (px - ix) / irx, ey = (py - iy) / iry;
     return ex * ex + ey * ey < 1;
   };
-  for (let py = y0; py < y1; py++) {
-    let sx = x0, cur = lawnAt(x0, py);
-    for (let px = x0 + 1; px <= x1; px++) {
-      const v = px < x1 ? lawnAt(px, py) : !cur;
+  // piso de blocos: juntas horizontais a cada 6 px, verticais desencontradas a cada 12; cada bloco tem um tom levemente
+  // diferente (claro, base, quente, frio) para o piso não parecer um carimbo repetido
+  const PISO = ['#e7e3da', '#ebe7de', '#e2ded4', '#e8e2d6', '#e3e4dd'], PISO_J = '#d4cfc4';
+  for (let py = qy0; py < qy1; py++) {
+    let sx = qx0, cur = lawnAt(qx0, py);
+    for (let px = qx0 + 1; px <= qx1; px++) {
+      const v = px < qx1 ? lawnAt(px, py) : !cur;
       if (v === cur) continue;
-      if (cur) wr(g, '#62a54c', sx, py, px - sx, 1);
-      else {
-        // piso de blocos: juntas horizontais a cada 6 px, verticais desencontradas a cada 12
+      if (cur) {
+        for (let k = sx; k < px; k++) wr(g, grassTone(k, py, '#62a54c'), k, py, 1, 1);
+      } else {
         const row = Math.floor((py - y0) / 6), seamY = (py - y0) % 6 === 5;
-        wr(g, seamY ? '#d4cfc4' : '#e7e3da', sx, py, px - sx, 1);
-        if (!seamY) for (let k = sx; k < px; k++) if ((k - x0 + row * 6) % 12 === 0) wr(g, '#d8d3c8', k, py, 1, 1);
+        if (seamY) wr(g, PISO_J, sx, py, px - sx, 1);
+        else {
+          for (let k = sx; k < px;) {
+            const blk = Math.floor((k - x0 + row * 6) / 12), end = Math.min(px, x0 + (blk + 1) * 12 - row * 6);
+            wr(g, PISO[Math.floor(hash2(blk, row, 23) * PISO.length)], k, py, end - k, 1);
+            if ((k - x0 + row * 6) % 12 === 0) wr(g, '#d8d3c8', k, py, 1, 1);   // junta vertical
+            k = end;
+          }
+        }
       }
       sx = px; cur = v;
     }
   }
-  // contorno: meio-fio branco onde o gramado encontra o piso, e textura leve na grama
-  for (let py = y0; py < y1; py++) for (let px = x0; px < x1; px++) {
-    if (!lawnAt(px, py)) continue;
-    if (!lawnAt(px, py + 1) || !lawnAt(px + 1, py) || !lawnAt(px - 1, py)) wr(g, '#f4f2ec', px, py, 1, 1);
-    else if (!lawnAt(px, py + 2)) wr(g, '#4f8c3c', px, py, 1, 1);
-    else { const h = hash2(px, py, 7); if (h > 0.985) wr(g, '#7dbb5f', px, py, 1, 1); else if (h < 0.015) wr(g, '#4f8c3c', px, py, 1, 1); }
+  // contorno orgânico: meio-fio branco quebrado onde o gramado encontra o piso (com falhas e pedrinhas), sombrinha do
+  // meio-fio no piso, lâminas de grama invadindo o piso aqui e ali; no miolo do gramado, tufos e florzinhas
+  for (let py = qy0; py < qy1; py++) for (let px = qx0; px < qx1; px++) {
+    if (!lawnAt(px, py)) {
+      if (lawnAt(px, py - 1) && hash2(px, py, 12) > 0.1) wr(g, '#cdc8bc', px, py, 1, 1);                     // sombra do meio-fio no piso
+      else if ((lawnAt(px, py - 2) || lawnAt(px - 1, py) || lawnAt(px + 1, py)) && hash2(px, py, 13) > 0.86) wr(g, hash2(px, py, 14) > 0.5 ? '#74b45a' : '#5c9c46', px, py, 1, 1);   // lâmina que invade o piso
+      continue;
+    }
+    const lowE = !lawnAt(px, py + 1), sideE = !lawnAt(px + 1, py) || !lawnAt(px - 1, py);
+    if (lowE || sideE) {
+      const hh = hash2(px, py, 11);
+      wr(g, hh > 0.9 ? '#7dbb5f' : hh < 0.08 ? '#d9d6cc' : '#f4f2ec', px, py, 1, 1);
+    } else if (!lawnAt(px, py + 2)) wr(g, '#4f8c3c', px, py, 1, 1);
+    else {
+      const h = hash2(px, py, 7);
+      if (h > 0.985) wr(g, '#7dbb5f', px, py, 1, 1); else if (h < 0.015) wr(g, '#4f8c3c', px, py, 1, 1);
+      else if (lawnAt(px - 3, py) && lawnAt(px + 3, py) && lawnAt(px, py + 4) && lawnAt(px, py - 3)) grassDeco(g, px, py);
+    }
   }
 };
 
@@ -237,6 +263,7 @@ DECAL_DRAW.praca_matriz = (g, d) => {
     box: (o) => [o.x - RX, o.y - RY, RX * 2, RY * 2],
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night, f = env.frame || 0;
+      softShadow(g, x - RX - 1, y - RY + 3, RX * 2 + 4, RY * 2 + 2);   // sombra da borda da bacia no piso (só aparece embaixo e à direita)
       // bacia: borda azul, fundo escuro molhado
       for (let dy = -RY - 2; dy <= RY + 2; dy++) {
         const w = Math.round((RX + 2) * Math.sqrt(Math.max(0, 1 - (dy / (RY + 2)) ** 2)));
@@ -273,6 +300,21 @@ DECAL_DRAW.praca_matriz = (g, d) => {
         wr(g, core, jx - 1, jy - hgt - 1, 3, 2);                    // espuma no alto
         const dp = (f + i * 5) % 14;
         wr(g, side, jx + ((i % 2) ? 2 : -2), jy - hgt + 2 + dp, 1, 1);   // gota caindo
+      }
+      // anéis de água se abrindo na base de cada jato e respingos que saltam do alto e caem de volta na bacia
+      for (const [jx, jy, i] of jets) {
+        const hgt = Math.round((i >= NJ ? 34 : 22) + 8 * Math.sin(f * 0.06 + i * 0.7));
+        for (let w = 0; w < 2; w++) {                                    // dois anéis por jato, defasados
+          const rp = ((f + i * 6 + w * 22) % 44) / 44, rr = 2 + Math.round(rp * 10);
+          g.fillStyle = (n ? 'rgba(220,230,255,' : 'rgba(255,255,255,') + (Math.round((1 - rp) * 0.75 * 8) / 8) + ')';
+          Ambient.ringPx(g, jx, jy, rr, Math.max(1, Math.round(rr * 0.42)));
+        }
+        for (let k = 0; k < 2; k++) {
+          const q = ((f + i * 5 + k * 13) % 32) / 32, dir = (i + k) % 2 ? 1 : -1;
+          const sx = Math.round(jx + dir * (3 + (i % 3)) * q), sy = Math.round(jy - hgt - 3 * q + (hgt + 3) * q * q);
+          wr(g, '#ffffff', sx, sy, 2, 2);
+          if (q > 0.85) { wr(g, '#ffffff', sx - 1, jy - 1, 4, 1); wr(g, 'rgba(255,255,255,0.8)', sx - 2, jy - 2, 1, 1); wr(g, 'rgba(255,255,255,0.8)', sx + 3, jy - 2, 1, 1); }   // bateu na água: espirra
+        }
       }
     },
     lights: (o, env) => env.night ? [{ x: o.x, y: o.y - 10, r: 46, c: '120,110,255', k: 0.3 }] : [],

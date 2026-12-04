@@ -321,8 +321,8 @@ function drawTree(ctx, x, gy, type) {
   x = Math.round(x);
 
   // Sombra no chão
-  ctx.fillStyle = 'rgba(10, 20, 35, 0.25)';
-  ctx.fillRect(x - 14, gy - 1, 28, 2);
+  if (typeof softShadow === 'function') softShadow(ctx, x - 15, gy - 3, 30, 4);
+  else { ctx.fillStyle = 'rgba(10, 20, 35, 0.25)'; ctx.fillRect(x - 14, gy - 1, 28, 2); }
 
   // Tronco orgânico com raízes e galhos
   ctx.fillStyle = '#3d2314';
@@ -576,5 +576,20 @@ function drawSakuraBranch(ctx, W, flip) {
     // miolo dourado das flores
     ctx.fillStyle = '#ffd84d';
     ctx.fillRect((flip ? W - bx : bx) + 2, by + 2, 1, 1);
+  }
+}
+
+// ---------- Cortina de transição em pixel ----------
+// Mosaico de blocos 8x8 que cobre a tela (a = 0 nada, 1 tudo) num pontilhado ordenado com varredura do canto de cima à esquerda
+// para o de baixo à direita; os blocos que acabaram de virar ficam num azul França mais claro. Substitui o escurecer liso.
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+function pixelCurtain(g, a) {
+  if (!(a > 0)) return;
+  if (a >= 1) { g.fillStyle = '#001028'; g.fillRect(0, 0, W, H); return; }
+  const B = 8, nx = Math.ceil(W / B), ny = Math.ceil(H / B);
+  for (let by = 0; by < ny; by++) for (let bx = 0; bx < nx; bx++) {
+    const t = 0.55 * (BAYER4[(by & 3) * 4 + (bx & 3)] / 16) + 0.45 * (bx / nx * 0.5 + by / ny * 0.5);
+    if (a >= t + 0.1) { g.fillStyle = '#001028'; g.fillRect(bx * B, by * B, B, B); }
+    else if (a >= t) { g.fillStyle = '#0a3c80'; g.fillRect(bx * B + 2, by * B + 2, B - 4, B - 4); }
   }
 }

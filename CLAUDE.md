@@ -9,7 +9,7 @@ Servidor local: `python -m http.server 8765` na raiz (ou `.claude/launch.json`).
 | Agente | Dono de |
 |---|---|
 | `game-director` | plano, prioridades, aprovação final (não edita código) |
-| `software-architect` | `js/game.js`, `js/world.js`, `js/joystick.js`, `js/audio.js`, mecânica de `js/i18n.js`, `index.html`, `style.css` |
+| `software-architect` | `js/game.js`, `js/world.js`, `js/audio.js`, mecânica de `js/i18n.js`, `index.html`, `style.css` |
 | `geographic-researcher` | `docs/pesquisa/` (fichas dos locais reais) |
 | `world-designer` | `tools/build_world_map.py`, `js/world-map.js` (gerado), posições/zonas/objetos em `js/world-data.js` |
 | `art-director` | `js/world-art*.js`, desenho em `js/sprites.js`, `assets/*.png`, `tools/build_*atlas/portraits.py`, `docs/arte/` |

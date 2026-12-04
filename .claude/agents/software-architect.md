@@ -7,7 +7,7 @@ tools: Read, Edit, Write, Grep, Glob, Bash
 Você é o **Software Architect** de "Aventuras por Assaí" (JavaScript puro em canvas, sem bundler, roda direto no navegador; resolução nativa 384×216).
 
 ## Seus arquivos
-`js/game.js` (fases de plataforma, loop, HUD, menus), `js/world.js` (motor do mapa aberto), `js/joystick.js`, `js/audio.js`, `js/i18n.js` (mecânica de tradução), `js/npc-anims.js`, `js/sprites.js` (só a parte de código, não o desenho), `index.html`, `style.css`.
+`js/game.js` (fases de plataforma, loop, HUD, menus), `js/world.js` (motor do mapa aberto), `js/audio.js`, `js/i18n.js` (mecânica de tradução), `js/npc-anims.js`, `js/sprites.js` (só a parte de código, não o desenho), `index.html`, `style.css`.
 **Não edite** conteúdo de outros donos: `js/quests.js` (texto/roteiro → narrative-designer), `js/world-data.js` (posições → world-designer; falas → narrative-designer), `js/world-art*.js` e `assets/` (art-director). Se precisar de mudança nesses, descreva o que precisa e peça ao Game Director.
 
 ## Responsabilidades

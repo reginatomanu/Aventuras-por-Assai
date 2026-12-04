@@ -37,6 +37,79 @@ function shadeHex(hex, amt) {
 
 function wr(g, c, x, y, w, h) { g.fillStyle = c; g.fillRect(x, y, w, h); }
 
+// ---- Sombra projetada no chão: oval suave (3 anéis concêntricos que se somam: borda ~0.09, centro ~0.25) em azul-noite
+// translúcido, deslocada um pouco para a direita (a luz vem do alto à esquerda). Recebe o retângulo (x, y, w, h) da sombra
+// "chapada" antiga, só como pegada no chão: o oval fica centrado nele e é um pouco mais alto para suavizar. Cada tamanho vira
+// um sprite pronto (cache) e o quadro faz só um drawImage. Não mexe em colisão nem em tamanho de nada.
+const SHADOW_RGB = '20,25,45', SHADOW_RING = 0.09;
+const shadowCache = new Map();
+function shadowSprite(rx, ry, p) {
+  const key = rx + '|' + ry + '|' + p;
+  let c = shadowCache.get(key);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = rx * 2 + 1; c.height = ry * 2 + 1;
+  const s = c.getContext('2d');
+  s.fillStyle = `rgba(${SHADOW_RGB},${SHADOW_RING})`;
+  for (const k of [1, 0.76, 0.5]) {
+    const a = Math.max(1, Math.round(rx * k)), b = Math.max(1, Math.round(ry * k));
+    for (let dy = -b; dy <= b; dy++) {
+      const w = Math.floor(a * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(dy) / b, p)), 1 / p) + 0.5);
+      s.fillRect(rx - w, ry + dy, w * 2 + 1, 1);
+    }
+  }
+  shadowCache.set(key, c);
+  return c;
+}
+function softShadow(g, x, y, w, h) {
+  const rx = Math.max(2, Math.round(w / 2) + 1);
+  const ry = Math.max(2, Math.round(h / 2 + 1.5 + w * 0.02));
+  const p = w > 60 ? 3 : 2;                                  // prédio: oval "achatado" nas pontas; árvore, poste e gente: oval redondo
+  g.drawImage(shadowSprite(rx, ry, p), Math.round(x + w / 2 + w * 0.05) - rx, Math.round(y + h / 2) - ry);
+}
+
+// ---- Gramado vivo: manchas suaves de tom (sem virar xadrez) e, raramente, tufos e florzinhas de 3-4 px.
+// grassTone(x, y, base) devolve a cor do pixel; grassDeco(g, x, y) desenha o tufo/flor com origem no pixel (só em grama livre).
+const GRASS_TONES = { '#66a94e': ['#5e9f48', '#66a94e', '#6fb157'], '#62a54c': ['#5a9a46', '#62a54c', '#6bad55'], '#5fa548': ['#57994a', '#5fa548', '#68ae52'], '#5aab4c': ['#52a046', '#5aab4c', '#63b455'] };
+function grassTone(x, y, base) {
+  const T = GRASS_TONES[base];
+  if (!T) return base;
+  const v = Math.sin(x * 0.045 + y * 0.07) + Math.sin(x * 0.021 - y * 0.038 + 1.3) + (hash2(x, y, 17) - 0.5) * 0.5;
+  return v > 0.95 ? T[2] : v < -0.95 ? T[0] : T[1];
+}
+// Mancha de tons e (opcional) decoração numa área de grama inteira, só dentro do pedaço (chunk) em desenho: o decal cobre a
+// cena toda e é chamado uma vez por chunk. Pinta em fiadas de mesma cor (poucos fillRect). decoAll liga tufos e flores.
+function grassArea(g, x0, y0, x1, y1, base, decoAll) {
+  const tr = g.getTransform();
+  const qx0 = Math.max(x0, Math.round(-tr.e)), qy0 = Math.max(y0, Math.round(-tr.f));
+  const qx1 = Math.min(x1, qx0 + 512), qy1 = Math.min(y1, qy0 + 512);
+  for (let y = qy0; y < qy1; y++) {
+    let rs = qx0, rc = grassTone(qx0, y, base);
+    for (let x = qx0 + 1; x <= qx1; x++) {
+      const c = x < qx1 ? grassTone(x, y, base) : null;
+      if (c === rc) continue;
+      if (rc !== base) wr(g, rc, rs, y, x - rs, 1);
+      rs = x; rc = c;
+    }
+  }
+  if (decoAll) for (let y = qy0; y < qy1; y++) for (let x = qx0; x < qx1; x++) grassDeco(g, x, y);
+}
+const FLOWER_PX = ['#ffffff', '#ffd84d', '#f49ac1', '#c4b5fd', '#ff8a8a'];
+function grassDeco(g, x, y) {
+  const h = hash2(x, y, 201);
+  if (h > 0.9955) {                                          // tufo: base escura e três lâminas claras
+    wr(g, '#3f7f35', x, y + 1, 3, 1); wr(g, '#7dbb5f', x + 1, y - 1, 1, 2); wr(g, '#8fcc6e', x, y, 1, 1); wr(g, '#6fb356', x + 2, y, 1, 1);
+    return;
+  }
+  const patch = hash2(x >> 5, y >> 5, 203) > 0.55;           // as flores vêm em manchas, não uma por pixel
+  if (hash2(x, y, 202) > (patch ? 0.9972 : 0.9994)) {
+    const c = FLOWER_PX[Math.floor(hash2(x, y, 204) * FLOWER_PX.length)];
+    wr(g, '#3d7d36', x, y + 2, 1, 1);
+    wr(g, c, x, y - 1, 1, 1); wr(g, c, x - 1, y, 1, 1); wr(g, c, x + 1, y, 1, 1); wr(g, c, x, y + 1, 1, 1);
+    wr(g, '#ffe27a', x, y, 1, 1);
+  }
+}
+
 function pxEllipse(g, cx, cy, rx, ry, c) {
   g.fillStyle = c;
   for (let dy = -ry; dy <= ry; dy++) {
@@ -51,14 +124,19 @@ TREE_COLS.mata = ['#163d20', '#22562a', '#357a37', '#5c9e48'];
 
 // ================= Tiles =================
 function grassDetail(g, tx, ty, px, py, base, dark, light, flowers = true) {
-  wr(g, base, px, py, 16, 16);
+  if (GRASS_TONES[base]) { for (let q = 0; q < 4; q++) wr(g, grassTone(px + (q & 1) * 8 + 4, py + (q >> 1) * 8 + 4, base), px + (q & 1) * 8, py + (q >> 1) * 8, 8, 8); }   // manchas suaves de tom
+  else wr(g, base, px, py, 16, 16);
+  if (hash2(tx, ty, 210) > 0.5) {                                    // um tufo por tile em metade deles
+    const tx0 = px + 2 + Math.floor(hash2(tx, ty, 211) * 11), ty0 = py + 3 + Math.floor(hash2(tx, ty, 212) * 10);
+    wr(g, dark, tx0, ty0 + 1, 3, 1); wr(g, light, tx0 + 1, ty0 - 1, 1, 2); wr(g, light, tx0, ty0, 1, 1);
+  }
   for (let i = 0; i < 4; i++) {
     const hx = Math.floor(hash2(tx, ty, i) * 15), hy = Math.floor(hash2(tx, ty, i + 9) * 14);
     wr(g, dark, px + hx, py + hy, 1, 2);
     if (i % 2 === 0) wr(g, light, px + hx + 1, py + hy, 1, 1);
   }
   const f = hash2(tx, ty, 77);
-  if (flowers && f > 0.93) {
+  if (flowers && f > 0.9) {
     const fx = 2 + Math.floor(hash2(tx, ty, 78) * 11), fy = 2 + Math.floor(hash2(tx, ty, 79) * 11);
     const col = ['#ffffff', '#ffd84d', '#f9a8d4', '#c4b5fd'][Math.floor(f * 1000) % 4];
     wr(g, col, px + fx, py + fy, 1, 1); wr(g, col, px + fx - 1, py + fy + 1, 1, 1); wr(g, col, px + fx + 1, py + fy + 1, 1, 1);
@@ -152,10 +230,29 @@ function drawWorldTileBase(g, get, tx, ty, px, py) {
       break;
     }
     case WT.SIDEWALK: {
-      wr(g, '#cfc8bb', px, py, 16, 16);
+      // blocos de calçada: cada um com um tom levemente diferente. Um bloco atravessa a divisa do tile (a junta vertical
+      // muda de lugar a cada fileira), então a metade da esquerda usa o tom da metade da direita do tile vizinho
+      const SW = ['#cfc8bb', '#d4cdc0', '#c8c1b4', '#d2cabc', '#cbc6bc'];
+      const tone = (cx, row) => SW[Math.floor(hash2(cx, ty, 60 + row) * SW.length)];
+      const jt = (ty % 2) ? 3 : 11, jb = (ty % 2) ? 11 : 3;
+      wr(g, tone(tx - 1, 0), px, py, jt, 7); wr(g, tone(tx, 0), px + jt + 1, py, 15 - jt, 7);
+      wr(g, tone(tx - 1, 1), px, py + 8, jb, 7); wr(g, tone(tx, 1), px + jb + 1, py + 8, 15 - jb, 7);
       wr(g, '#bbb3a5', px, py + 7, 16, 1); wr(g, '#bbb3a5', px, py + 15, 16, 1);
-      wr(g, '#bbb3a5', px + ((ty % 2) ? 3 : 11), py, 1, 7); wr(g, '#bbb3a5', px + ((ty % 2) ? 11 : 3), py + 8, 1, 7);
+      wr(g, '#bbb3a5', px + jt, py, 1, 7); wr(g, '#bbb3a5', px + jb, py + 8, 1, 7);
       wr(g, '#ded8cd', px, py, 16, 1);
+      for (let i = 0; i < 3; i++) {                                    // pintinhas de desgaste
+        const sx = Math.floor(hash2(tx, ty, 70 + i) * 15), sy = 1 + Math.floor(hash2(tx, ty, 74 + i) * 13);
+        if (sy !== 7 && sx !== jt && sx !== jb) wr(g, i % 2 ? '#c2baac' : '#dcd5c8', px + sx, py + sy, 1, 1);
+      }
+      // grama que invade a borda (bordas orgânicas onde a calçada encontra o gramado)
+      const spill = (n, vx, vy) => {
+        if (n !== WT.GRASS) return;
+        for (let i = 0; i < 16; i++) {
+          const hh = hash2(tx * 16 + i, ty * 16 + i, 85 + (vx + 1) * 3 + (vy + 1));
+          if (hh > 0.72) wr(g, hh > 0.9 ? '#74b45a' : '#5aab4c', vx ? (vx > 0 ? px + 15 : px) : px + i, vy ? (vy > 0 ? py + 15 : py) : py + i, 1, 1);
+        }
+      };
+      spill(up, 0, -1); spill(dn, 0, 1); spill(lf, -1, 0); spill(rt, 1, 0);
       break;
     }
     case WT.PLAZA: {
@@ -500,7 +597,7 @@ function shoshinjiDraw(g, o, env) {
         for (let c = x0 + 4; c < x0 + w - 2; c += 5) wr(g, tileD, c, y0 + Math.floor(h * 0.45), 1, Math.ceil(h * 0.55));
         wr(g, tileD, x0, y0 + h, w, 2);
       };
-      wr(g, 'rgba(15,30,15,0.28)', x - 136, y - 2, 274, 4);
+      softShadow(g, x - 136, y - 2, 274, 4);
       // ---- anexo de dois andares (direita) ----
       wr(g, '#f3efe6', x + 40, y - 92, 94, 66);
       hip(x + 34, y - 122, 106, 32, 28);
@@ -616,20 +713,21 @@ const WORLD_KINDS = {
   bush: {
     box: (o) => [o.x - 6, o.y - 5, 12, 5],
     draw: (g, o) => {
-      wr(g, 'rgba(10,30,10,0.25)', o.x - 8, o.y - 2, 16, 3);
+      softShadow(g, o.x - 8, o.y - 2, 16, 3);
       pxCircle(g, o.x, o.y - 7, 7, '#2c6a34'); pxCircle(g, o.x - 1, o.y - 8, 5, '#46913f'); pxCircle(g, o.x - 3, o.y - 10, 2, '#7cc05c');
       if (o.flowers) { for (let i = 0; i < 5; i++) wr(g, o.flowers, o.x - 5 + Math.floor(hash2(o.tx, o.ty, i) * 10), o.y - 12 + Math.floor(hash2(o.tx, o.ty, i + 5) * 9), 1, 1); }
     },
   },
   palm: {
     box: (o) => [o.x - 3, o.y - 4, 6, 4],
-    draw: (g, o) => {
-      wr(g, 'rgba(10,30,10,0.25)', o.x - 6, o.y - 2, 12, 3);
+    draw: (g, o, env) => {
+      const wf = (env && env.frame) || 0, sway = Math.sin(wf * 0.035 + o.x * 0.07);
+      softShadow(g, o.x - 6, o.y - 2, 12, 3);
       for (let i = 0; i < 34; i++) { const bx = o.x - 1 + Math.round(Math.sin(i * 0.08) * 2); wr(g, i % 4 === 0 ? '#6b4f35' : '#8b6b4a', bx, o.y - i, 3, 1); }
       const tx = o.x + 1, ty = o.y - 36;
       const fr = [[-12, 4], [-8, -5], [0, -9], [8, -5], [12, 4], [-5, 8], [5, 8]];
       for (const [fx, fy] of fr) {
-        for (let k = 0; k <= 8; k++) { const px = Math.round(tx + (fx * k) / 8), py = Math.round(ty + (fy * k) / 8 + (k * k) / 14); wr(g, k > 5 ? '#4fb04f' : '#2f8f3f', px - 1, py, 3, 2); }
+        for (let k = 0; k <= 8; k++) { const px = Math.round(tx + (fx * k) / 8 + sway * 1.8 * (k / 8) ** 2), py = Math.round(ty + (fy * k) / 8 + (k * k) / 14); wr(g, k > 5 ? '#4fb04f' : '#2f8f3f', px - 1, py, 3, 2); }
       }
       wr(g, '#7a5a2a', tx - 2, ty + 1, 2, 2); wr(g, '#7a5a2a', tx + 1, ty + 2, 2, 2);
     },
@@ -654,7 +752,7 @@ const WORLD_KINDS = {
       const varal = !plain && !o.garage && v(5) < 0.3;
       const doorCol = plain ? '#7a4f2a' : ['#7a4f2a', '#7a4f2a', '#1f4e79', '#3f6b3a', '#8b2e2e', '#d6d3d1'][Math.floor(v(8) * 6)];
       const carCol = ['#dc2626', '#f8fafc', '#1f2937', '#9ca3af', '#2563eb', '#16a34a', '#f5b301'][Math.floor(v(9) * 7)];
-      wr(g, 'rgba(15,30,15,0.28)', x + 3, y - 1, pw, 4);
+      softShadow(g, x + 3, y - 1, pw, 4);
       wr(g, wall, x, y - wallH, pw, wallH);
       wr(g, shadeHex(wall, -0.12), x, y - 4, pw, 4);
       wr(g, shadeHex(wall, -0.2), x + pw - 2, y - wallH, 2, wallH);
@@ -783,7 +881,7 @@ const WORLD_KINDS = {
       const { x, y, pw, pd } = o;
       const S = SHOPS[o.seed % SHOPS.length];
       const wallH = 32, n = env.night;
-      wr(g, 'rgba(15,30,15,0.28)', x + 3, y - 1, pw, 4);
+      softShadow(g, x + 3, y - 1, pw, 4);
       // laje plana com platibanda (comércio), vista de cima
       wr(g, '#9ca3af', x, y - pd - 2, pw, pd + 2 - wallH);
       for (let r = y - pd; r < y - wallH; r += 3) wr(g, '#8b929e', x + 2, r, pw - 4, 1);
@@ -827,7 +925,7 @@ const WORLD_KINDS = {
       const fx = east ? x + pw - fw : x;
       const rf = S.roof || '#a3a8b0', clay = !!S.roof && S.roof.toLowerCase() !== '#8b929e' && S.roof.toLowerCase() !== '#334155';
       const par = shadeHex(S.wall, 0.06), parD = shadeHex(S.wall, -0.16);
-      wr(g, 'rgba(15,30,15,0.28)', x + 3, y - 1, pw, 4);
+      softShadow(g, x + 3, y - 1, pw, 4);
       // ---- laje / telhado ----
       wr(g, rf, x, top, pw, roofH);
       for (let r = top + 4; r < top + roofH; r += 4) wr(g, shadeHex(rf, clay ? -0.16 : -0.07), x + 3, r, pw - 6, 1);
@@ -905,12 +1003,12 @@ const WORLD_KINDS = {
       if (S.crates) {
         for (let i = 0; i < 3; i++) { const cy = y - 30 + i * 8; wr(g, '#a16207', cx - 2, cy, 5, 5); wr(g, S.goods[i % S.goods.length], cx - 1, cy, 3, 2); }
       } else if (['PADARIA', 'LANCHES', 'SORVETES', 'ACAI', 'PASTEL', 'SUSHI'].includes(S.name)) {
-        wr(g, 'rgba(15,30,15,0.22)', cx - 6, y - 6, 12, 3);
+        softShadow(g, cx - 6, y - 6, 12, 3);
         wr(g, '#e5e7eb', cx - 1, y - 18, 2, 12); wr(g, '#9ca3af', cx - 4, y - 8, 8, 2);          // mesinha
         pxCircle(g, cx, y - 22, 7, S.awn); pxCircle(g, cx, y - 23, 6, shadeHex(S.awn, 0.15));    // ombrelone
         for (let i = -4; i <= 4; i += 4) wr(g, '#f8fafc', cx + i - 1, y - 27, 2, 8);
       } else {
-        wr(g, 'rgba(15,30,15,0.22)', cx - 5, y - 4, 10, 3);
+        softShadow(g, cx - 5, y - 4, 10, 3);
         wr(g, '#9a4a2b', cx - 3, y - 8, 6, 5); wr(g, '#7a3a20', cx - 3, y - 4, 6, 1);              // vaso
         pxCircle(g, cx, y - 12, 4, '#2c6a34'); pxCircle(g, cx - 1, y - 13, 3, '#46913f');
         if (k % 2) { wr(g, '#f472b6', cx + 1, y - 14, 1, 1); wr(g, '#fde047', cx - 2, y - 12, 1, 1); }
@@ -924,7 +1022,7 @@ const WORLD_KINDS = {
     draw: (g, o, env) => {
       const { x, y, pw, pd } = o;
       const wallH = 20;
-      wr(g, 'rgba(15,30,15,0.28)', x + 3, y - 1, pw, 4);
+      softShadow(g, x + 3, y - 1, pw, 4);
       wr(g, '#b07a4a', x, y - wallH, pw, wallH);
       for (let c = 2; c < pw; c += 4) wr(g, '#8f5e36', x + c, y - wallH, 1, wallH);
       wr(g, '#6e4426', x, y - 2, pw, 2);
@@ -949,7 +1047,7 @@ const WORLD_KINDS = {
       const x = o.x, y = o.y, n = env.night;
       const cream = '#f4ead2', creamD = '#e3d3ad', gold = '#e9c46a', goldD = '#c9a24a', dome = '#8f9a94', domeD = '#6f7a75';
       const glass = n ? '#ffd66b' : '#4b5563';
-      wr(g, 'rgba(15,30,15,0.28)', x - 46, y - 2, 98, 4);
+      softShadow(g, x - 46, y - 2, 98, 4);
       // nave e telhado de barro atrás
       wr(g, '#c2553a', x - 34, y - 92, 68, 30);
       for (let r = 0; r < 30; r += 3) wr(g, '#a8442f', x - 34, y - 92 + r, 68, 1);
@@ -1059,7 +1157,7 @@ const WORLD_KINDS = {
         wr(g, 'rgba(0,0,0,0.2)', x - hb + 3, y0 + h + 1, hb * 2 - 6, 2);
         for (const s of [-1, 1]) { wr(g, tileDD, s < 0 ? x - hb - 2 : x + hb, y0 + h - 4, 2, 3); wr(g, tileD, s < 0 ? x - hb - 1 : x + hb - 1, y0 + h - 6, 1, 2); }
       };
-      wr(g, 'rgba(15,30,15,0.28)', x - 62, y - 2, 126, 4);
+      softShadow(g, x - 62, y - 2, 126, 4);
       // piso vermelho (varanda) e escadaria larga no meio
       wr(g, '#b4533f', x - 58, y - 12, 116, 12); wr(g, '#c9654e', x - 58, y - 12, 116, 2); wr(g, '#8f3f2e', x - 58, y - 2, 116, 2);
       for (let st = 0; st < 4; st++) wr(g, st % 2 ? '#a14a37' : '#c45f49', x - 22 - st * 2, y - 10 + st * 2, 44 + st * 4, 2);
@@ -1133,7 +1231,7 @@ const WORLD_KINDS = {
         let r = 0; for (const ch of str) { drawPixelText(g, ch, bx + 2, y - h + r * 7, '#111827'); r++; }
         wr(g, '#dc2626', bx + 1, y - 6, 8, 1);
       };
-      wr(g, 'rgba(15,30,15,0.28)', x - 56, y - 2, 114, 4);
+      softShadow(g, x - 56, y - 2, 114, 4);
       // plataforma de pedra com degraus no meio
       wr(g, stone, x - 54, y - 12, 108, 12); wr(g, stoneL, x - 54, y - 12, 108, 2); wr(g, stoneD, x - 54, y - 2, 108, 2);
       wr(g, stoneD, x - 54, y - 7, 108, 1);
@@ -1199,7 +1297,7 @@ const WORLD_KINDS = {
     draw: (g, o, env) => {
       const x = o.x, y = o.y, n = env.night;
       const red = '#c8102e', redD = '#9f0d24';
-      wr(g, 'rgba(15,30,15,0.28)', x - 120, y - 2, 244, 4);
+      softShadow(g, x - 120, y - 2, 244, 4);
       // galpão de trás com teto em arco (claraboia)
       wr(g, '#e5e7eb', x - 44, y - 132, 88, 70);
       for (let r = 0; r < 70; r++) {
@@ -1334,7 +1432,7 @@ const WORLD_KINDS = {
     box: (o) => [o.x - 9, o.y - 5, 18, 5],
     draw: (g, o) => {
       const { x, y } = o;
-      wr(g, 'rgba(15,30,15,0.25)', x - 9, y - 2, 20, 3);
+      softShadow(g, x - 9, y - 2, 20, 3);
       wr(g, '#64748b', x - 9, y - 20, 2, 20); wr(g, '#64748b', x + 7, y - 20, 2, 20);
       wr(g, '#cfe8ff', x - 7, y - 18, 14, 10); wr(g, '#9cc9e8', x - 7, y - 18, 14, 1);
       wr(g, '#9a5a2c', x - 7, y - 7, 14, 2);
@@ -1383,7 +1481,7 @@ const WORLD_KINDS = {
     box: (o) => [o.x - 8, o.y - 6, 16, 6],
     draw: (g, o) => {
       const { x, y } = o;
-      wr(g, 'rgba(15,30,15,0.25)', x - 4, y - 2, 20, 3);
+      softShadow(g, x - 4, y - 2, 20, 3);
       wr(g, '#cbd5e1', x - 3, y - 50, 6, 50); wr(g, '#94a3b8', x + 1, y - 50, 2, 50);
       wr(g, '#e2e8f0', x - 10, y - 66, 20, 16); wr(g, '#94a3b8', x + 5, y - 66, 5, 16); wr(g, '#f1f5f9', x - 10, y - 66, 20, 2);
       wr(g, '#0055a4', x - 10, y - 58, 20, 2);
@@ -1401,7 +1499,7 @@ const WORLD_KINDS = {
     box: (o) => [o.x - 12, o.y - 8, 24, 8],
     draw: (g, o) => {
       const { x, y } = o;
-      wr(g, 'rgba(15,30,15,0.3)', x - 12, y - 2, 26, 3);
+      softShadow(g, x - 12, y - 2, 26, 3);
       wr(g, '#c62828', x - 10, y - 14, 20, 8); wr(g, '#e53935', x - 10, y - 14, 20, 2);
       wr(g, '#1f2937', x + 1, y - 24, 9, 10); wr(g, '#9cc9e8', x + 2, y - 23, 7, 5);
       wr(g, '#374151', x - 8, y - 18, 2, 4);
@@ -1413,7 +1511,7 @@ const WORLD_KINDS = {
     box: (o) => [o.x - 28, o.y - 20, 56, 20],
     draw: (g, o) => {
       const { x, y } = o;
-      wr(g, 'rgba(15,30,15,0.25)', x - 26, y - 2, 58, 3);
+      softShadow(g, x - 26, y - 2, 58, 3);
       wr(g, '#d1e7dd', x - 28, y - 22, 56, 22);
       for (let c = 0; c < 56; c += 7) wr(g, '#94b8a8', x - 28 + c, y - 22, 1, 22);
       for (let r = 0; r < 12; r++) wr(g, r < 2 ? '#f1f8f4' : '#e3f1ea', x - 28 + r, y - 34 + r, 56 - r * 2, 1);
@@ -1450,7 +1548,7 @@ const WORLD_KINDS = {
     box: (o) => [o.x - 20, o.y - 8, 40, 8],
     draw: (g, o) => {
       const { x, y } = o;
-      wr(g, 'rgba(15,30,15,0.25)', x - 22, y - 2, 46, 4);
+      softShadow(g, x - 22, y - 2, 46, 4);
       // gangorras
       wr(g, '#2563eb', x - 30, y - 4, 2, 4); wr(g, '#facc15', x - 36, y - 6, 14, 2); pxCircle(g, x - 36, y - 8, 2, '#facc15'); pxCircle(g, x - 23, y - 6, 2, '#facc15');
       // escorregador azul em espiral (à esquerda)
@@ -1513,7 +1611,7 @@ const WORLD_KINDS = {
     box: (o) => (o.parked ? null : [o.x - 9, o.y - 8, 18, 8]),
     draw: (g, o) => {
       const { x, y } = o; const c = o.color || '#dc2626';
-      wr(g, 'rgba(15,30,15,0.3)', x - 9, y - 2, 20, 3);
+      softShadow(g, x - 9, y - 2, 20, 3);
       wr(g, c, x - 9, y - 12, 18, 10); wr(g, shadeHex(c, -0.25), x - 9, y - 4, 18, 2);
       wr(g, '#bfe3ff', x - 6, y - 16, 12, 5); wr(g, c, x - 7, y - 17, 14, 2);
       wr(g, '#111827', x - 8, y - 3, 4, 3); wr(g, '#111827', x + 4, y - 3, 4, 3);
@@ -1523,7 +1621,7 @@ const WORLD_KINDS = {
     box: (o) => [o.x - 22, o.y - 10, 44, 10],
     draw: (g, o) => {
       const { x, y } = o;
-      wr(g, 'rgba(15,30,15,0.3)', x - 22, y - 2, 46, 3);
+      softShadow(g, x - 22, y - 2, 46, 3);
       wr(g, '#f5b301', x - 22, y - 20, 44, 18); wr(g, '#d49b00', x - 22, y - 6, 44, 3);
       for (let c = -18; c < 18; c += 7) wr(g, '#1f2937', x + c, y - 17, 5, 6);
       wr(g, '#111827', x - 22, y - 10, 44, 2);
@@ -1587,7 +1685,7 @@ const WORLD_KINDS = {
     box: (o) => [o.x - 11, o.y - 6, 22, 6],
     draw: (g, o) => {
       const { x, y } = o;
-      wr(g, 'rgba(15,30,15,0.28)', x - 11, y - 2, 24, 3);
+      softShadow(g, x - 11, y - 2, 24, 3);
       wr(g, '#7a4520', x - 10, y - 17, 20, 2);                       // banco de trás
       wr(g, '#5b3a1f', x - 8, y - 12, 2, 10); wr(g, '#5b3a1f', x + 6, y - 12, 2, 10);
       wr(g, '#9a5a2c', x - 11, y - 14, 22, 5); wr(g, '#c08050', x - 11, y - 14, 22, 1); wr(g, '#7a4520', x - 11, y - 10, 22, 1);
@@ -1960,8 +2058,7 @@ function drawNpcChar(g, look, dir, lastH, moving, walkIdx, cx, by, frameNo) {
   else if (dir === 0 && A.wave && A.wave.length && Math.floor(frameNo / 90) % 5 === 0) f = A.wave[0];
   else f = list[0];
   const dw = f.w / 4, dh = f.h / 4;
-  g.fillStyle = 'rgba(10,20,15,0.3)';
-  g.fillRect(Math.round(cx - 6), Math.round(by - 2), 12, 3);
+  softShadow(g, Math.round(cx - 8), Math.round(by - 4), 16, 4);
   g.save();
   g.imageSmoothingEnabled = false;
   g.translate(Math.round(cx * 4) / 4, Math.round((by - (moving && walkIdx % 2 ? 0.5 : 0)) * 4) / 4);
@@ -1990,8 +2087,7 @@ function drawWorldChar(g, id, look, dir, lastH, moving, walkIdx, cx, by, frameNo
   const effScale = isTuti ? 1 : scale;
   const dw = (f.w / 4) * effScale, dh = (f.h / 4) * effScale;
   // sombra
-  g.fillStyle = 'rgba(10,20,15,0.3)';
-  g.fillRect(Math.round(cx - 6 * effScale), Math.round(by - 2), Math.round(12 * effScale), 3);
+  softShadow(g, Math.round(cx - 8 * effScale), Math.round(by - 4), Math.round(16 * effScale), 4);
   g.save();
   g.imageSmoothingEnabled = false;
   g.translate(Math.round(cx * 4) / 4, Math.round((by + bob * 0.25) * 4) / 4);

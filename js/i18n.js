@@ -2,6 +2,7 @@
 const I18N = {
   pt: {
     spot_title: 'ESCOLHA UM LUGAR', spot_back: 'VOLTAR', spot_soon: 'EM BREVE', spot_change: 'Trocar de lugar',
+    zone_matriz: 'Igreja Matriz', zone_short_matriz: 'IGREJA MATRIZ', zone_ikeda: 'Parque Ikeda', zone_short_ikeda: 'PARQUE IKEDA', zone_memorial: 'Memorial da Imigração Japonesa', zone_short_memorial: 'MEMORIAL', zone_tenrikyo: 'Igreja Tenrikyo Três Barras', zone_short_tenrikyo: 'TENRIKYO',
     spot_matriz: 'Igreja Matriz', spot_tenrikyo: 'Igreja Tenrikyo', spot_memorial: 'Memorial da Imigração Japonesa', spot_ikeda: 'Parque Ikeda', spot_budista: 'Templo Budista', spot_suculentas: 'Rancho das Suculentas',
     start: 'INICIAR JOGO', ranking: 'RANKING', achievements: 'CONQUISTAS', settings: 'CONFIGURAÇÕES',
     pick_hint: 'TOQUE NO PERSONAGEM PARA ESCOLHER',
@@ -47,7 +48,7 @@ const I18N = {
     tut_kbd_2: 'Espaço, E ou Enter: conversar com os moradores e interagir.',
     tut_kbd_3: 'M: mapa. P ou Esc: pausa. A seta dourada aponta a missão.',
     tut_kbd_4: 'Nos desafios: setas para andar, Espaço ou Cima para pular. Pule em cima dos bichinhos.',
-    tut_touch_1: 'Arraste o joystick para andar. O botão pequeno liga a corrida.',
+    tut_touch_1: 'Use as setas para andar. O botão pequeno liga a corrida.',
     tut_touch_2: 'Toque no botão grande para conversar e interagir.',
     tut_touch_3: 'Os botões de cima abrem mapa, missões e pausa. A seta dourada aponta a missão.',
     tut_touch_4: 'Nos desafios: botões dos lados para andar e botão vermelho para pular.',
@@ -133,6 +134,7 @@ const I18N = {
   },
   en: {
     spot_title: 'CHOOSE A PLACE', spot_back: 'BACK', spot_soon: 'COMING SOON', spot_change: 'Change place',
+    zone_matriz: 'Mother Church', zone_short_matriz: 'MOTHER CHURCH', zone_ikeda: 'Ikeda Park', zone_short_ikeda: 'IKEDA PARK', zone_memorial: 'Japanese Immigration Memorial', zone_short_memorial: 'MEMORIAL', zone_tenrikyo: 'Tenrikyo Church of Três Barras', zone_short_tenrikyo: 'TENRIKYO',
     spot_matriz: 'Mother Church', spot_tenrikyo: 'Tenrikyo Church', spot_memorial: 'Japanese Immigration Memorial', spot_ikeda: 'Ikeda Park', spot_budista: 'Buddhist Temple', spot_suculentas: 'Succulent Ranch',
     start: 'START GAME', ranking: 'RANKING', achievements: 'ACHIEVEMENTS', settings: 'SETTINGS',
     pick_hint: 'TAP A CHARACTER TO CHOOSE',
@@ -180,7 +182,7 @@ const I18N = {
     tut_kbd_2: 'Space, E or Enter: talk to people and interact.',
     tut_kbd_3: 'M: map. P or Esc: pause. The gold arrow points to your mission.',
     tut_kbd_4: 'In challenges: arrows to walk, Space or Up to jump. Jump on the bugs.',
-    tut_touch_1: 'Drag the joystick to walk. The small button turns running on.',
+    tut_touch_1: 'Use the arrows to walk. The small button turns running on.',
     tut_touch_2: 'Tap the big button to talk and interact.',
     tut_touch_3: 'Top buttons open map, missions and pause. The gold arrow points to your mission.',
     tut_touch_4: 'In challenges: side buttons to walk, red button to jump.',
@@ -266,6 +268,7 @@ const I18N = {
   },
   es: {
     spot_title: 'ELIGE UN LUGAR', spot_back: 'VOLVER', spot_soon: 'PRÓXIMAMENTE', spot_change: 'Cambiar de lugar',
+    zone_matriz: 'Iglesia Matriz', zone_short_matriz: 'IGLESIA MATRIZ', zone_ikeda: 'Parque Ikeda', zone_short_ikeda: 'PARQUE IKEDA', zone_memorial: 'Memorial de la Inmigración Japonesa', zone_short_memorial: 'MEMORIAL', zone_tenrikyo: 'Iglesia Tenrikyo Três Barras', zone_short_tenrikyo: 'TENRIKYO',
     spot_matriz: 'Iglesia Matriz', spot_tenrikyo: 'Iglesia Tenrikyo', spot_memorial: 'Memorial de la Inmigración Japonesa', spot_ikeda: 'Parque Ikeda', spot_budista: 'Templo Budista', spot_suculentas: 'Rancho de las Suculentas',
     start: 'INICIAR JUEGO', ranking: 'RANKING', achievements: 'LOGROS', settings: 'AJUSTES',
     pick_hint: 'TOCA UN PERSONAJE PARA ELEGIR',
@@ -311,7 +314,7 @@ const I18N = {
     tut_kbd_2: 'Espacio, E o Enter: hablar con los vecinos e interactuar.',
     tut_kbd_3: 'M: mapa. P o Esc: pausa. La flecha dorada señala la misión.',
     tut_kbd_4: 'En los desafíos: flechas para caminar, Espacio o Arriba para saltar. Salta sobre los bichitos.',
-    tut_touch_1: 'Arrastra el joystick para caminar. El botón pequeño activa la carrera.',
+    tut_touch_1: 'Usa las flechas para caminar. El botón pequeño activa la carrera.',
     tut_touch_2: 'Toca el botón grande para hablar e interactuar.',
     tut_touch_3: 'Los botones de arriba abren mapa, misiones y pausa. La flecha dorada señala la misión.',
     tut_touch_4: 'En los desafíos: botones de los lados para caminar y botón rojo para saltar.',

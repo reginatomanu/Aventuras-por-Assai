@@ -773,24 +773,65 @@ const SPOTS = [
   { id: 'budista' }, { id: 'suculentas' },
 ];
 let spotFresh = false;
+// Qual desafio (fase de plataforma) mede o progresso de cada lugar: as estrelas guardadas em bestStars viram o selo do card
+const SPOT_STAGE = { matriz: 1, ikeda: 2, memorial: 3, tenrikyo: 'B' };
+const STAR_ROWS = ['...X...', '..XXX..', 'XXXXXXX', '.XXXXX.', '..XXX..', '.XX.XX.', '.X...X.'];
+const STAR_PATH = STAR_ROWS.map((r, y) => [...r].map((c, x) => (c === 'X' ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('');
+const starSvg = (on) => `<svg viewBox="0 0 7 7" shape-rendering="crispEdges" class="${on ? 'on' : 'off'}" aria-hidden="true"><path d="${STAR_PATH}"/></svg>`;
+// Foto -> miniatura em pixel art: recorte 3:2 reduzido a 96x64, cores reduzidas (7 níveis por canal) com pontilhado ordenado
+// (BAYER4, em sprites.js). O CSS amplia sem suavizar. Se o navegador não deixar ler os pixels (página aberta de file://), fica só a redução.
+function pixelateSpot(cv, img) {
+  const g = cv.getContext('2d'), w = cv.width, h = cv.height, iw = img.naturalWidth, ih = img.naturalHeight;
+  if (!iw || !ih) return;
+  let sx = 0, sy = 0, sw = iw, sh = ih;
+  if (iw / ih > w / h) { sw = ih * w / h; sx = (iw - sw) / 2; } else { sh = iw * h / w; sy = (ih - sh) / 2; }
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+  try {
+    const d = g.getImageData(0, 0, w, h), p = d.data, L = 7;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, th = (BAYER4[(y & 3) * 4 + (x & 3)] / 16 - 0.5) * (255 / L) * 0.85;
+      for (let c = 0; c < 3; c++) {
+        const v = Math.max(0, Math.min(255, (p[i + c] - 128) * 1.1 + 128 + th));
+        p[i + c] = Math.round(v / 255 * (L - 1)) / (L - 1) * 255;
+      }
+    }
+    g.putImageData(d, 0, 0);
+  } catch (e) { /* canvas "sujo": sem pontilhado */ }
+}
 function showSpots(fresh) {
   spotFresh = !!fresh;
   const grid = $('spot-grid');
   grid.innerHTML = '';
-  for (const sp of SPOTS) {
+  SPOTS.forEach((sp, idx) => {
+    const cell = document.createElement('div');
+    cell.className = 'spot-cell'; cell.style.setProperty('--i', idx);
     const b = document.createElement('button');
     b.className = 'spot-card' + (sp.open ? '' : ' locked');
     b.dataset.lock = t('spot_soon');
     if (!sp.open) b.setAttribute('aria-disabled', 'true');
-    const img = document.createElement('img');
-    img.src = 'assets/fotos/' + (sp.img || sp.id + '.jpg') + '?v=10'; img.alt = '';
-    if (sp.img && sp.img.endsWith('.png')) img.className = 'pixel';   // captura do jogo: sem suavizar
-    const label = document.createElement('span'); label.textContent = t('spot_' + sp.id);
-    b.append(img, label);
+    const cv = document.createElement('canvas');
+    cv.className = 'spot-pix'; cv.width = 96; cv.height = 64;
+    const img = new Image();
+    img.onload = () => pixelateSpot(cv, img);
+    img.src = 'assets/fotos/' + (sp.img || sp.id + '.jpg') + '?v=10';
+    const label = document.createElement('span'); label.className = 'spot-name'; label.textContent = t('spot_' + sp.id);
+    const shot = document.createElement('div'); shot.className = 'spot-shot';
+    shot.append(cv, label);
+    const stage = SPOT_STAGE[sp.id];
+    if (sp.open && stage !== undefined) {
+      const n = Math.min(3, bestStars[stage] || 0), stars = document.createElement('div');
+      stars.className = 'spot-stars'; stars.setAttribute('aria-label', n + '/3 ★');
+      stars.innerHTML = [0, 1, 2].map((k) => starSvg(k < n)).join('') + `<span class="spot-code">${esc(STAGES[stage].code)}</span>`;
+      shot.append(stars);
+    }
+    const inner = document.createElement('div'); inner.className = 'spot-inner'; inner.append(shot);
+    b.append(inner);
     b.setAttribute('aria-label', t('spot_' + sp.id) + (sp.open ? '' : ' — ' + t('spot_soon')));
     b.addEventListener('click', () => { if (sp.open) { Audio8.sfx.select && Audio8.sfx.select(); enterSpot(sp.id); } });
-    grid.appendChild(b);
-  }
+    cell.append(b);
+    grid.appendChild(cell);
+  });
   $('spot-screen').classList.remove('hidden');
   state = 'spots';
   const first = grid.querySelector('.spot-card:not(.locked)');
@@ -938,6 +979,7 @@ function goToMenu() {
   initPetals();
   Audio8.playMusic('title');
   updateMobileControls();
+  Curtain.reveal();
 }
 
 function completeStage(viaSecret) {
@@ -1118,6 +1160,7 @@ function update() {
   if (inputsDirty && (state === 'world' || state === 'playing') && !anyModalOpen() && !World.busy()) restoreHeldMovement();
   frame++;
   updatePetals();
+  updateCurtain();
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.x += p.vx; p.y += p.vy; p.vx *= 0.96; p.vy += p.up ? -0.02 : 0.08;
@@ -1231,7 +1274,6 @@ function update() {
     player.walkIdx = 0;
     player.walkTimer = 0;
   }
-
   // Lanternas: bater a cabeça acende!
   for (const l of lanterns) {
     if (!overlap(player, l)) continue;
@@ -1730,6 +1772,39 @@ function drawNightCloudCluster(cx, cy, w) {
   pxCircle(ctx, cx + w * 0.15, cy - 3, 7, '#263c7a');
 }
 
+// Cortina global de transição (pixelCurtain, em sprites.js): reveal() começa escuro e dissolve; usada ao entrar em fases/minigames
+// e ao voltar para a tela inicial. O mapa aberto tem a sua própria (World.fadeTo), que usa a mesma função de desenho.
+const Curtain = { a: 0, target: 0, reveal() { this.a = 1; this.target = 0; } };
+function updateCurtain() {
+  if (Curtain.a === Curtain.target) return;
+  Curtain.a += Math.sign(Curtain.target - Curtain.a) * 0.065;
+  if (Math.abs(Curtain.a - Curtain.target) < 0.065) Curtain.a = Curtain.target;
+}
+
+// Pétalas de cerejeira da tela inicial, por cima do céu estrelado e da cena: três profundidades (longe: pequena, lenta e
+// translúcida; perto: grande e mais rápida), cada uma derivando para a esquerda, balançando e girando. Tudo calculado do `frame`.
+function drawMenuPetals() {
+  const rnd = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const cols = ['#ffc4e1', '#f9a8d4', '#ffffff', '#f284b8'];
+  for (let i = 0; i < 60; i++) {
+    const d = i % 3, vx = -(0.1 + d * 0.09 + rnd(i, 1) * 0.08), vy = 0.16 + d * 0.13 + rnd(i, 2) * 0.1;
+    const sp = W + 40, hp = H + 30;
+    const x = (((rnd(i, 3) * sp + vx * frame) % sp) + sp) % sp - 20 + Math.sin(frame * 0.02 + i * 1.7) * (3 + d * 2);
+    const y = (((rnd(i, 4) * hp + vy * frame) % hp) + hp) % hp - 15;
+    const px = Math.round(x), py = Math.round(y), c = cols[i % 4], fl = Math.floor(frame * 0.08 + i) % 4;
+    ctx.globalAlpha = d === 0 ? 0.65 : 1;
+    ctx.fillStyle = c;
+    if (d === 0) { ctx.fillRect(px, py, fl % 2 ? 1 : 2, fl % 2 ? 2 : 1); }
+    else if (d === 1) { ctx.fillRect(px, py, 2, 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(px + (fl & 1), py, 1, 1); }
+    else {
+      if (fl % 2) { ctx.fillRect(px, py + 1, 4, 2); ctx.fillRect(px + 1, py, 2, 1); ctx.fillRect(px + 1, py + 3, 2, 1); }
+      else { ctx.fillRect(px + 1, py, 2, 4); ctx.fillRect(px, py + 1, 1, 2); ctx.fillRect(px + 3, py + 1, 1, 2); }
+      ctx.fillStyle = '#ffe9f3'; ctx.fillRect(px + 1, py + 1, 1, 1);   // brilho
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawMenu() {
   theme = THEMES.night;
   bandedSky(THEMES.night.sky);
@@ -1801,6 +1876,7 @@ function drawMenu() {
   drawSakuraBranch(ctx, W, false);
   drawSakuraBranch(ctx, W, true);
   drawPetals();
+  drawMenuPetals();
 }
 
 // ================= Loop =================
@@ -1811,6 +1887,7 @@ function draw() {
   if (state === 'menu' || state === 'spots') drawMenu();   // a tela de lugares cobre o menu, que segue desenhado por baixo
   else if (World.isViewing() || World.pending()) World.draw();
   else drawWorld();
+  pixelCurtain(ctx, Curtain.a);   // cortina de pixels das trocas de tela (0 = nada)
   ctx.restore();
 }
 
@@ -1852,3 +1929,53 @@ function boot() {
   requestAnimationFrame(loop);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+
+// ================= Acento em maiúscula (fonte Press Start 2P) =================
+// A Press Start 2P desenha as maiúsculas acentuadas (É, Ó, Ã...) do tamanho de minúsculas ("JOSé"). Cada uma vira a letra
+// sem acento dentro de um <span class="cap-acc" data-a="a"> (a agudo, c circunflexo, t til, g grave, d trema), e o CSS desenha o acento em pixels por cima (::before). Um observador refaz
+// o ajuste sempre que um texto da página muda (traduções, diálogos, cards).
+(function () {
+  const MAP = { 'Á': 'Aa', 'É': 'Ea', 'Í': 'Ia', 'Ó': 'Oa', 'Ú': 'Ua', 'Â': 'Ac', 'Ê': 'Ec', 'Ô': 'Oc', 'Ã': 'At', 'Õ': 'Ot', 'À': 'Ag', 'Ñ': 'Nt', 'Ü': 'Ud' };
+  const RE = /[ÁÉÍÓÚÂÊÔÃÕÀÑÜ]/;
+  const pixelFont = (el) => /Press Start 2P/.test(getComputedStyle(el).fontFamily.split(',')[0]);
+  function fixNode(tn) {
+    const p = tn.parentElement;
+    if (!p || !RE.test(tn.nodeValue) || p.closest('.cap-wrap, script, style, textarea, input') || !pixelFont(p)) return;
+    // tudo num só <span>: dentro de botão flex com gap, pedaços soltos viravam itens separados ("PR Ó XIMO")
+    const frag = document.createElement('span');
+    frag.className = 'cap-wrap';
+    let buf = '';
+    for (const ch of tn.nodeValue) {
+      const m = MAP[ch];
+      if (!m) { buf += ch; continue; }
+      if (buf) { frag.appendChild(document.createTextNode(buf)); buf = ''; }
+      const s = document.createElement('span');
+      s.className = 'cap-acc'; s.dataset.a = m[1]; s.textContent = m[0];
+      frag.appendChild(s);
+    }
+    if (buf) frag.appendChild(document.createTextNode(buf));
+    // leitor de tela: lê o texto original (com acento); a versão desenhada fica escondida dele
+    frag.setAttribute('aria-hidden', 'true');
+    const sr = document.createElement('span');
+    sr.className = 'sr-only cap-wrap'; sr.textContent = tn.nodeValue;
+    const box = document.createDocumentFragment(); box.append(sr, frag);
+    tn.replaceWith(box);
+  }
+  function scan(root) {
+    if (root.nodeType === 3) { fixNode(root); return; }
+    if (root.nodeType !== 1) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const list = [];
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (RE.test(n.nodeValue)) list.push(n);
+    list.forEach(fixNode);
+  }
+  const run = () => scan(document.body);
+  new MutationObserver((muts) => {
+    for (const m of muts) {
+      if (m.type === 'characterData') fixNode(m.target);
+      else m.addedNodes.forEach(scan);
+    }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  run();
+  if (document.fonts) document.fonts.ready.then(run);
+})();

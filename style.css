@@ -194,6 +194,7 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
   box-shadow: 0 0.2em 0 #7a5800;
 }
 
+
 /* ---------- Controles touch ---------- */
 .mobile-controls {
   --ctrl-size: 96px;
@@ -409,7 +410,10 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
 .chip-btn:disabled { opacity: 0.5; cursor: default; }
 
 .controls-hint {
-  font-size: max(7px, 0.78cqw);
+  /* uma linha só: o texto encolhe junto com a tela (antes o piso de 7px quebrava "P: pausa" em telas pequenas) */
+  white-space: nowrap;
+  max-width: 96cqw;
+  font-size: clamp(4px, 0.9cqw, 11px);
   color: #e2e8f0;
   background: rgba(15, 32, 66, 0.85);
   border: 0.18cqw solid rgba(245, 179, 1, 0.65);
@@ -592,7 +596,24 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
   background: linear-gradient(180deg, rgba(0, 32, 72, 0.72) 0%, rgba(0, 32, 72, 0) 100%);
 }
 .wh-left, .wh-right { display: flex; align-items: center; gap: 1.2em; }
-#wh-clock { font-size: 1.2em; color: #fff; }
+/* Relógio: placa azul com filete dourado, ícone de sol/lua em pixel e sombra projetada em degrau */
+#wh-clock {
+  display: inline-flex; align-items: center; gap: 0.7em;
+  font-size: 1.2em; color: #fff; letter-spacing: 0.06em;
+  padding: 0.38em 0.8em 0.38em 0.7em;
+  background: linear-gradient(180deg, #14407e 0%, #002a5c 100%);
+  border: 0.12em solid var(--amarelo);
+  border-radius: 0.28em;
+  text-shadow: 0.1em 0.1em 0 #00132b;
+  box-shadow: 0 0 0 0.09em var(--azul-escuro), 0 0.22em 0 0.09em #00132b, 0 0.5em 0.9em rgba(0, 0, 0, 0.5);
+}
+#wh-clock::before {
+  content: ''; display: block; flex: none;
+  width: 0.125em; height: 0.125em; margin: 0 1em 1em 0;   /* o ícone é feito de sombras de 1 pixel (9x9 pixels = 1.125em) */
+  background: transparent; color: transparent;
+  box-shadow: 0.375em 0.0em 0 #ffb300, 0.625em 0.0em 0 #ffb300, 0.125em 0.125em 0 #ffb300, 0.875em 0.125em 0 #ffb300, 0.375em 0.25em 0 #ffd84d, 0.5em 0.25em 0 #ffd84d, 0.625em 0.25em 0 #ffd84d, 0.0em 0.375em 0 #ffb300, 0.25em 0.375em 0 #ffd84d, 0.375em 0.375em 0 #ffd84d, 0.5em 0.375em 0 #ffd84d, 0.625em 0.375em 0 #ffd84d, 0.75em 0.375em 0 #ffd84d, 1.0em 0.375em 0 #ffb300, 0.25em 0.5em 0 #ffd84d, 0.375em 0.5em 0 #ffd84d, 0.5em 0.5em 0 #ffd84d, 0.625em 0.5em 0 #ffd84d, 0.75em 0.5em 0 #ffd84d, 0.0em 0.625em 0 #ffb300, 0.25em 0.625em 0 #ffd84d, 0.375em 0.625em 0 #ffd84d, 0.5em 0.625em 0 #ffd84d, 0.625em 0.625em 0 #ffd84d, 0.75em 0.625em 0 #ffd84d, 1.0em 0.625em 0 #ffb300, 0.375em 0.75em 0 #ffd84d, 0.5em 0.75em 0 #ffd84d, 0.625em 0.75em 0 #ffd84d, 0.125em 0.875em 0 #ffb300, 0.875em 0.875em 0 #ffb300, 0.375em 1.0em 0 #ffb300, 0.625em 1.0em 0 #ffb300;
+}
+#wh-clock[data-tod='night']::before { box-shadow: 0.375em 0.0em 0 #dbe9ff, 0.5em 0.0em 0 #dbe9ff, 0.625em 0.0em 0 #dbe9ff, 0.25em 0.125em 0 #dbe9ff, 0.375em 0.125em 0 #dbe9ff, 0.5em 0.125em 0 #dbe9ff, 0.125em 0.25em 0 #dbe9ff, 0.25em 0.25em 0 #dbe9ff, 0.375em 0.25em 0 #dbe9ff, 0.125em 0.375em 0 #dbe9ff, 0.25em 0.375em 0 #dbe9ff, 0.375em 0.375em 0 #dbe9ff, 0.125em 0.5em 0 #dbe9ff, 0.25em 0.5em 0 #dbe9ff, 0.375em 0.5em 0 #dbe9ff, 0.125em 0.625em 0 #dbe9ff, 0.25em 0.625em 0 #dbe9ff, 0.375em 0.625em 0 #dbe9ff, 0.5em 0.625em 0 #dbe9ff, 0.25em 0.75em 0 #dbe9ff, 0.375em 0.75em 0 #dbe9ff, 0.5em 0.75em 0 #dbe9ff, 0.625em 0.75em 0 #dbe9ff, 0.75em 0.75em 0 #dbe9ff, 0.875em 0.75em 0 #dbe9ff, 0.375em 0.875em 0 #dbe9ff, 0.5em 0.875em 0 #dbe9ff, 0.625em 0.875em 0 #dbe9ff, 0.75em 0.875em 0 #dbe9ff, 0.875em 0.875em 0 #dbe9ff, 0.5em 1.0em 0 #dbe9ff, 0.625em 1.0em 0 #dbe9ff, 0.75em 1.0em 0 #dbe9ff; }
 .wh-menu-btn, .wh-menu-item {
   pointer-events: auto;
   display: flex; align-items: center; justify-content: center;
@@ -603,7 +624,12 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
   border: 0.14em solid var(--amarelo);
   border-radius: 0.3em;
   padding: 0;
+  /* sombra projetada em degrau (pixel) + sombra difusa; ao apertar o botão "afunda" */
+  box-shadow: 0 0 0 0.09em var(--azul-escuro), 0 0.28em 0 0.09em #00132b, 0 0.6em 0.9em rgba(0, 0, 0, 0.5);
+  transition: transform 0.06s, box-shadow 0.06s, filter 0.12s;
 }
+.wh-menu-btn:hover, .wh-menu-item:hover { filter: brightness(1.15); }
+.wh-menu-btn:active, .wh-menu-item:active { transform: translateY(0.22em); box-shadow: 0 0 0 0.09em var(--azul-escuro), 0 0.06em 0 0.09em #00132b, 0 0.2em 0.4em rgba(0, 0, 0, 0.5); }
 .wh-menu-btn .lucide, .wh-menu-item .lucide { width: 1.3em; height: 1.3em; display: block; }
 .wh-menu-btn[aria-expanded='true'] { background: var(--amarelo); color: var(--azul-escuro); }
 .wh-menu {
@@ -647,20 +673,21 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
 .world-talk .dialogue-text { min-height: 4.2cqw; }
 .dialogue-medallion.hidden { display: none; }
 
-.world-controls .wjoy {
-  width: calc(var(--ctrl-size) * 1.9);
-  height: calc(var(--ctrl-size) * 1.9);
-  pointer-events: auto;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
+/* cruz de setas compacta: botões menores e meio transparentes, para não tampar a cena */
+.world-controls { --wd: calc(var(--ctrl-size) * 0.5); }
+.world-controls .wdpad {
+  display: grid; grid-template-columns: repeat(3, var(--wd)); grid-template-rows: repeat(3, var(--wd));
+  gap: 2px; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
-.world-controls .wjoy canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 0.3em 0 rgba(0, 0, 0, 0.4)); }
+.world-controls .wdpad-btn { width: var(--wd); height: var(--wd); border-radius: 22%; border-width: 2px; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4); background: rgba(0, 42, 92, 0.55); }
+.world-controls .wdpad-btn svg { width: 70%; height: 70%; }
+.world-controls .wdpad-up { grid-area: 1 / 2; } .world-controls .wdpad-left { grid-area: 2 / 1; }
+.world-controls .wdpad-right { grid-area: 2 / 3; } .world-controls .wdpad-down { grid-area: 3 / 2; }
 .world-controls .touch-btn .lucide { width: 55%; height: 55%; }
 .world-controls .mobile-actions { align-items: flex-end; }
-#wbtn-run { width: calc(var(--ctrl-size) * 0.8); height: calc(var(--ctrl-size) * 0.8); }
-#wbtn-act { width: calc(var(--ctrl-size) * 1.1); height: calc(var(--ctrl-size) * 1.1); }
+#wbtn-run { width: calc(var(--ctrl-size) * 0.5); height: calc(var(--ctrl-size) * 0.5); border-width: 2px; background: rgba(0, 42, 92, 0.55); }
+#wbtn-act { width: calc(var(--ctrl-size) * 0.68); height: calc(var(--ctrl-size) * 0.68); border-width: 3px; }
+.world-controls .mobile-actions { gap: calc(var(--ctrl-size) * 0.14); }
 
 /* ---------- Mapa do município + Pontos turísticos ---------- */
 .place-panel { width: min(92cqw, 100%); max-height: 96%; gap: 1cqw; padding: 1.6cqw 2cqw; }
@@ -733,35 +760,88 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
 .tutorial button { min-height: 44px; min-width: 88px; }   /* alvo de toque mínimo recomendado */
 
 /* ---- Escolha do lugar (fotos dos pontos turísticos) ---- */
+/* As fotos viram pixel art no próprio navegador (miniatura 96x64, cores reduzidas e pontilhado: ver pixelateSpot em game.js),
+   com listras de tela de TV por cima, moldura dourada de cantos em degrau e estrelas de progresso do desafio de cada lugar. */
 .spot-screen {
   position: absolute; inset: 0; z-index: 30;
   display: flex; flex-direction: column; align-items: center; gap: 1.4cqw;
   padding: 2.2cqw 3cqw;
-  background: linear-gradient(180deg, #0a2a5c 0%, #071b3d 100%);
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.5) 0.07cqw, transparent 0.1cqw) 0 0 / 3.1cqw 3.1cqw,
+    radial-gradient(circle, rgba(255, 216, 77, 0.45) 0.07cqw, transparent 0.1cqw) 1.5cqw 1.6cqw / 4.3cqw 4.3cqw,
+    linear-gradient(180deg, #0a2a5c 0%, #071b3d 100%);
   overflow-y: auto;
 }
 .spot-screen.hidden { display: none; }
-.spot-title { font-family: 'Cinzel Decorative', serif; color: var(--amarelo); font-size: 3cqw; margin: 0; text-shadow: 0 0.2cqw 0 #000; }
-.spot-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4cqw; width: 78%; }
+.spot-title { font-family: 'Cinzel Decorative', serif; color: var(--amarelo); font-size: 3cqw; margin: 0; text-shadow: 0 0.2cqw 0 #000, 0 0.45cqw 0 #00132b; }
+.spot-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.8cqw; width: 78%; }
+.spot-cell {
+  filter: drop-shadow(0 0.5cqw 0 rgba(0, 10, 28, 0.7)) drop-shadow(0 0.9cqw 0.8cqw rgba(0, 0, 0, 0.45));
+  animation: spotIn 0.45s steps(5, end) both; animation-delay: calc(var(--i, 0) * 70ms);
+  transition: transform 0.1s steps(2, end);
+}
+@keyframes spotIn { from { transform: translateY(2.4cqw); opacity: 0; } to { transform: none; opacity: 1; } }
+.spot-cell:has(.spot-card:hover:not(.locked)), .spot-cell:has(.spot-card:focus-visible) { transform: translateY(-0.4cqw); }
+/* cantos recortados em degrau (2 "pixels" de 0.3cqw): vale para a moldura dourada e para a azul de dentro */
+.spot-card, .spot-inner {
+  clip-path: polygon(0 0.6cqw, 0.3cqw 0.6cqw, 0.3cqw 0.3cqw, 0.6cqw 0.3cqw, 0.6cqw 0,
+    calc(100% - 0.6cqw) 0, calc(100% - 0.6cqw) 0.3cqw, calc(100% - 0.3cqw) 0.3cqw, calc(100% - 0.3cqw) 0.6cqw, 100% 0.6cqw,
+    100% calc(100% - 0.6cqw), calc(100% - 0.3cqw) calc(100% - 0.6cqw), calc(100% - 0.3cqw) calc(100% - 0.3cqw), calc(100% - 0.6cqw) calc(100% - 0.3cqw), calc(100% - 0.6cqw) 100%,
+    0.6cqw 100%, 0.6cqw calc(100% - 0.3cqw), 0.3cqw calc(100% - 0.3cqw), 0.3cqw calc(100% - 0.6cqw), 0 calc(100% - 0.6cqw));
+}
 .spot-card {
-  position: relative; padding: 0; border: 0.3cqw solid var(--amarelo); border-radius: 0.8cqw; overflow: hidden;
-  background: #000; cursor: pointer; aspect-ratio: 3 / 2; font: inherit;
+  position: relative; display: block; width: 100%; padding: 0.4cqw; border: 0; border-radius: 0; cursor: pointer; font: inherit;
+  background: linear-gradient(180deg, #ffe066 0%, var(--amarelo) 55%, #c98a00 100%);
 }
-.spot-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.spot-card img.pixel { image-rendering: pixelated; }
-.spot-card span {
-  position: absolute; left: 0; right: 0; bottom: 0; padding: 0.6cqw 0.4cqw;
-  background: linear-gradient(0deg, rgba(0, 20, 50, 0.92), rgba(0, 20, 50, 0));
-  color: #fff; font-family: 'DotGothic16', monospace; font-size: 1.5cqw; text-align: center;
+.spot-inner { position: relative; padding: 0.35cqw; background: #002a5c; }
+.spot-shot { position: relative; aspect-ratio: 3 / 2; overflow: hidden; background: #000; }
+.spot-pix { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+.spot-shot::before {   /* listras de tela de TV + escurecido nas bordas */
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 10, 30, 0.15) 0 0.14cqw, transparent 0.14cqw 0.42cqw),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 10, 40, 0.5) 100%);
 }
-.spot-card:hover:not(.locked), .spot-card:focus-visible { outline: 0.4cqw solid #fff; transform: translateY(-0.2cqw); }
-.spot-card.locked { cursor: not-allowed; border-color: #5a6b85; }
-.spot-card.locked img { filter: grayscale(1) brightness(0.45); }
+.spot-name {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 0.55cqw 0.4cqw 0.5cqw;
+  background: linear-gradient(0deg, rgba(0, 20, 52, 0.95) 60%, rgba(0, 20, 52, 0));
+  border-top: 0.16cqw solid rgba(245, 179, 1, 0.9);
+  color: #fff; font-family: 'DotGothic16', monospace; font-size: 1.5cqw; text-align: center; text-shadow: 0.12cqw 0.12cqw 0 #000;
+}
+.spot-stars {   /* estrelas de progresso: as conquistadas no desafio do lugar ficam douradas */
+  position: absolute; top: 0.5cqw; left: 0.5cqw; z-index: 2; display: flex; align-items: center; gap: 0.25cqw;
+  padding: 0.3cqw 0.5cqw; background: rgba(0, 20, 52, 0.85); border: 0.14cqw solid var(--amarelo);
+}
+.spot-stars svg { width: 1.35cqw; height: 1.35cqw; display: block; }
+.spot-stars .on { fill: #ffd84d; filter: drop-shadow(0 0.1cqw 0 #7a4a00); }
+.spot-stars .off { fill: #1c3a68; }
+.spot-code {
+  margin-left: 0.4cqw; font-family: 'Press Start 2P', monospace; font-size: 0.8cqw; color: var(--amarelo-claro); text-shadow: 0.1cqw 0.1cqw 0 #000;
+}
+.spot-card:focus-visible { outline: none; }
+.spot-card:hover:not(.locked) .spot-inner, .spot-card:focus-visible .spot-inner { background: #fff; }
+.spot-card:hover:not(.locked) .spot-pix, .spot-card:focus-visible .spot-pix { filter: brightness(1.12) saturate(1.15); }
+.spot-card.locked { cursor: not-allowed; background: linear-gradient(180deg, #8696b0 0%, #5a6b85 100%); }
+.spot-card.locked .spot-pix { filter: grayscale(1) brightness(0.5); }
+.spot-card.locked .spot-stars { display: none; }
 .spot-card.locked::after {
-  content: attr(data-lock); position: absolute; top: 0.8cqw; right: 0.8cqw; padding: 0.3cqw 0.7cqw;
-  background: #5a6b85; color: #fff; border-radius: 0.4cqw; font-family: 'Press Start 2P', monospace; font-size: 0.9cqw;
+  content: attr(data-lock); position: absolute; top: 1.1cqw; right: 1.1cqw; z-index: 3; padding: 0.35cqw 0.7cqw;
+  background: #5a6b85; color: #fff; font-family: 'Press Start 2P', monospace; font-size: 0.9cqw; border: 0.14cqw solid #cbd5e1;
 }
 .spot-back {
   font-family: 'Press Start 2P', monospace; font-size: 1.2cqw; padding: 0.8cqw 1.6cqw;
   background: var(--azul, #0b4ea2); color: var(--amarelo-claro, #ffe27a); border: 0.25cqw solid var(--amarelo); border-radius: 0.5cqw; cursor: pointer;
+  box-shadow: 0 0.35cqw 0 var(--azul-escuro);
 }
+.spot-back:active { transform: translateY(0.25cqw); box-shadow: 0 0.1cqw 0 var(--azul-escuro); }
+
+/* acento desenhado em pixels por cima da maiúscula (ver "Acento em maiúscula" em game.js); 1 pixel da fonte = 0,125em */
+.cap-acc { position: relative; display: inline-block; line-height: 1; }
+.cap-acc::before { content: ''; position: absolute; left: 0; top: 0; width: 0.125em; height: 0.125em; background: transparent; pointer-events: none; }
+.cap-acc[data-a='a']::before { box-shadow: 0.5em -0.375em currentColor, 0.625em -0.375em currentColor, 0.375em -0.25em currentColor, 0.5em -0.25em currentColor; }
+.cap-acc[data-a='g']::before { box-shadow: 0.25em -0.375em currentColor, 0.375em -0.375em currentColor, 0.375em -0.25em currentColor, 0.5em -0.25em currentColor; }
+.cap-acc[data-a='c']::before { box-shadow: 0.375em -0.375em currentColor, 0.5em -0.375em currentColor, 0.25em -0.25em currentColor, 0.625em -0.25em currentColor; }
+.cap-acc[data-a='t']::before { box-shadow: 0.125em -0.25em currentColor, 0.25em -0.375em currentColor, 0.375em -0.375em currentColor, 0.5em -0.25em currentColor, 0.625em -0.25em currentColor, 0.75em -0.375em currentColor; }
+.cap-acc[data-a='d']::before { box-shadow: 0.25em -0.25em currentColor, 0.625em -0.25em currentColor; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
