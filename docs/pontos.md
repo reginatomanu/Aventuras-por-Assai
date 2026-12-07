@@ -33,7 +33,7 @@ window.AventurasAssai.onPointsEvent = (ev) => { /* app recebe e valida */ };
 | `place` | id da zona | — | — |
 | `quest` | id da missão | recompensa da missão (informativo) | passos, tempo |
 | `heart` | id da missão | — | — |
-| `stage` | código (1-1, 1-2, 1-3, BÔNUS, ★) | pontuação da fase (`base + timeBonus`) | estrelas, `par`, quadros, sem dano, `secret`, `base`, `timeBonus`, contagens pegas/totais (lanternas, inimigos, flores), `hits` |
+| `stage` | código (1-1, 1-2, 1-3, 1-4, BÔNUS) | pontuação da fase (`base + timeBonus`) | estrelas, `par`, quadros, sem dano, `secret`, `base`, `timeBonus`, contagens pegas/totais (lanternas, inimigos, flores), `hits` |
 | `minigame` | `tanabata` | pontos da partida | `frames`, `maxCombo`, `maxMult`, `caught` (papéis), `stars` (estrelas), `leaves`, `hearts`, `lives` (sempre 0) |
 | `achievement` | id da conquista | — | — |
 
@@ -63,7 +63,7 @@ O recorde pessoal do minigame (`assai_mini_best`) segue livre e não vale pontos
 O jogo roda no navegador, então qualquer valor enviado por ele pode ser alterado. Por isso o app deve:
 1. Aceitar cada `(playerId, type, id)` único uma só vez, para `place`, `quest`, `heart`, `achievement` e a 1ª `stage`.
 2. Limitar `minigame` por `meta`: `10*caught + 50*stars <= pontos <= maxMult * (10*caught + 50*stars)`, `maxMult == min(5, 1 + floor(maxCombo/5))`, `3 <= leaves <= 3 + hearts` e `caught + stars + leaves + hearts <= 1 + floor((frames - 40) / 13)` (no máximo um item novo a cada 13 quadros, o primeiro aos 40). A estrela vale 50 (não 40) por captura.
-2b. Validar `stage` por `meta`: `value == base + timeBonus`; contagens `<=` totais; `base = max(0, lanterns*(golden?500:300) + enemies*400 + flowers*50 + 500 se todas as lanternas + 500 se todos os inimigos - 50*hits)`; `timeBonus <= floor(par*20)` e `0` se `secret`. Tabela de máximos por fase no `README.md`.
+2b. Validar `stage` por `meta`: `value == base + timeBonus`; contagens `<=` totais; `base = max(0, lanterns*(golden?500:300) + enemies*400 + flowers*50 + 500 se todas as lanternas + 500 se todos os inimigos - 50*hits)`; `timeBonus <= floor(par*20)` (`secret` vem sempre `false`: a fase secreta saiu do jogo). Tabela de máximos por fase no `README.md`.
 3. Rejeitar `seq` repetido, fora de ordem ou `sessionId` desconhecido.
 4. Aplicar o teto diário e converter pontos só do lado do servidor.
 5. **Não ranquear por `entry.eventPoints` (ranking) nem por `resultado.eventPoints` (`onGameEnd`)**: são só a estimativa local, forjável. Recalcular a partir dos eventos; validar o `id` (lugares `matriz`/`ikeda`/`memorial`/`tenrikyo`, fases `1-1`/`1-2`/`1-3`/`BÔNUS`/`★`, conquistas e missões: lista no `README.md`); deduplicar (`place` é reemitido depois de "Novo jogo"); tratar `secret` (sem bônus de tempo); e definir `onPointsEvent` **antes** de o jogo começar (eventos anteriores se perdem; antes de `setPlayer` saem com `playerId: null`).

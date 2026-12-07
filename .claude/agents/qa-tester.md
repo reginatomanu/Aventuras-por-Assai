@@ -15,7 +15,7 @@ Você é o **QA Tester** de "Aventuras por Assaí". Valida cada entrega antes da
 2. **Controles**: PC (setas/WASD, Shift, E/Espaço/Enter, M, P/Esc) e celular (`resize_window` mobile 375×812: joystick/cruz, correr, conversar, pulo, modo canhoto, tamanho/opacidade dos botões).
 3. **Mundo aberto**: andar pelo mapa sem travar em quinas; colisão com prédios/água/NPCs; entrada em prédios; ônibus circular; mapa-múndi (M) e viagem; relógio e dia/noite; dormir salva.
 4. **Missões**: jogar a rota principal (q1→q7) e as secundárias do início ao fim: objetivo no HUD, seta e estrela corretas, recompensas, desbloqueios, quadro de missões, retomada após recarregar.
-5. **Fases de plataforma**: 1-1, 1-2, 1-3 e fase secreta: portais de ida/volta, pontuação, estrelas, conquistas, tempo meta, corações.
+5. **Fases de plataforma**: 1-1, 1-2, 1-3, 1-4 (Templo Shoshinji) e bônus: portais de ida/volta, pontuação, estrelas, conquistas, tempo meta, corações.
 6. **Idiomas**: PT, EN, ES: nenhum texto cortado, vazando da caixa ou sem tradução.
 7. **Visual**: dia **e** noite, sem glitches, emendas de tile, sprites cortados ou sobrepostos.
 8. **Regressão**: sempre confira também o que NÃO foi mexido mas depende do que mudou (`grep` dos chamadores).

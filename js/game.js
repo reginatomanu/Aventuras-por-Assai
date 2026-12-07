@@ -227,7 +227,6 @@ const STAGES = {
       [790, 106], [900, 132], [1000, 110], [1120, 120], [1190, 56], [1240, 172]]),
     toriis: [80, 620],
     trees: treesEvery(50, 1260, 130, 1),
-    secret: { x: 1190, y: 70 },
     decor: [],
   },
   3: {
@@ -264,20 +263,22 @@ const STAGES = {
     trees: [{ x: 120, type: 'ipe-branco' }, { x: 300, type: 'ipe-amarelo' }, { x: 520, type: 'ipe-branco' }, { x: 700, type: 'sakura' }, { x: 880, type: 'ipe-branco' }],
     decor: [],
   },
-  S: {
-    code: '★', key: 'stageS', theme: 'secret', width: 900, goalX: 840, par: 45, next: 3, golden: true,
-    platforms: [P(120, 150, 60), P(220, 124, 60, 20, 0, 0.03), P(340, 100, 60), P(460, 124, 60, 0, 16, 0.03), P(580, 100, 60), P(700, 140, 60)],
-    lanterns: XY([[145, 98], [365, 48], [605, 48], [725, 88]]),
-    enemies: EN([[300, 250, 420, 0.6], [520, 480, 640, -0.6], [760, 700, 820, 0.6]]),
-    flowers: (() => {
-      const f = [];
-      for (let x = 60; x < 820; x += 22) f.push([x, 172]);
-      [[120, 150, 60], [340, 100, 60], [580, 100, 60], [700, 140, 60]].forEach(([px, py, pw]) => { for (let i = 8; i < pw; i += 14) f.push([px + i, py - 12]); });
-      return XY(f);
-    })(),
-    toriis: [60],
-    trees: [{ x: 90, type: 'sakura' }, { x: 250, type: 'ipe-rosa' }, { x: 420, type: 'sakura' }, { x: 560, type: 'ipe-rosa' }, { x: 690, type: 'sakura' }],
-    decor: [],
+  // Fase 1-4 (portal na calçada do Templo Budista Shoshinji): manhã dourada, lanternas de pedra pelo caminho e o
+  // templo de 1948 no fim, com o campanário do sino à esquerda (docs/pesquisa/templo-shoshinji.md). Sem torii: é templo budista.
+  4: {
+    code: '1-4', key: 'stage4', theme: 'temple', width: 1320, goalX: 1240, par: 85, next: 'map', temple: true,
+    platforms: [P(130, 152, 40), P(210, 128, 40), P(300, 150, 36, 28, 0, 0.03), P(410, 124, 40), P(500, 100, 36, 0, 22, 0.035),
+      P(600, 128, 40), P(700, 146, 36, 30, 0, 0.034), P(820, 120, 40), P(910, 98, 36, 0, 24, 0.04), P(1010, 126, 40),
+      P(1100, 148, 36, 24, 0, 0.038)],
+    lanterns: XY([[144, 100], [224, 76], [424, 72], [514, 40], [614, 76], [834, 68], [924, 36], [1024, 74]]),
+    enemies: EN([[240, 180, 300, -0.7], [380, 340, 470, 0.75], [560, 520, 660, -0.8], [760, 700, 820, 0.8], [960, 880, 1040, -0.85],
+      [1120, 1060, 1180, 0.85]]),
+    flowers: XY([[96, 172], [150, 138], [226, 114], [320, 136], [360, 172], [426, 110], [516, 86], [560, 172], [616, 114], [720, 132],
+      [780, 172], [836, 106], [926, 84], [1026, 112], [1120, 134], [1180, 172]]),
+    toriis: [],
+    trees: [{ x: 60, type: 'ipe-branco' }, { x: 270, type: 'ipe-amarelo' }, { x: 470, type: 'ipe-branco' }, { x: 680, type: 'sakura' },
+      { x: 880, type: 'ipe-branco' }, { x: 1060, type: 'ipe-amarelo' }],
+    decor: [{ t: 'toro', x: 110 }, { t: 'toro', x: 390 }, { t: 'toro', x: 640 }, { t: 'toro', x: 960 }, { t: 'toro', x: 1150 }],
   },
 };
 
@@ -288,8 +289,9 @@ const THEMES = {
     grass: '#3f7d3a', grassL: '#6aa055', dirt: '#8a4a2a', dirtL: '#a8643a', dirtD: '#5e3018', music: 'sunset', petals: 22, clouds: '#ffc9a8', cloudsS: '#e79a86' },
   night: { sky: ['#060b1f', '#0a1430', '#0e1d44', '#132757', '#18316a', '#1d3b7c'], hillFar: '#1c2a4a', hillNear: '#183a2c', bush: '#123024',
     grass: '#1f5a36', grassL: '#2f7a48', dirt: '#5a3418', dirtL: '#74462a', dirtD: '#3b210f', music: 'night', petals: 16 },
-  secret: { sky: ['#3b1d4f', '#5b2a6e', '#83388a', '#b04c9c', '#d86fae', '#f5a3c7'], hillFar: '#9d4c8e', hillNear: '#5e8a4a', bush: '#4c7a3e',
-    grass: '#55964a', grassL: '#86c26a', dirt: '#8b4a5a', dirtL: '#a8687a', dirtD: '#5e2f3e', music: 'secret', petals: 40 },
+  // manhã dourada no templo (usa a trilha rápida que era da antiga fase secreta)
+  temple: { sky: ['#3d78c9', '#5b92d8', '#86b0e3', '#b6cde8', '#ecd8b4', '#f6c98c'], hillFar: '#86b880', hillNear: '#5a9a58', bush: '#3f8048',
+    grass: '#48984a', grassL: '#78bf68', dirt: '#b84a3a', dirtL: '#d06a52', dirtD: '#8a3226', music: 'secret', petals: 14, clouds: '#fff7ea', cloudsS: '#f3dcc2' },
 };
 
 // ================= Estado =================
@@ -300,7 +302,7 @@ let stageId = 1, cfg = STAGES[1], theme = THEMES.day;
 let player, camX = 0, frame = 0;
 let platforms = [], lanterns = [], enemies = [], flowers = [], particles = [], popups = [], petals = [];
 let score = 0, lives = 3, sakuraCount = 0, totalStars = 0, totalFrames = 0;
-let secretFound = false, tookDamage = false, nextStageId = 2, scoreSaved = false;
+let tookDamage = false, scoreSaved = false;
 let st = {};
 // Entrada em três fontes separadas, combinadas por OU em syncKeys() no começo de cada update():
 //   kbKeys    -> teclado físico (keydown/keyup)
@@ -735,7 +737,7 @@ const LUCIDE_SVGS = {
 const lucideSvg = (name) => LUCIDE_SVGS[name] || LUCIDE_SVGS.medal;
 
 const ACH_LIST = [
-  { id: 'lanterns', icon: 'flame' }, { id: 'enemies', icon: 'bug' }, { id: 'secret', icon: 'landmark' },
+  { id: 'lanterns', icon: 'flame' }, { id: 'enemies', icon: 'bug' },
   { id: 'stars', icon: 'star' }, { id: 'nohit', icon: 'heart' },
   { id: 'heart', icon: 'heart' }, { id: 'hearts5', icon: 'heart' }, { id: 'explorer', icon: 'landmark' }, { id: 'tibagi', icon: 'landmark' },
 ];
@@ -776,10 +778,12 @@ async function renderRanking(el, n, highlight) {
     </li>`).join('');
 }
 
+// scoreEntry: a tela final mostra o campo de salvar no ranking? Só o painel do totem da praça mostra; a vitória do castelo não.
+let scoreEntry = true;
 function refreshNameRow() {
   const hasHost = !!hostPlayer;
-  $('name-row').classList.toggle('hidden', hasHost || scoreSaved);
-  $('host-player').classList.toggle('hidden', !hasHost);
+  $('name-row').classList.toggle('hidden', !scoreEntry || hasHost || scoreSaved);
+  $('host-player').classList.toggle('hidden', !scoreEntry || !hasHost);
   if (hasHost) $('host-player').textContent = `${t('playing_as')}: ${hostPlayer.name}`;
 }
 
@@ -828,7 +832,7 @@ function updateHUD() {
   setHud('hud-world', cfg.code);
   // Objetivo em frase curta; com lanternas na fase, mostra também quantas já foram acesas
   const lit = st.lanterns || 0;
-  let goal = t(cfg.castle ? 'goal_castle' : 'goal_stage');
+  let goal = t(cfg.castle ? 'goal_castle' : cfg.temple ? 'goal_temple' : 'goal_stage');
   if (lanterns.length) goal += ' · ' + t('goal_lanterns', { l: lit, n: lanterns.length });
   setHud('hud-goal', esc(goal));
 }
@@ -889,7 +893,7 @@ const SPOTS = [
 ];
 let spotFresh = false;
 // Qual desafio (fase de plataforma) mede o progresso de cada lugar: as estrelas guardadas em bestStars viram o selo do card
-const SPOT_STAGE = { matriz: 1, ikeda: 2, memorial: 3, tenrikyo: 'B' };
+const SPOT_STAGE = { matriz: 1, ikeda: 2, memorial: 3, tenrikyo: 'B', budista: 4 };
 const STAR_ROWS = ['...X...', '..XXX..', 'XXXXXXX', '.XXXXX.', '..XXX..', '.XX.XX.', '.X...X.'];
 const STAR_PATH = STAR_ROWS.map((r, y) => [...r].map((c, x) => (c === 'X' ? `M${x} ${y}h1v1h-1z` : '')).join('')).join('');
 const starSvg = (on) => `<svg viewBox="0 0 7 7" shape-rendering="crispEdges" class="${on ? 'on' : 'off'}" aria-hidden="true"><path d="${STAR_PATH}"/></svg>`;
@@ -992,7 +996,7 @@ function enterSpot(id) {
   updateSpotNav();
   Audio8.ensure();
   lives = 3; sakuraCount = 0; totalStars = 0; totalFrames = 0;
-  secretFound = false; tookDamage = false; newScoreRound();
+  tookDamage = false; newScoreRound();
   introBack = World.start(fresh);
   if (introBack) restoreSession(World.state);
   closeAllModals();
@@ -1128,13 +1132,13 @@ function goToMenu() {
   Curtain.reveal();
 }
 
-function completeStage(viaSecret) {
+function completeStage() {
   state = 'result';
   updateMobileControls();
   Audio8.stopMusic();
   Audio8.sfx.stageClear();
   const secs = st.frames / 60;
-  const timeBonus = viaSecret ? 0 : Math.max(0, Math.floor((cfg.par - secs) * 20));
+  const timeBonus = Math.max(0, Math.floor((cfg.par - secs) * 20));
   score += timeBonus + 300;
   let stars = 1;
   if (secs <= cfg.par) stars++;
@@ -1146,18 +1150,17 @@ function completeStage(viaSecret) {
   // Evento de pontos: value = pontuação da fase (pontos + bônus de tempo), que é o "recorde" das próximas vezes; o app confere pelo par/tempo.
   // meta traz as peças da conta (base = st.score sem o bônus de tempo; contagens pegas e totais da fase; golpes sofridos) para o app
   // refazer a base: lanternas*(300|500 se goldenLanterns) + inimigos*400 + flores*50 + 500 se todas as lanternas + 500 se todos os
-  // inimigos - 50*hits (docs/pontos.md). Na rota secreta (secret: true) o bônus de tempo não existe: timeBonus vem 0.
+  // inimigos - 50*hits (docs/pontos.md). A fase secreta saiu do jogo: secret vai sempre false (campo mantido para o app).
   const base = Math.max(0, st.score);
   reportPoints('stage', cfg.code, base + timeBonus, {
-    stars, par: cfg.par, frames: st.frames, noDamage: !st.hurt, secret: !!viaSecret,
+    stars, par: cfg.par, frames: st.frames, noDamage: !st.hurt, secret: false,
     base, timeBonus, lanterns: st.lanterns, lanternsTotal: lanterns.length, goldenLanterns: !!cfg.golden,
     enemies: st.enemies, enemiesTotal: enemies.length, flowers: st.flowers, flowersTotal: flowers.length, hits: st.hits,
   });
   World.stageCleared(stageId, stars);
-  nextStageId = stageId === 2 && viaSecret ? 'S' : 'map';
   if (cfg.bonus) { const ws = World.state; if (ws) { ws.bonusPlays = (ws.bonusPlays || 0) + 1; } }
 
-  $('result-title').textContent = viaSecret ? t('secret_found') : t('result_title');
+  $('result-title').textContent = t('result_title');
   $('result-stage').textContent = `${t('stage_word')} ${cfg.code} · ${t(cfg.key)}`;
   const starEls = $('result-stars').querySelectorAll('span');
   starEls.forEach((s) => s.classList.remove('on'));
@@ -1177,14 +1180,6 @@ function completeStage(viaSecret) {
 
 function continueAfterResult() {
   $('result-screen').classList.add('hidden');
-  if (nextStageId === 'S') {
-    loadStage('S');
-    state = 'playing';
-    consumeKeys('Space'); jumpHeld = true;
-    updateMobileControls();
-    showBanner();
-    return;
-  }
   // Primeira chegada ao castelo pela fase 1-3: tela de vitória antes de voltar ao mapa
   const ws = World.state;
   if (stageId === 3 && ws && !ws.flags.castleWon) { ws.flags.castleWon = true; World.save(); endGame(true); return; }
@@ -1195,6 +1190,7 @@ function continueAfterResult() {
 function showScorePanel(title, message, fromWorld) {
   if (fromWorld) state = 'panel';
   newScoreRound();
+  scoreEntry = true;
   $('end-title').textContent = title;
   $('end-message').textContent = message;
   $('final-score-val').textContent = score;
@@ -1212,6 +1208,8 @@ function endGame(won) {
   if (won) { Audio8.sfx.win(); if (!tookDamage) unlock('nohit'); } else Audio8.sfx.gameover();
   const name = selectedCharacter === 'male' ? 'José' : 'Sakura';
   newScoreRound();   // toda tela final começa com o trinco livre (antes, a pontuação do 2º fim nunca era enviada)
+  // Vitória do castelo: só a comemoração (pontos e estrelas), sem ranking nem campo de salvar; quem quiser salvar usa o totem da praça
+  scoreEntry = false;
   $('end-title').textContent = won ? t('victory') : t('gameover');
   $('end-message').textContent = t(won ? 'end_win' : 'end_lose', { name });
   $('final-score-val').textContent = score;
@@ -1219,10 +1217,9 @@ function endGame(won) {
   $('save-msg').classList.add('hidden');
   refreshNameRow();
   $('end-screen').classList.remove('hidden');
-  if (hostPlayer) saveScore();
   callHost('onGameEnd', 'onGameEnd', {
     playerId: hostPlayer ? hostPlayer.id : null, score, eventPoints: getEventPoints(), stars: totalStars, won,
-    character: name, timeSeconds: Math.round(totalFrames / 60), achievements: { ...achievements }, secretFound,
+    character: name, timeSeconds: Math.round(totalFrames / 60), achievements: { ...achievements }, secretFound: false,
   });
 }
 
@@ -1255,11 +1252,6 @@ function hitLantern(l) {
     score += 500; st.score += 500;
     toast(`${lucideSvg('flame')} ${t('toast_lanterns')}`);
     unlock('lanterns');
-    if (cfg.secret && !secretFound) {
-      toast(`${lucideSvg('landmark')} ${t('toast_secret_unlocked')}`);
-      Audio8.sfx.secret();
-      burst(cfg.secret.x, cfg.secret.y - 14, 24, ['#ffd84d', '#ffffff', '#f472b6'], 2.2);
-    }
   }
 }
 
@@ -1293,7 +1285,6 @@ function respawnAtStart() {
 }
 
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-const isSecretUnlocked = () => !!(cfg.secret && !secretFound && lanterns.length > 0 && lanterns.every((x) => x.lit));
 
 // ================= Atualização =================
 function updatePetals() {
@@ -1472,19 +1463,6 @@ function update() {
     }
   }
 
-  // Fase secreta (só aparece depois de acender todas as lanternas da fase)
-  if (isSecretUnlocked()) {
-    const s = cfg.secret;
-    if (overlap(player, { x: s.x - 11, y: s.y - 28, w: 22, h: 28 })) {
-      secretFound = true;
-      Audio8.sfx.secret();
-      unlock('secret');
-      burst(s.x, s.y - 14, 30, ['#ffd84d', '#ffffff', '#f472b6'], 2.4);
-      completeStage(true);
-      return;
-    }
-  }
-
   // Câmera
   const target = player.x + 6 - W * 0.4;
   camX += (target - camX) * 0.18;
@@ -1493,7 +1471,7 @@ function update() {
   if (frame % 6 === 0) updateHUD();
 
   // Objetivo
-  if (player.x + player.w / 2 >= cfg.goalX) completeStage(false);
+  if (player.x + player.w / 2 >= cfg.goalX) completeStage();
 }
 
 // ================= Desenho do cenário =================
@@ -1539,7 +1517,7 @@ const CITY_COL = {
   day: { wall: '#e6edf5', wall2: '#cfdbe8', roof: '#d9825b', bld: '#c3d0de', win: '#8aa4c0', tower: '#9aa8b8', palm: '#5e9a6a' },
   sunset: { wall: '#e7b7a6', wall2: '#d39b8f', roof: '#a8463a', bld: '#c48f93', win: '#7a4a6a', tower: '#8a5a6e', palm: '#4b5e3a' },
   night: { wall: '#24325a', wall2: '#1e2a4c', roof: '#2b1f3a', bld: '#1b2647', win: '#fcd34d', tower: '#34436a', palm: '#15302a' },
-  secret: { wall: '#e9b8d2', wall2: '#d49cbc', roof: '#9d3f6e', bld: '#cf9ec0', win: '#fff1a8', tower: '#a06a92', palm: '#6b4a6a' },
+  temple: { wall: '#f1e6cf', wall2: '#dccaa6', roof: '#b5553a', bld: '#d9cbb0', win: '#8aa4c0', tower: '#a08a70', palm: '#5e9a6a' },
 };
 function drawCity(off, baseY, th) {
   const c = CITY_COL[th];
@@ -1669,9 +1647,13 @@ function drawForegroundGrass(scroll) {
 function drawBackground() {
   const th = cfg.theme;
   bandedSky(theme.sky);
-  if (th === 'night' || th === 'secret') {
+  if (th === 'night') {
     drawStars();
-    drawMoon(Math.round(334 - camX * 0.025), 34, th === 'secret' ? '#ffe4f1' : '#fef3c7');
+    drawMoon(Math.round(334 - camX * 0.025), 34, '#fef3c7');
+  }
+  if (th === 'temple') {   // sol da manhã, baixo, à esquerda
+    const sx = Math.round(70 - camX * 0.025);
+    pxCircle(ctx, sx, 128, 18, '#ffd27a'); pxCircle(ctx, sx, 128, 14, '#fff0c4');
   }
   if (th === 'day') {
     const sx = Math.round(334 - camX * 0.025);
@@ -1751,17 +1733,81 @@ function drawGoalPortal(x) {
   drawPixelText(ctx, label, x - w / 2 + 3, GY - 55, '#ffd84d');
 }
 
-function drawSecretTorii(s) {
-  const x = s.x, gy = s.y;
-  for (let i = 0; i < 3; i++) {
-    const a = frame * 0.05 + i * 2.1;
-    ctx.fillStyle = '#fff1a8';
-    ctx.fillRect(Math.round(x + Math.cos(a) * 14), Math.round(gy - 14 + Math.sin(a) * 10), 1, 1);
+// Templo Budista Shoshinji no fim da fase 1-4 (x = porta, chegada da fase). Só elementos confirmados nas fotos
+// (docs/pesquisa/templo-shoshinji.md): tábuas creme na vertical, dois frontões com moldura vermelho-escura e enfeite branco
+// na cumeeira, telhado terracota, pilares escuros com mãos-francesas vermelhas, porta vermelho-escura de frisos, placa verde,
+// alpendre com letreiro e o campanário com o sino de bronze num terraço de pedra escura, à esquerda; pinheiro podado à direita.
+function drawTemple(x, gy) {
+  x = Math.round(x);
+  const R = (c, a, b, w, h) => { ctx.fillStyle = c; ctx.fillRect(a, b, w, h); };
+  const g = ctx.createRadialGradient(x, gy - 16, 2, x, gy - 16, 30 + Math.sin(frame * 0.08) * 3);
+  g.addColorStop(0, 'rgba(255,216,77,0.45)'); g.addColorStop(1, 'rgba(255,216,77,0)');
+  ctx.fillStyle = g; ctx.fillRect(x - 34, gy - 50, 68, 50);
+
+  // ---- campanário (shōrō) ----
+  const bx = x - 80;
+  R('#1e2a44', bx - 18, gy - 12, 36, 12);
+  for (let r = 0; r < 3; r++) {
+    R('#e5e7eb', bx - 18, gy - 12 + r * 4, 36, 1);
+    for (let c = (r % 2) * 3; c < 36; c += 6) R('#e5e7eb', bx - 18 + c, gy - 12 + r * 4, 1, 4);
   }
-  ctx.fillStyle = '#f5b301'; ctx.fillRect(x - 9, gy - 24, 2, 24); ctx.fillRect(x + 7, gy - 24, 2, 24); ctx.fillRect(x - 10, gy - 19, 20, 1);
-  ctx.fillStyle = '#ffd84d'; ctx.fillRect(x - 12, gy - 26, 24, 2);
-  ctx.fillStyle = '#7a5800'; ctx.fillRect(x - 13, gy - 27, 26, 1);
-  drawPixelText(ctx, '?', x - 1, gy - 15, '#ffffff');
+  R('#d9822b', bx - 18, gy - 14, 36, 2);
+  R('#9ca3af', bx - 18, gy - 19, 36, 1); R('#9ca3af', bx - 18, gy - 19, 1, 5); R('#9ca3af', bx + 17, gy - 19, 1, 5);
+  R('#3b2416', bx - 13, gy - 44, 2, 30); R('#3b2416', bx + 11, gy - 44, 2, 30);
+  R('#3b2416', bx - 13, gy - 43, 26, 2);
+  R('#f8fafc', bx - 11, gy - 41, 3, 1); R('#f8fafc', bx + 8, gy - 41, 3, 1);
+  R('#8a3a26', bx - 20, gy - 46, 40, 2); R('#8a3a26', bx - 22, gy - 47, 2, 1); R('#8a3a26', bx + 20, gy - 47, 2, 1);
+  R('#b5553a', bx - 17, gy - 49, 34, 3); R('#c96a4a', bx - 12, gy - 52, 24, 3); R('#b5553a', bx - 6, gy - 54, 12, 2);
+  // sino de bronze e batedor vermelho
+  R('#6b4a1f', bx, gy - 41, 1, 3);
+  R('#9a6a2e', bx - 3, gy - 38, 7, 2); R('#b0793a', bx - 5, gy - 36, 11, 9); R('#d9a35a', bx - 3, gy - 36, 2, 8);
+  R('#7a4f1e', bx - 5, gy - 32, 11, 1); R('#7a4f1e', bx - 6, gy - 27, 13, 2);
+  R('#e5e7eb', bx + 13, gy - 41, 1, 9); R('#c81e1e', bx + 7, gy - 33, 9, 2);
+
+  // ---- salão do templo ----
+  const hx0 = x - 38, hw = 76;
+  R('#8a8f98', hx0 - 2, gy - 4, hw + 4, 4);
+  R('#e8d9b5', hx0, gy - 44, hw, 40);
+  for (let i = hx0 + 3; i < hx0 + hw; i += 4) R('#d4c296', i, gy - 44, 1, 40);
+  for (const px of [hx0, x - 22, x + 19, hx0 + hw - 3]) { R('#4a2c1a', px, gy - 44, 3, 40); R('#a3261e', px - 2, gy - 42, 7, 2); }
+  // porta vermelho-escura de frisos diagonais, placa verde e sininho
+  R('#6e1a1a', x - 10, gy - 32, 20, 28);
+  for (let yy = 0; yy < 28; yy += 4) for (let xx = 0; xx < 20; xx += 4) R('#9a3a2c', x - 10 + xx + ((yy / 4) % 2) * 2, gy - 32 + yy, 2, 1);
+  R('#14532d', x - 8, gy - 40, 16, 6); R('#f8fafc', x - 6, gy - 38, 12, 1); R('#f8fafc', x - 4, gy - 36, 8, 1);
+  R('#d9a35a', x + 13, gy - 38, 2, 3);
+  // degraus de bloco cinza
+  R('#b8bec8', x - 14, gy - 4, 28, 4); R('#cfd4db', x - 11, gy - 7, 22, 3);
+  // alpendre com letreiro e arabescos
+  R('#efe3c4', hx0 - 4, gy - 51, hw + 8, 7);
+  for (let i = hx0 - 2; i < hx0 + hw + 4; i += 6) R('#a3261e', i, gy - 46, 2, 1);
+  const lbl = 'SHOSHINJI';
+  drawPixelText(ctx, lbl, x - Math.floor(pixelTextWidth(lbl) / 2), gy - 50, '#7a1f1f');
+  // telhado terracota em camadas, pontas viradas
+  R('#8a3a26', hx0 - 10, gy - 55, hw + 20, 4); R('#8a3a26', hx0 - 13, gy - 57, 3, 2); R('#8a3a26', hx0 + hw + 10, gy - 57, 3, 2);
+  R('#b5553a', hx0 - 7, gy - 61, hw + 14, 6);
+  for (let i = hx0 - 6; i < hx0 + hw + 7; i += 3) R('#9c4630', i, gy - 61, 1, 6);
+  R('#c96a4a', hx0 - 1, gy - 66, hw + 2, 5);
+  // dois frontões sobrepostos: o grande atrás, o pequeno na frente
+  const gable = (apex, half, h) => {
+    for (let r = 0; r < h; r++) {
+      const hw2 = Math.round((r * half) / h), y = apex + r;
+      R('#b5553a', x - hw2 - 4, y, 3, 1); R('#b5553a', x + hw2 + 1, y, 3, 1);
+      R('#e8d9b5', x - hw2, y, hw2 * 2 + 1, 1);
+      R('#7a1f1f', x - hw2 - 1, y, 2, 1); R('#7a1f1f', x + hw2, y, 2, 1);
+    }
+    R('#7a1f1f', x - half - 1, apex + h, half * 2 + 3, 2);
+  };
+  gable(gy - 92, 26, 24);
+  gable(gy - 76, 16, 12);
+  R('#f8fafc', x - 1, gy - 96, 3, 5); R('#f8fafc', x - 4, gy - 94, 9, 1);   // enfeite branco da cumeeira
+  R('#f8fafc', x - 2, gy - 80, 5, 3); R('#f8fafc', x - 1, gy - 81, 3, 1);   // enfeite do frontão
+
+  // ---- pinheiro japonês podado ----
+  const tx = x + 62;
+  R('#5a3a22', tx - 1, gy - 18, 3, 18); R('#5a3a22', tx + 1, gy - 22, 2, 5);
+  R('#2f6b3a', tx - 10, gy - 20, 14, 4); R('#3f8048', tx - 8, gy - 21, 10, 1);
+  R('#2f6b3a', tx - 2, gy - 28, 14, 4); R('#3f8048', tx, gy - 29, 10, 1);
+  R('#2f6b3a', tx - 6, gy - 35, 12, 4); R('#3f8048', tx - 4, gy - 36, 8, 1);
 }
 
 function drawSign() {
@@ -1821,9 +1867,10 @@ function drawWorld() {
   if (cfg.castle) {
     drawCastle(ctx, cfg.goalX - 50, GY, true, frame);
     drawChibiFrame(ctx, 'tuti', Math.floor(frame / 60) % 2 === 0 ? 'mic' : 'wave', 0, cfg.goalX - 64, GY + 1, true, Math.floor(frame / 34) % 2 === 0 ? 0 : 0.6);
-  }
-  else drawGoalPortal(cfg.goalX);
-  if (isSecretUnlocked()) drawSecretTorii(cfg.secret);
+  } else if (cfg.temple) {
+    drawTemple(cfg.goalX, GY);
+    drawChibiFrame(ctx, 'tuti', Math.floor(frame / 65) % 3 === 0 ? 'wave' : 'idle', 0, cfg.goalX + 30, GY + 1, true, Math.floor(frame / 34) % 2 === 0 ? 0 : 0.6);
+  } else drawGoalPortal(cfg.goalX);
 
   for (const p of platforms) drawPlatform(p);
   for (const l of lanterns) drawLantern(l);
@@ -1843,7 +1890,7 @@ function drawWorld() {
   drawPlayer();
 
   for (const tx of cfg.toriis) drawToriiFront(ctx, tx, GY);
-  if (!cfg.castle) drawToriiFront(ctx, cfg.goalX, GY);
+  if (!cfg.castle && !cfg.temple) drawToriiFront(ctx, cfg.goalX, GY);
 
   for (const p of particles) {
     ctx.globalAlpha = Math.max(0, p.life / p.max);

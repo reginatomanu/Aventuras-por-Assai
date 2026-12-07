@@ -28,18 +28,19 @@ Arquivos: `js/world-map.js` (terreno gerado por `python tools/build_world_map.py
 ## Recursos das fases
 
 - **2 Personagens jogáveis:** **Sakura** e **José**, com diálogo de abertura quebrando a 4ª parede.
-- **3 Fases + 1 Fase Secreta:**
+- **4 Fases + 1 Fase Bônus:**
   1. **1-1 — Avenida dos Ipês (Dia):** cerejeiras, ipês brancos e amarelos, Toriis e cidade ao fundo com efeito paralaxe.
-  2. **1-2 — Parque Ikeda (Entardecer):** laguinho com Torii iluminado, plataformas móveis e uma passagem escondida para a fase secreta (desbloqueada ao acender todas as lanternas).
+  2. **1-2 — Parque Ikeda (Entardecer):** laguinho com Torii iluminado, plataformas móveis e lanternas no alto.
   3. **1-3 — Rumo ao Castelo (Noite):** noite estrelada com lanternas iluminando o caminho até o **Castelo Japonês de Assaí**.
-  4. **Jardim Secreto:** fase bônus repleta de flores de sakura e lanternas douradas.
+  4. **1-4 — Templo Shoshinji (Manhã):** portal na calçada do Templo Budista Shoshinji; chão de terra vermelha, lanternas de pedra e, no fim, o templo de madeira creme com o campanário do sino.
+  5. **Bônus (Igreja Tenrikyo):** fase curta repleta de flores de sakura e lanternas douradas.
 - **Sistema de Pontuação e 3 Estrelas:**
   - Flores de Sakura: **+50 pts**
   - Lanternas Japonesas (acendem e soltam luzes ao bater a cabeça): **+300 pts** (douradas: **+500 pts**)
   - Bichinhos (derrotados pulando em cima): **+400 pts**
   - Tropeçar em um bichinho: perde **1 coração** e **-150 pts**
   - **3 Estrelas por fase:** concluir a fase, bater o tempo meta e atingir 60% da pontuação base.
-- **Conquistas:** Iluminador (todas as lanternas da fase), Guardião de Assaí (todos os bichinhos da fase), Explorador (fase secreta), Três Estrelas e Intocável.
+- **Conquistas:** Iluminador (todas as lanternas da fase), Guardião de Assaí (todos os bichinhos da fase), Três Estrelas e Intocável.
 - **Trilha Sonora & Áudio 8-bit:** música procedural em escala pentatônica japonesa + efeitos sonoros com volumes independentes.
 - **Configurações completas:** idioma (**Português**, **English**, **Español**), volume de música e SFX separados, tamanho do HUD, exibição/tamanho/opacidade dos botões touch, modo canhoto e tela cheia.
 - **Ranking pronto para integração em aplicativos:** funciona localmente via `localStorage` e expõe `window.AventurasAssai` para integração com contas de usuários externos.
@@ -81,7 +82,7 @@ Há dois números: `score` (HUD e diversão, sem teto) e `eventPoints` (estimati
 | `quest` | id da missão | recompensa da missão (informativo) | `{ steps, seconds }` | valor da missão, uma vez |
 | `heart` | id da missão | `null` | `{}` | 500, uma vez |
 | `achievement` | id da conquista | `null` | `{}` | 200, uma vez |
-| `stage` | código da fase (`1-1`, `1-2`, `1-3`, `BÔNUS`, `★`) | pontuação da fase = `meta.base + meta.timeBonus` | `{ stars, par, frames, noDamage, secret, base, timeBonus, lanterns, lanternsTotal, goldenLanterns, enemies, enemiesTotal, flowers, flowersTotal, hits }` | 1ª vez: 300 + 50 por estrela; depois, só a diferença do recorde, com teto de 300 por dia |
+| `stage` | código da fase (`1-1`, `1-2`, `1-3`, `1-4`, `BÔNUS`) | pontuação da fase = `meta.base + meta.timeBonus` | `{ stars, par, frames, noDamage, secret, base, timeBonus, lanterns, lanternsTotal, goldenLanterns, enemies, enemiesTotal, flowers, flowersTotal, hits }` | 1ª vez: 300 + 50 por estrela; depois, só a diferença do recorde, com teto de 300 por dia |
 | `minigame` | `tanabata` | pontos da partida | `{ frames, maxCombo, lives, caught, stars, leaves, hearts, maxMult }` | 1 a cada 10 pontos do minigame, teto de 300 por dia |
 
 #### `meta` do `stage`
@@ -89,13 +90,13 @@ Há dois números: `score` (HUD e diversão, sem teto) e `eventPoints` (estimati
 | Campo | Significado |
 |---|---|
 | `base` | pontos da fase **sem** o bônus de tempo (nunca negativo) |
-| `timeBonus` | bônus de tempo: `max(0, floor((par - frames/60) * 20))`. **Na rota secreta (`secret: true`) o bônus não existe: vem `0`**. `value` continua sendo `base + timeBonus` |
+| `timeBonus` | bônus de tempo: `max(0, floor((par - frames/60) * 20))`. `value` continua sendo `base + timeBonus` |
 | `lanterns` / `lanternsTotal` | lanternas acesas / existentes na fase |
-| `goldenLanterns` | `true` nas fases `BÔNUS` e `★` (lanterna vale 500 em vez de 300) |
+| `goldenLanterns` | `true` na fase `BÔNUS` (lanterna vale 500 em vez de 300) |
 | `enemies` / `enemiesTotal` | bichinhos derrotados / existentes |
 | `flowers` / `flowersTotal` | flores de sakura pegas / existentes |
 | `hits` | vezes que o jogador levou dano na fase (`noDamage` = `hits === 0`) |
-| `stars`, `par`, `frames`, `secret` | como antes (`frames` a 60 por segundo; `secret`: a fase foi concluída pelo portal secreto) |
+| `stars`, `par`, `frames`, `secret` | como antes (`frames` a 60 por segundo; `secret`: vem sempre `false`, a fase secreta saiu do jogo; campo mantido por compatibilidade) |
 
 A `base` é recalculável exatamente a partir dos contadores (confere com o código, `hitLantern`, `hurt` e a pisada em `js/game.js`):
 
@@ -107,7 +108,7 @@ raw  = lanterns * (goldenLanterns ? 500 : 300) + enemies * 400 + flowers * 50
 base = max(0, raw)
 ```
 
-Limites que o app deve impor (`<=` em todos): `lanterns <= lanternsTotal`, `enemies <= enemiesTotal`, `flowers <= flowersTotal`, `timeBonus <= floor(par * 20)` (0 se `secret`), `value == base + timeBonus`, `stars` de acordo com `1 + (frames/60 <= par) + (raw >= 0.6 * (lanternsTotal*unit + enemiesTotal*400 + flowersTotal*50))`. Os totais devem bater com a tabela abaixo (não confie neles se vierem diferentes).
+Limites que o app deve impor (`<=` em todos): `lanterns <= lanternsTotal`, `enemies <= enemiesTotal`, `flowers <= flowersTotal`, `timeBonus <= floor(par * 20)`, `value == base + timeBonus`, `stars` de acordo com `1 + (frames/60 <= par) + (raw >= 0.6 * (lanternsTotal*unit + enemiesTotal*400 + flowersTotal*50))`. Os totais devem bater com a tabela abaixo (não confie neles se vierem diferentes).
 
 Tabela por fase (derivada dos dados estáticos de `STAGES` em `js/game.js`; **teórica**: supõe tudo alcançável e `hits = 0`; o jogo não prova que 100% é jogável em toda fase):
 
@@ -116,10 +117,8 @@ Tabela por fase (derivada dos dados estáticos de `STAGES` em `js/game.js`; **te
 | `1-1` | 8 (300) | 5 | 15 | 75 | 6150 | 1500 | 3090 |
 | `1-2` | 7 (300) | 6 | 16 | 85 | 6300 | 1700 | 3180 |
 | `1-3` | 8 (300) | 7 | 15 | 100 | 6950 | 2000 | 3570 |
+| `1-4` | 8 (300) | 6 | 16 | 85 | 6600 | 1700 | 3360 |
 | `BÔNUS` | 6 (500) | 2 | 95 | 40 | 9550 | 800 | 5130 |
-| `★` | 4 (500) | 3 | 51 | 45 | 6750 | 900 | 3450 |
-
-A rota secreta sai da fase `1-2` e chega ao app como `id: "1-2"` com `secret: true`: só vale a `base` (sem bônus de tempo).
 
 #### `meta` do `minigame` (Tanabata)
 
@@ -147,16 +146,15 @@ Regra real (`update()` em `js/minigame-tanabata.js`): cada captura soma `(10 pap
 - **Defina `onPointsEvent` antes de o jogo começar** (antes de carregar `game.js` ou logo que `window.AventurasAssai` existir). Eventos emitidos antes de o callback existir **se perdem**; os emitidos antes de `setPlayer` saem com `playerId: null` (o app deve descartá-los ou atribuí-los só se a sessão for a mesma de um `setPlayer` posterior).
 - **Valide o `id` contra as listas abaixo**; id desconhecido = descarte.
 - **Deduplique**: `place`, `quest`, `heart`, `achievement` e a 1ª `stage` valem uma vez por `(playerId, type, id)`. O jogo reemite `place` depois de "Novo jogo" (o progresso local é apagado), então a mesma zona pode chegar de novo para o mesmo jogador. `seq` e `sessionId` ajudam a detectar repetição.
-- **Trate `secret`**: `stage` com `secret: true` não tem bônus de tempo (`timeBonus = 0`).
 - Aplique o teto diário (fuso America/Sao_Paulo) no servidor e use os limites acima para `stage` e `minigame`.
 
 Ids válidos hoje:
 
 | `type` | ids |
 |---|---|
-| `place` | `matriz`, `ikeda`, `memorial`, `tenrikyo` (um por cenário). O mapa aberto antigo ainda tem outras zonas em `js/world-data.js` (`praca`, `parque`, `kato`, `cafe`, `soja`, `algodao`, `ipes`, `avenida`, `cemiterio`, ...), mas as cenas atuais não as alcançam |
-| `stage` | `1-1`, `1-2`, `1-3`, `BÔNUS`, `★` |
-| `achievement` | `lanterns`, `enemies`, `secret`, `stars`, `nohit`, `heart`, `hearts5`, `explorer`, `tibagi` (as quatro últimas dependem do mapa aberto e hoje não são alcançáveis) |
+| `place` | `matriz`, `ikeda`, `memorial`, `tenrikyo`, `budista` (um por cenário). O mapa aberto antigo ainda tem outras zonas em `js/world-data.js` (`praca`, `parque`, `kato`, `cafe`, `soja`, `algodao`, `ipes`, `avenida`, `cemiterio`, ...), mas as cenas atuais não as alcançam |
+| `stage` | `1-1`, `1-2`, `1-3`, `1-4`, `BÔNUS` |
+| `achievement` | `lanterns`, `enemies`, `stars`, `nohit`, `heart`, `hearts5`, `explorer`, `tibagi` (as quatro últimas dependem do mapa aberto e hoje não são alcançáveis) |
 | `quest` | `q1`..`q7` (principais), `s1`..`s4` (secundárias) — as cenas atuais não têm missões; código pronto |
 | `heart` | id da missão que deu o coração (idem: sem origem nas cenas atuais) |
 | `minigame` | `tanabata` |

@@ -290,6 +290,7 @@ function buildBudista(m) {
   m.zone('budista', 'Templo Budista Shoshinji', 0, 0, W - 1, H - 1, { short: 'SHOSHINJI' });
   WORLD_SPOTS.praca = [W / 2, 18];
   WORLD_SPOTS.start = [W / 2 + 3, 24];   // na calçada, olhando o portão e o templo
+  addMinigame(m, 4);                     // portal da Fase 1-4 (fase de plataforma do templo)
 }
 
 // Minigame da cena: um portal ao lado de onde o jogador chega abre a fase de plataforma (STAGES em game.js).
