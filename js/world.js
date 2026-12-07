@@ -12,6 +12,9 @@ const World = (() => {
   const SAVE_KEY = 'assai_world_v9';   // v9: um save por lugar (SAVE_KEY + '_' + cena)
   const saveKey = () => SAVE_KEY + '_' + CUR_SCENE;
   const OLD_SAVE_KEY = 'assai_world_v3';
+  // Lugares já visitados em qualquer cena (o save de cada cena só conhece a própria): { matriz: 1, ikeda: 1, ... }
+  const VISITED_KEY = 'assai_visited';
+  const visitedPlaces = () => { const v = loadJSON(VISITED_KEY, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
 
   let map = null, reserved = null, built = false;
   const objects = [], decals = [], zones = [], chunks = new Map();
@@ -673,6 +676,7 @@ const World = (() => {
     heart,
     bonus: (k, n) => { if (S.bonus[k]) return; S.bonus[k] = 1; score += n; toast(`${lucideSvg('star')} ${t('w_duo_bonus')} +${n}`); },
     stageStars: (id) => S.stages[id] || 0,
+    visited: (id) => !!visitedPlaces()[id] || !!S.found[id],
     isGuiding: () => { const n = npcs.find((x) => x.id === 'tuti'); return !!(n && n.guiding); },
     guideToggle: () => {
       const n = npcs.find((x) => x.id === 'tuti');
@@ -834,7 +838,8 @@ const World = (() => {
 
   // ================= Interações =================
   function sayPlaque(id) {
-    const p = WORLD_PLAQUES[id];
+    let p = WORLD_PLAQUES[id];
+    if (p && !Array.isArray(p)) p = p[LANG] || p.pt;   // placas das cenas: { pt, en, es } com [título, linhas...]
     if (!p) return;
     talkNpc = null;
     say(p.slice(1), { speaker: p[0], portrait: '' });
@@ -1345,16 +1350,25 @@ const World = (() => {
       bannerTimer = setTimeout(() => $('stage-banner').classList.add('hidden'), 2200);
       Audio8.sfx.secret();
       if (z.id === 'tibagi') unlock('tibagi');
-      const mains = zones.filter((zz) => zz.main);
-      if (mains.every((zz) => S.found[zz.id])) unlock('explorer');
       save();
+    }
+    // O save é por cena (saveKey), então a lista de lugares visitados fica num registro próprio, como as conquistas.
+    // Conta a cada entrada (não só na 1ª): saves de antes deste registro já tinham o lugar em S.found.
+    // "Conhecer Assaí" = todos os lugares abertos da tela de fotos (cada cena tem uma zona com o id do lugar). Antes comparava
+    // com as zonas "main" da cena, que as cenas não têm: a lista vazia liberava a conquista logo na 1ª visita.
+    if (z.id !== 'rural' && z.id !== 'centro') {
+      const seen = visitedPlaces();
+      if (!seen[z.id]) { seen[z.id] = 1; saveJSON(VISITED_KEY, seen); }
+      const opens = typeof SPOTS !== 'undefined' ? SPOTS.filter((sp) => sp.open).map((sp) => sp.id) : [];
+      if (opens.length && opens.every((id) => seen[id])) unlock('explorer');
     }
     const tuti = npcs.find((x) => x.id === 'tuti');
     if (tuti && tuti.guiding && typeof TUTI_ZONE_TIPS !== 'undefined' && TUTI_ZONE_TIPS[z.id]) {
       const now = Date.now();
       if (!tutiZoneCooldown[z.id] || now - tutiZoneCooldown[z.id] > 45000) {
         tutiZoneCooldown[z.id] = now;
-        if (!qById(S.track)) toast(`${lucideSvg('landmark')} <b>Tuti:</b> ${TUTI_ZONE_TIPS[z.id]}`);
+        const tip = TUTI_ZONE_TIPS[z.id], txt = typeof tip === 'string' ? tip : (tip[LANG] || tip.pt);
+        if (!qById(S.track)) toast(`${lucideSvg('landmark')} <b>Tuti:</b> ${esc(txt)}`);
       }
     }
     updateHud(true);

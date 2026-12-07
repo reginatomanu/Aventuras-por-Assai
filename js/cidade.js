@@ -61,6 +61,8 @@ function buildMatriz(m) {
   WORLD_SPOTS.praca = [cx, by1 - 2];
   WORLD_SPOTS.start = [cx, by1 - 1];   // no pé da rampa, olhando a igreja
   addMinigame(m, 1);
+  addPlaceExtras(m, 'matriz');
+  m.obj('totem', cx + 6, by1 - 1, { id: 'totem' });   // totem do ranking: à direita, longe dos postes e da fonte
 }
 
 // Parque Ikeda (fotos em Recursos/): o lago no meio com o grande torii vermelho dentro d'água e os chafarizes, a passarela
@@ -125,6 +127,7 @@ function buildIkeda(m) {
   WORLD_SPOTS.start = [W / 2, 32];   // na entrada, olhando o lago
   addMinigame(m, 2);
   addMinigame(m, null, 'tanabata');
+  addPlaceExtras(m, 'ikeda');
 }
 
 // Memorial da Imigração Japonesa — "Castelo Japonês" (fotos de referência enviadas; assets/fotos/memorial.jpg), visto de
@@ -187,6 +190,7 @@ function buildMemorial(m) {
   WORLD_SPOTS.praca = [W / 2 - 4, 30];
   WORLD_SPOTS.start = [W / 2 - 4, 33];   // no portão vermelho, olhando o torii e o castelo
   addMinigame(m, 3);
+  addPlaceExtras(m, 'memorial');
 }
 
 // Igreja Tenrikyo Três Barras (fotos enviadas: frente, laterais, pórtico, jardim; assets/fotos/tenrikyo.jpg), vista de frente,
@@ -237,6 +241,7 @@ function buildTenrikyo(m) {
   WORLD_SPOTS.praca = [W / 2, 20];
   WORLD_SPOTS.start = [W / 2, 23];   // no caminho de cascalho, olhando o templo
   addMinigame(m, 'B');
+  addPlaceExtras(m, 'tenrikyo');
 }
 
 // Templo Budista Shoshinji (Rua Petrópolis 224; fotos enviadas da rua, do portão, do alpendre, do campanário e do jardim),
@@ -291,6 +296,7 @@ function buildBudista(m) {
   WORLD_SPOTS.praca = [W / 2, 18];
   WORLD_SPOTS.start = [W / 2 + 3, 24];   // na calçada, olhando o portão e o templo
   addMinigame(m, 4);                     // portal da Fase 1-4 (fase de plataforma do templo)
+  addPlaceExtras(m, 'budista');
 }
 
 // Minigame da cena: um portal ao lado de onde o jogador chega abre a fase de plataforma (STAGES em game.js).
@@ -308,13 +314,137 @@ function addMinigame(m, stage, mini) {
   }
 }
 
-// Sem moradores, ônibus, lixo, capítulos, placas nem falas por enquanto.
+// ================= A história de cada lugar =================
+// Placa (E na plaquinha), o que o Tuti conta ("Me conta a história daqui") e o aviso curto quando ele chega junto.
+// SÓ FATOS COM FONTE: docs/pesquisa/00-fatos-historicos.md e a ficha de cada lugar. Religião e história passam pela
+// Secretaria de Cultura e Turismo antes de ir ao público. Cada texto em pt, en e es.
+const PLACE_INFO = {
+  matriz: {
+    plaque: {
+      pt: ['IGREJA MATRIZ SÃO JOSÉ', 'A Paróquia São José fica no coração de Assaí, de frente para a praça.', 'Repare nas duas torres iguais, na fachada creme e na escadaria larga que sobe até a igreja.'],
+      en: ['SÃO JOSÉ MOTHER CHURCH', 'São José Parish stands in the heart of Assaí, facing the square.', 'Look at the twin towers, the cream façade and the wide staircase up to the church.'],
+      es: ['IGLESIA MATRIZ SÃO JOSÉ', 'La Parroquia São José está en el corazón de Assaí, frente a la plaza.', 'Mira las dos torres iguales, la fachada crema y la amplia escalinata que sube hasta la iglesia.'],
+    },
+    story: {
+      pt: ['Assaí começou em 1932, quando famílias de origem japonesa vindas de Jataí, hoje Jataizinho, chegaram atraídas pela terra fértil.', 'O nome vem de "Assailand": Asahi, que em japonês quer dizer sol nascente, mais land, terra. Assaí é a Terra do Sol Nascente!', 'Virou distrito em 1938 e município em 1º de janeiro de 1944. No Censo de 2022, a cidade tinha 13.797 moradores.'],
+      en: ['Assaí began in 1932, when families of Japanese origin came from Jataí, today Jataizinho, drawn by the fertile land.', 'The name comes from "Assailand": Asahi, Japanese for rising sun, plus land. Assaí is the Land of the Rising Sun!', 'It became a district in 1938 and a municipality on January 1, 1944. In the 2022 Census, the town had 13,797 residents.'],
+      es: ['Assaí comenzó en 1932, cuando familias de origen japonés llegaron desde Jataí, hoy Jataizinho, atraídas por la tierra fértil.', 'El nombre viene de "Assailand": Asahi, que en japonés significa sol naciente, más land, tierra. ¡Assaí es la Tierra del Sol Naciente!', 'Se convirtió en distrito en 1938 y en municipio el 1 de enero de 1944. En el Censo de 2022, la ciudad tenía 13.797 habitantes.'],
+    },
+    tip: { pt: 'Praça da Matriz: o coração de Assaí!', en: 'Matriz Square: the heart of Assaí!', es: 'Plaza de la Matriz: ¡el corazón de Assaí!' },
+  },
+  ikeda: {
+    plaque: {
+      pt: ['PARQUE IKEDA (ZERINHO)', 'O povo de Assaí chama o parque de "Zerinho".', 'No lago fica um grande torii vermelho, e uma passarela atravessa a água. Em volta, a pista de caminhada contorna o lago.'],
+      en: ['IKEDA PARK (ZERINHO)', 'People in Assaí call this park "Zerinho".', 'A big red torii stands in the lake, and a footbridge crosses the water. A walking track goes all around the lake.'],
+      es: ['PARQUE IKEDA (ZERINHO)', 'La gente de Assaí llama al parque "Zerinho".', 'En el lago hay un gran torii rojo, y una pasarela cruza el agua. Alrededor, la pista de caminata rodea el lago.'],
+    },
+    story: {
+      pt: ['Este é o Parque Ikeda, o "Zerinho"! O torii vermelho no lago é um portal tradicional japonês.', 'Sabia que Assaí fez a primeira Festa do Tanabata do Brasil, em 1978? No Tanabata, as pessoas penduram pedidos escritos em papéis coloridos.'],
+      en: ['This is Ikeda Park, "Zerinho"! The red torii in the lake is a traditional Japanese gateway.', 'Did you know Assaí held the first Tanabata Festival in Brazil, in 1978? At Tanabata, people hang wishes written on colorful paper strips.'],
+      es: ['¡Este es el Parque Ikeda, el "Zerinho"! El torii rojo del lago es un portal tradicional japonés.', '¿Sabías que Assaí hizo la primera Fiesta del Tanabata de Brasil, en 1978? En el Tanabata, la gente cuelga deseos escritos en papeles de colores.'],
+    },
+    tip: { pt: 'Zerinho: o torii vermelho no lago!', en: 'Zerinho: the red torii in the lake!', es: 'Zerinho: ¡el torii rojo en el lago!' },
+  },
+  memorial: {
+    plaque: {
+      pt: ['MEMORIAL DA IMIGRAÇÃO JAPONESA', 'O "Castelo Japonês" foi construído em 2018, nos 110 anos da imigração japonesa. Tem 25 metros e 4 pavimentos, no ponto mais alto da cidade.', 'O projeto foi inspirado no Castelo de Himeji, na província de Hyogo, irmã do Paraná.'],
+      en: ['JAPANESE IMMIGRATION MEMORIAL', 'The "Japanese Castle" was built in 2018, for the 110 years of Japanese immigration. It is 25 meters tall with 4 floors, on the highest point of the town.', 'It was inspired by Himeji Castle, in Hyogo, the sister province of Paraná.'],
+      es: ['MEMORIAL DE LA INMIGRACIÓN JAPONESA', 'El "Castillo Japonés" se construyó en 2018, en los 110 años de la inmigración japonesa. Mide 25 metros, tiene 4 pisos y está en el punto más alto de la ciudad.', 'Se inspiró en el Castillo de Himeji, en la provincia de Hyogo, hermana de Paraná.'],
+    },
+    story: {
+      pt: ['O Memorial guarda peças doadas e painéis que contam a história do café e do algodão. Também é a sede da Secretaria de Cultura e Turismo.', 'Até os anos 1950, a riqueza daqui era o café. Nos anos 1960, Assaí ficou conhecida como a capital do algodão!'],
+      en: ['The Memorial keeps donated objects and panels about the history of coffee and cotton. It is also home to the Department of Culture and Tourism.', 'Until the 1950s, coffee was the wealth of this land. In the 1960s, Assaí became known as the cotton capital!'],
+      es: ['El Memorial guarda piezas donadas y paneles sobre la historia del café y del algodón. También es la sede de la Secretaría de Cultura y Turismo.', 'Hasta los años 1950, la riqueza de aquí era el café. ¡En los años 1960, Assaí se hizo conocida como la capital del algodón!'],
+    },
+    tip: { pt: 'O Castelo Japonês de 25 metros!', en: 'The 25-meter Japanese Castle!', es: '¡El Castillo Japonés de 25 metros!' },
+  },
+  tenrikyo: {
+    plaque: {
+      pt: ['IGREJA TENRIKYO TRÊS BARRAS', 'Fundada em 26 de janeiro de 1950.', 'O prédio foi reformado em alvenaria e segue o estilo da arquitetura japonesa.'],
+      en: ['TENRIKYO TRÊS BARRAS CHURCH', 'Founded on January 26, 1950.', 'The building was rebuilt in masonry and follows the style of Japanese architecture.'],
+      es: ['IGLESIA TENRIKYO TRÊS BARRAS', 'Fundada el 26 de enero de 1950.', 'El edificio fue reformado en mampostería y sigue el estilo de la arquitectura japonesa.'],
+    },
+    story: {
+      pt: ['A Igreja Tenrikyo Três Barras fica na área rural de Assaí, cercada de gramado e mata.', 'Ela foi fundada em 1950. Repare no torii de pedra no gramado e nas lanternas de pedra perto da escada!'],
+      en: ['Tenrikyo Três Barras Church is in the countryside of Assaí, surrounded by lawns and woods.', 'It was founded in 1950. Look at the stone torii on the lawn and the stone lanterns by the stairs!'],
+      es: ['La Iglesia Tenrikyo Três Barras está en la zona rural de Assaí, rodeada de césped y bosque.', 'Fue fundada en 1950. ¡Mira el torii de piedra en el césped y las linternas de piedra junto a la escalera!'],
+    },
+    tip: { pt: 'Tenrikyo Três Barras, fundada em 1950.', en: 'Tenrikyo Três Barras, founded in 1950.', es: 'Tenrikyo Três Barras, fundada en 1950.' },
+  },
+  budista: {
+    plaque: {
+      pt: ['TEMPLO BUDISTA SHOSHINJI', 'Inaugurado em 13 de outubro de 1948, todo em madeira, com o trabalho e a ajuda dos fiéis.', 'É o templo budista em atividade mais antigo do Paraná.'],
+      en: ['SHOSHINJI BUDDHIST TEMPLE', 'Opened on October 13, 1948, built entirely of wood with the work and help of its members.', 'It is the oldest active Buddhist temple in Paraná.'],
+      es: ['TEMPLO BUDISTA SHOSHINJI', 'Inaugurado el 13 de octubre de 1948, todo de madera, con el trabajo y la ayuda de los fieles.', 'Es el templo budista en actividad más antiguo de Paraná.'],
+    },
+    story: {
+      pt: ['O Shoshinji é de madeira e foi erguido pelos próprios fiéis, em 1948. É o templo budista em atividade mais antigo do Paraná!', 'À esquerda fica o campanário, com um sino grande de bronze.', 'O templo também organiza o Bon Odori, a festa da dança tradicional japonesa.'],
+      en: ['Shoshinji is made of wood and was built by its own members, in 1948. It is the oldest active Buddhist temple in Paraná!', 'On the left is the bell tower, with a big bronze bell.', 'The temple also organizes the Bon Odori, the festival of traditional Japanese dance.'],
+      es: ['El Shoshinji es de madera y lo levantaron los propios fieles, en 1948. ¡Es el templo budista en actividad más antiguo de Paraná!', 'A la izquierda está el campanario, con una gran campana de bronce.', 'El templo también organiza el Bon Odori, la fiesta de la danza tradicional japonesa.'],
+    },
+    tip: { pt: 'Shoshinji (1948): o templo budista em atividade mais antigo do Paraná!', en: 'Shoshinji (1948): the oldest active Buddhist temple in Paraná!', es: 'Shoshinji (1948): ¡el templo budista en actividad más antiguo de Paraná!' },
+  },
+};
+const tl = (o) => (o ? o[LANG] || o.pt : null);
+
+// Placas lidas por sayPlaque (world.js) e avisos do Tuti ao entrar no lugar (checkZone)
+const WORLD_PLAQUES = {};
+const TUTI_ZONE_TIPS = {};
+for (const id of Object.keys(PLACE_INFO)) { WORLD_PLAQUES['pl_' + id] = PLACE_INFO[id].plaque; TUTI_ZONE_TIPS[id] = PLACE_INFO[id].tip; }
+
+// Tile livre perto de onde o jogador chega (o mesmo critério e a mesma lista de ocupados do portal)
+function takeSpotNearStart(m) {
+  const [sx, sy] = WORLD_SPOTS.start;
+  if (!WORLD_SPOTS.portals || WORLD_SPOTS.portalsScene !== CUR_SCENE) { WORLD_SPOTS.portals = new Set(); WORLD_SPOTS.portalsScene = CUR_SCENE; }
+  const tx0 = Math.floor(sx), ty0 = Math.floor(sy);
+  for (const [dx, dy] of [[-3, -1], [3, -1], [-4, 0], [4, 0], [-3, -2], [3, -2], [-5, -1], [5, -1], [-6, 0], [6, 0]]) {
+    const t = m.get(tx0 + dx, ty0 + dy);
+    if (t === undefined || WT_SOLID.has(t) || isWaterT(t) || WORLD_SPOTS.portals.has(dx + ',' + dy)) continue;
+    WORLD_SPOTS.portals.add(dx + ',' + dy);
+    return [tx0 + dx, ty0 + dy];
+  }
+  return null;
+}
+// Placa do lugar e o Tuti, que chega junto e conta a história (o totem do ranking fica em buildMatriz)
+function addPlaceExtras(m, id) {
+  const p = takeSpotNearStart(m);
+  if (p) m.obj('plaque', p[0], p[1], { id: 'pl_' + id });
+  const [sx, sy] = WORLD_SPOTS.start;
+  WORLD_NPCS.length = 0;
+  WORLD_NPCS.push({ id: 'tuti', name: t('w_tuti_name'), x: Math.floor(sx) - 2, y: Math.floor(sy), wander: 2, hours: [0, 99] });
+}
+
+// Sem ônibus, lixo nem capítulos por enquanto. O único morador é o Tuti (addPlaceExtras).
 const WORLD_BUS = {};
-const WORLD_LOOKS = {};
+const WORLD_LOOKS = { tuti: { base: 'tuti', custom: 'tuti', portrait: 'assets/portrait-tuti.png?v=36' } };
 const WORLD_NPCS = [];
 const WORLD_TRASH = [];
 const WORLD_CHAPTERS = [];
-const WORLD_PLAQUES = {};
-const WORLD_TALK = {};
+const WORLD_TALK = {
+  tuti(w) {
+    const id = CUR_SCENE, info = PLACE_INFO[id];
+    const hero = w.isJose ? 'José' : 'Sakura';
+    const todo = () => {
+      const lines = [];
+      const st = typeof SPOT_STAGE !== 'undefined' ? SPOT_STAGE[id] : undefined;
+      if (st !== undefined && STAGES[st]) {
+        const n = w.stageStars(st);
+        lines.push(t('w_tuti_portal', { code: STAGES[st].code, name: t(STAGES[st].key) }) + (n ? ' ' + t('w_tuti_record', { n }) : ''));
+      }
+      if (id === 'ikeda') lines.push(t('w_tuti_tanabata'));
+      if (id === 'budista') lines.push(t('w_tuti_bell'));
+      if (id === 'matriz') lines.push(t('w_tuti_totem'));
+      const left = typeof SPOTS !== 'undefined' ? SPOTS.filter((s) => s.open && !w.visited(s.id)).length : 0;
+      lines.push(left > 1 ? t('w_tuti_left', { n: left }) : left === 1 ? t('w_tuti_left1') : t('w_tuti_all'));
+      w.say(lines);
+    };
+    const choices = [];
+    if (info) choices.push([t('w_tuti_story'), () => w.say(tl(info.story))]);
+    choices.push([t('w_tuti_todo'), todo]);
+    choices.push([w.isGuiding() ? t('w_tuti_stay') : t('w_tuti_walk'), () => { const on = w.guideToggle(); w.say(t(on ? 'w_tuti_walk_ok' : 'w_tuti_stay_ok')); }]);
+    choices.push([t('w_tuti_bye'), null]);
+    w.say([t('w_tuti_hello', { hero })], { choices });
+  },
+};
 // Sem missões por enquanto: as antigas dependem de moradores que saíram. Voltam junto com eles.
 QUESTS.length = 0;

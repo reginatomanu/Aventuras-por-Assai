@@ -739,7 +739,8 @@ const lucideSvg = (name) => LUCIDE_SVGS[name] || LUCIDE_SVGS.medal;
 const ACH_LIST = [
   { id: 'lanterns', icon: 'flame' }, { id: 'enemies', icon: 'bug' },
   { id: 'stars', icon: 'star' }, { id: 'nohit', icon: 'heart' },
-  { id: 'heart', icon: 'heart' }, { id: 'hearts5', icon: 'heart' }, { id: 'explorer', icon: 'landmark' }, { id: 'tibagi', icon: 'landmark' },
+  // 'heart', 'hearts5' e 'tibagi' eram do mapa aberto (missões e mirante) e ficaram fora até voltarem às cenas
+  { id: 'explorer', icon: 'landmark' },
 ];
 function unlock(id) {
   if (achievements[id]) return;

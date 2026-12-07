@@ -1,35 +1,42 @@
 # Aventuras por Assaí
 
-Um jogo de aventura em mundo aberto e plataforma 2D em **Pixel Art** com densidade uniforme (384×216 nativo), ambientado nas paisagens de **Assaí (PR)** nas cores **Azul França** e **Amarelo Imperial**.
+Um jogo de aventura e plataforma 2D em **Pixel Art** (384×216 nativo), ambientado nos pontos turísticos de **Assaí (PR)**, a Terra do Sol Nascente, nas cores **Azul França** e **Amarelo Imperial**.
 
 **Jogue agora pelo navegador (PC e Celular):**  
 **[https://reginatomanu.github.io/Aventuras-por-Assai/](https://reginatomanu.github.io/Aventuras-por-Assai/)**
 
 ---
 
-## Mundo aberto: todo o município de Assaí
+## Como o jogo funciona
 
-O jogo começa num mapa de cima (vista 3/4, estilo RPG 16-bit) com a **geografia real de Assaí**: a grade de ruas, as quadras, praças, o Lago Ikeda, o Ribeirão Peroba, as rodovias, as matas e as lavouras saem do OpenStreetMap e de imagem de satélite. O mapa é girado 24° para a grade de ruas da cidade ficar reta na tela; o miolo da cidade usa 6 m por tile e a zona rural 13 m por tile.
+1. Escolha **Sakura** ou **José**.
+2. Escolha um lugar de Assaí na tela de fotos (cada card mostra a foto real, o código da fase e as estrelas conquistadas).
+3. Passeie pelo lugar, desenhado a partir de fotos, com o **Tuti, o guia de Assaí**, ao seu lado:
+   - **Converse com o Tuti** para ouvir a história do lugar ("Me conta a história daqui") e saber o que dá pra fazer ali.
+   - **Leia a placa** do lugar (E ou o botão grande perto da plaquinha).
+   - **Entre no portal dourado** para jogar a fase de plataforma do lugar.
+4. No menu (☰), as setas « » levam ao lugar anterior ou ao próximo, sem voltar à tela de fotos.
 
-- **Centro (nas posições reais):** Memorial da Imigração Japonesa (castelo) no morro, Praça e Igreja Matriz São José (duas torres), Templo Budista Shoshinji, Parque Mitsuo Ikeda ("Zerinho", lago com torii e passarela), Avenida Rio de Janeiro com ipês e o Colégio Estadual de Educação Profissional com a Agência de Inovação Vale do Sol.
-- **Arredores:** Igreja Tenrikyo Três Barras, Templo Budista Nitirem, Lagoa Kato, cafezais, soja, algodão e terra roxa.
-- **Relógio e dias:** 10 minutos do jogo a cada 7 segundos, de 6h às 2h; pôr do sol, noite com luzes acesas e música que muda com a hora. Dormir em casa salva o jogo.
-- **Guia da cidade (NPC Tuti):** recebe o jogador na chegada a Assaí, pode caminhar junto comentando cada ponto turístico, levar direto aos principais locais da cidade ou dar dicas contextuais do que fazer a seguir.
-- **Missões "Cuidar de Pessoas":** rota principal com 7 capítulos (boas-vindas, travessia segura com a Dona Kiyoko, os gatinhos da Dona Cida, o lago limpo com a Mari, a memória da cidade com o Prof. Kenji, o sensor do Vale do Sol para o Seu Tonho e o encerramento) e missões secundárias que vão sendo desbloqueadas. O roteiro fica em `js/quests.js`.
-- **Quadro de missões** (botão de pergaminho ou na praça): mostra todas as missões e deixa escolher qual seguir. A missão escolhida aparece no HUD, com uma estrela dourada em cima do objetivo, uma seta na borda da tela com a distância e um losango no mapa.
-- **Tuti, o guia:** já chega junto no começo e acompanha o jogador, comentando cada passo da missão.
-- **Fase bônus:** ao concluir algumas missões, uma fase de plataforma curta, cheia de flores, para ganhar pontos extras.
-- **Moradores:** Yumi (floricultura), Davi (estudante do CEEP), Seu Tonho (agricultor), Dona Cida (protetora dos animais), Prof. Kenji (guia do Memorial), Seu Severino (sanfoneiro), Dona Kiyoko e Mari (fotógrafa), com sprites de 4 direções (`assets/npc-sheet.png`, gerada por `tools/build_npc_atlas.py`).
-- **Ônibus circular** entre os lugares já descobertos, **mapa do município** (tecla M) clicável para viajar e aba de **pontos turísticos** com fotos.
-- **Fases de plataforma** viram desafios dentro dos locais, por portais dourados: 1-1 na Avenida Rio de Janeiro, 1-2 no Parque Ikeda e 1-3 na subida do Memorial.
+### Lugares abertos
 
-Arquivos: `js/world-map.js` (terreno gerado por `python tools/build_world_map.py` a partir de `assets/src/osm-assai.json` e `assets/src/landcover.png`; ruas © colaboradores do OpenStreetMap, ODbL), `js/world-data.js` (prédios, moradores, falas e placas, posicionados pelos pontos reais), `js/world-art.js` (pixel art dos tiles e prédios) e `js/world.js` (motor do mapa). Os textos ainda precisam de revisão da Secretaria de Cultura e Turismo.
+| Lugar | O que tem | Fase |
+|---|---|---|
+| **Igreja Matriz São José** (praça) | fonte de jatos, São José na coluna, palmeiras imperiais, **totem do ranking** | 1-1 |
+| **Parque Ikeda ("Zerinho")** | lago com o torii vermelho e a passarela; minigame **Pedidos do Tanabata** | 1-2 |
+| **Memorial da Imigração Japonesa** ("Castelo Japonês") | o castelo de 25 m no alto do morro, escadaria e jardim | 1-3 |
+| **Igreja Tenrikyo Três Barras** | o templo na zona rural, torii de pedra e lanternas | Bônus |
+| **Templo Budista Shoshinji** | o templo de madeira de 1948 e o **campanário com o sino** (dá para tocar) | 1-4 |
+| Rancho das Suculentas | em breve | — |
+
+Os textos de história usam só fatos com fonte (`docs/pesquisa/`) e ainda precisam de revisão da Secretaria de Cultura e Turismo. Direção do projeto e próximos passos: `docs/ESTRATEGIA.md`.
+
+**Arquivos principais:** `js/cidade.js` (as cenas, as placas, o Tuti e a história de cada lugar em `PLACE_INFO`), `js/world-art-*.js` (pixel art de cada cena), `js/world.js` (motor das cenas: andar, conversar, salvar), `js/game.js` (menu, tela de fotos, fases de plataforma, ranking e conquistas), `js/minigame-tanabata.js` e `js/i18n.js` (textos em PT, EN, ES e JA parcial). O mapa aberto antigo (`js/world-data.js`, `js/world-map.js`) continua na pasta, mas não é mais carregado.
 
 ## Recursos das fases
 
 - **2 Personagens jogáveis:** **Sakura** e **José**, com diálogo de abertura quebrando a 4ª parede.
 - **4 Fases + 1 Fase Bônus:**
-  1. **1-1 — Avenida dos Ipês (Dia):** cerejeiras, ipês brancos e amarelos, Toriis e cidade ao fundo com efeito paralaxe.
+  1. **1-1 — Praça da Matriz (Dia):** cerejeiras, ipês brancos e amarelos, Toriis e cidade ao fundo com efeito paralaxe.
   2. **1-2 — Parque Ikeda (Entardecer):** laguinho com Torii iluminado, plataformas móveis e lanternas no alto.
   3. **1-3 — Rumo ao Castelo (Noite):** noite estrelada com lanternas iluminando o caminho até o **Castelo Japonês de Assaí**.
   4. **1-4 — Templo Shoshinji (Manhã):** portal na calçada do Templo Budista Shoshinji; chão de terra vermelha, lanternas de pedra e, no fim, o templo de madeira creme com o campanário do sino.
@@ -40,10 +47,10 @@ Arquivos: `js/world-map.js` (terreno gerado por `python tools/build_world_map.py
   - Bichinhos (derrotados pulando em cima): **+400 pts**
   - Tropeçar em um bichinho: perde **1 coração** e **-150 pts**
   - **3 Estrelas por fase:** concluir a fase, bater o tempo meta e atingir 60% da pontuação base.
-- **Conquistas:** Iluminador (todas as lanternas da fase), Guardião de Assaí (todos os bichinhos da fase), Três Estrelas e Intocável.
+- **Conquistas:** Iluminador (todas as lanternas da fase), Guardião de Assaí (todos os bichinhos da fase), Três Estrelas, Intocável (vencer o Castelo sem perder coração) e Conhecer Assaí (visitar todos os lugares abertos).
 - **Trilha Sonora & Áudio 8-bit:** música procedural em escala pentatônica japonesa + efeitos sonoros com volumes independentes.
 - **Configurações completas:** idioma (**Português**, **English**, **Español**), volume de música e SFX separados, tamanho do HUD, exibição/tamanho/opacidade dos botões touch, modo canhoto e tela cheia.
-- **Ranking pronto para integração em aplicativos:** funciona localmente via `localStorage` e expõe `window.AventurasAssai` para integração com contas de usuários externos.
+- **Ranking:** registre a pontuação no totem da Praça da Matriz e veja a lista no botão RANKING da tela inicial. Pronto para integração em aplicativos: funciona localmente via `localStorage` e expõe `window.AventurasAssai` para integração com contas de usuários externos.
 
 ---
 
@@ -154,7 +161,7 @@ Ids válidos hoje:
 |---|---|
 | `place` | `matriz`, `ikeda`, `memorial`, `tenrikyo`, `budista` (um por cenário). O mapa aberto antigo ainda tem outras zonas em `js/world-data.js` (`praca`, `parque`, `kato`, `cafe`, `soja`, `algodao`, `ipes`, `avenida`, `cemiterio`, ...), mas as cenas atuais não as alcançam |
 | `stage` | `1-1`, `1-2`, `1-3`, `1-4`, `BÔNUS` |
-| `achievement` | `lanterns`, `enemies`, `stars`, `nohit`, `heart`, `hearts5`, `explorer`, `tibagi` (as quatro últimas dependem do mapa aberto e hoje não são alcançáveis) |
+| `achievement` | `lanterns`, `enemies`, `stars`, `nohit`, `explorer` (`heart`, `hearts5` e `tibagi` eram do mapa aberto e não são mais emitidos) |
 | `quest` | `q1`..`q7` (principais), `s1`..`s4` (secundárias) — as cenas atuais não têm missões; código pronto |
 | `heart` | id da missão que deu o coração (idem: sem origem nas cenas atuais) |
 | `minigame` | `tanabata` |
@@ -165,7 +172,7 @@ Observações: `meta.seconds` da missão é tempo real desde que ela começou (`
 
 ## Controles
 
-- **Mapa aberto (PC):** Setas ou WASD para andar · Shift para correr · E (ou Espaço/Enter) para conversar e interagir · M para o mapa · P ou Esc para pausar.
-- **Mapa aberto (celular):** cruz de 4 direções, botão de correr (liga/desliga) e botão de conversar.
-- **PC:** Setas ou `A` / `D` para mover · `Espaço`, `Seta para cima` ou `W` para pular · `P` ou `Esc` para pausar.
-- **Celular / Tablet:** botões virtuais de esquerda, direita e pulo (tamanho, opacidade e modo canhoto ajustáveis nas Configurações).
+- **Nos lugares (PC):** Setas ou WASD para andar · Shift para correr · E (ou Espaço/Enter) para conversar com o Tuti, ler placas e entrar nos portais · P ou Esc para pausar.
+- **Nos lugares (celular):** cruz de 4 direções, botão de correr (liga/desliga), botão de conversar e o menu ☰ para trocar de lugar.
+- **Nas fases (PC):** Setas ou `A` / `D` para mover · `Espaço`, `Seta para cima` ou `W` para pular · `P` ou `Esc` para pausar.
+- **Nas fases (celular/tablet):** botões virtuais de esquerda, direita e pulo (tamanho, opacidade e modo canhoto ajustáveis nas Configurações).
