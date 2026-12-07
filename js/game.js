@@ -678,6 +678,8 @@ $('btn-pause-settings').addEventListener('click', () => { $('pause-modal').class
 $('btn-open-settings').addEventListener('click', () => openModal('settings-modal'));
 $('btn-open-ranking').addEventListener('click', () => { renderRanking($('ranking-list'), 10); openModal('ranking-modal'); });
 $('btn-open-achievements').addEventListener('click', () => { renderAchievements(); openModal('achievements-modal'); });
+$('btn-open-passport').addEventListener('click', openPassport);
+$('btn-passport').addEventListener('click', openPassport);
 document.querySelectorAll('.close-modal').forEach((b) => b.addEventListener('click', () => closeModal(b.closest('.overlay').id)));
 $('btn-save-score').addEventListener('click', saveScore);
 // Enter no campo do nome salva (antes o keydown global ignora campos de texto e nada acontecia). isComposing: Enter do IME só confirma a palavra.
@@ -693,7 +695,7 @@ function openModal(id, returnTo = null) {
 }
 // Fonte única de "há modal aberto?". A ordem é a do DOM: todos os .overlay têm o mesmo z-index, então o último
 // aberto da lista é o que aparece por cima (e o que o Esc fecha primeiro).
-const MODAL_IDS = ['place-modal', 'quest-modal', 'ranking-modal', 'achievements-modal', 'settings-modal'];
+const MODAL_IDS = ['place-modal', 'quest-modal', 'ranking-modal', 'achievements-modal', 'passport-modal', 'settings-modal'];
 const MODAL_ELS = MODAL_IDS.map($);   // elementos guardados: o mundo consulta isto a cada quadro
 function topModal() {
   for (let i = MODAL_ELS.length - 1; i >= 0; i--) if (!MODAL_ELS[i].classList.contains('hidden')) return MODAL_IDS[i];
@@ -740,7 +742,7 @@ const ACH_LIST = [
   { id: 'lanterns', icon: 'flame' }, { id: 'enemies', icon: 'bug' },
   { id: 'stars', icon: 'star' }, { id: 'nohit', icon: 'heart' },
   // 'heart', 'hearts5' e 'tibagi' eram do mapa aberto (missões e mirante) e ficaram fora até voltarem às cenas
-  { id: 'explorer', icon: 'landmark' },
+  { id: 'explorer', icon: 'landmark' }, { id: 'passport', icon: 'medal' },
 ];
 function unlock(id) {
   if (achievements[id]) return;
@@ -762,6 +764,65 @@ function renderAchievements() {
       <div><div class="ach-name">${t('ach_' + a.id)}</div><div class="ach-desc">${t('ach_' + a.id + '_d')}</div></div>
     </li>`).join('');
 }
+
+// ================= Passaporte de Assaí =================
+// Um carimbo por lugar aberto (SPOTS): ouvir a história do lugar (placa ou Tuti) + vencer o desafio do lugar (SPOT_STAGE, pelo
+// menos 1 estrela em bestStars). O gesto (tocar o sino, jogar o Tanabata) aparece como extra onde existe. Fica num registro
+// próprio, como as conquistas: o save do mundo é por cena. Com todos os carimbos, o Tuti comemora (World.passportCheck).
+const PASSPORT_KEY = 'assai_passport';
+const PASSPORT_GESTURE = { budista: 'pp_g_bell', ikeda: 'pp_g_tanabata' };
+function readPassport() {
+  const v = loadJSON(PASSPORT_KEY, {});
+  return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+}
+let passport = readPassport();
+const isOpenSpot = (id) => SPOTS.some((s) => s.open && s.id === id);
+function markPassport(place, part) {
+  if (!isOpenSpot(place) || !['story', 'gesture'].includes(part)) return;
+  const e = passport[place] && typeof passport[place] === 'object' ? passport[place] : (passport[place] = {});
+  if (e[part]) return;
+  e[part] = 1;
+  saveJSON(PASSPORT_KEY, passport);
+}
+function stampParts(id) {
+  const e = passport[id] && typeof passport[id] === 'object' ? passport[id] : {}, st = SPOT_STAGE[id];
+  return { story: !!e.story, stage: st !== undefined && (bestStars[st] || 0) > 0, gesture: !!e.gesture };
+}
+function stampDone(id) { const p = stampParts(id); return p.story && p.stage; }
+function passportCount() {
+  const open = SPOTS.filter((s) => s.open);
+  return { n: open.filter((s) => stampDone(s.id)).length, total: open.length };
+}
+// Carimbos que acabaram de ser completados (avisa cada um uma vez só); devolve true se o passaporte ficou completo agora
+function collectNewStamps() {
+  const got = passport.stamps && typeof passport.stamps === 'object' ? passport.stamps : (passport.stamps = {});
+  let changed = false;
+  for (const s of SPOTS) {
+    if (!s.open || got[s.id] || !stampDone(s.id)) continue;
+    got[s.id] = 1; changed = true;
+    toast(`${lucideSvg('medal')} <b>${t('pp_stamp_got')}</b> ${esc(t('spot_' + s.id))}`);
+    Audio8.sfx.achievement();
+  }
+  const { n, total } = passportCount();
+  const completedNow = total > 0 && n === total && !passport.done;
+  if (completedNow) { passport.done = 1; changed = true; }
+  if (changed) saveJSON(PASSPORT_KEY, passport);
+  return completedNow;
+}
+function renderPassport() {
+  const { n, total } = passportCount();
+  $('passport-count').textContent = t('pp_count', { n, t: total });
+  const ok = (on, label) => `<span class="pp-part${on ? ' on' : ''}">${on ? '✔' : '○'} ${esc(label)}</span>`;
+  $('passport-list').innerHTML = SPOTS.filter((s) => s.open).map((s) => {
+    const p = stampParts(s.id), st = SPOT_STAGE[s.id], done = p.story && p.stage, g = PASSPORT_GESTURE[s.id];
+    return `<li class="${done ? 'on' : ''}">
+      <span class="pp-stamp" aria-hidden="true">${done ? lucideSvg('medal') : ''}</span>
+      <div><div class="ach-name">${esc(t('spot_' + s.id))}</div>
+      <div class="pp-parts">${ok(p.story, t('pp_story'))}${ok(p.stage, t('pp_stage', { code: st !== undefined ? STAGES[st].code : '' }))}${g ? ok(p.gesture, t(g)) : ''}</div></div>
+    </li>`;
+  }).join('');
+}
+function openPassport() { renderPassport(); openModal('passport-modal'); }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -944,6 +1005,11 @@ function showSpots(fresh) {
       stars.className = 'spot-stars'; stars.setAttribute('aria-label', n + '/3 ★');
       stars.innerHTML = [0, 1, 2].map((k) => starSvg(k < n)).join('') + `<span class="spot-code">${esc(STAGES[stage].code)}</span>`;
       shot.append(stars);
+    }
+    if (sp.open && stampDone(sp.id)) {   // carimbo do Passaporte de Assaí já ganho neste lugar
+      const seal = document.createElement('span');
+      seal.className = 'spot-seal'; seal.innerHTML = lucideSvg('medal'); seal.title = t('pp_stamp_got');
+      shot.append(seal);
     }
     const inner = document.createElement('div'); inner.className = 'spot-inner'; inner.append(shot);
     b.append(inner);

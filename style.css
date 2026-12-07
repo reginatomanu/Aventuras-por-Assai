@@ -553,6 +553,24 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
 .ach-list .ach-name { color: var(--amarelo-claro); margin-bottom: 0.5cqw; }
 .ach-list .ach-desc { font-size: max(7px, 0.85cqw); color: #cbd5e1; line-height: 1.5; }
 
+/* Passaporte de Assaí: carimbo redondo à esquerda, partes (história, desafio, gesto) embaixo do nome */
+.pp-count { color: var(--amarelo-claro); font-family: 'Press Start 2P', monospace; font-size: max(8px, 1cqw); margin: 0.4cqw 0 0.8cqw; }
+.pp-list li { opacity: 0.75; }
+.pp-stamp {
+  flex: none; width: max(26px, 3.4cqw); height: max(26px, 3.4cqw); border-radius: 50%; display: grid; place-items: center;
+  border: 0.22cqw dashed #5a6b85; color: transparent;
+}
+.pp-list li.on .pp-stamp { border: 0.26cqw solid #c81e1e; background: rgba(200, 30, 30, 0.18); color: #ff6b5b; transform: rotate(-12deg); }
+.pp-stamp .lucide { width: 70%; height: 70%; }
+.pp-parts { display: flex; flex-wrap: wrap; gap: 0.4cqw 1.2cqw; font-size: max(7px, 0.85cqw); color: #94a3b8; }
+.pp-part.on { color: #86efac; }
+/* selo do carimbo no card do lugar (tela de fotos) */
+.spot-seal {
+  position: absolute; bottom: 2.6cqw; right: 0.6cqw; z-index: 2; width: 2.6cqw; height: 2.6cqw; border-radius: 50%;
+  display: grid; place-items: center; border: 0.2cqw solid #c81e1e; background: rgba(255, 240, 230, 0.9); color: #c81e1e; transform: rotate(-12deg);
+}
+.spot-seal .lucide { width: 70%; height: 70%; }
+
 .settings-grid { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 1.1cqw 2cqw; align-items: center; text-align: left; }
 .range-row { display: flex; align-items: center; gap: 1cqw; }
 .range-row input { flex: 1; accent-color: var(--amarelo); }

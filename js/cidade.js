@@ -435,12 +435,17 @@ const WORLD_TALK = {
       if (id === 'ikeda') lines.push(t('w_tuti_tanabata'));
       if (id === 'budista') lines.push(t('w_tuti_bell'));
       if (id === 'matriz') lines.push(t('w_tuti_totem'));
+      // carimbo do Passaporte de Assaí deste lugar: o que falta (stampParts em game.js)
+      if (typeof stampParts === 'function') {
+        const p = stampParts(id);
+        lines.push(p.story && p.stage ? t('w_tuti_stamp_ok') : !p.story && !p.stage ? t('w_tuti_need_both') : !p.story ? t('w_tuti_need_story') : t('w_tuti_need_stage'));
+      }
       const left = typeof SPOTS !== 'undefined' ? SPOTS.filter((s) => s.open && !w.visited(s.id)).length : 0;
       lines.push(left > 1 ? t('w_tuti_left', { n: left }) : left === 1 ? t('w_tuti_left1') : t('w_tuti_all'));
       w.say(lines);
     };
     const choices = [];
-    if (info) choices.push([t('w_tuti_story'), () => w.say(tl(info.story))]);
+    if (info) choices.push([t('w_tuti_story'), () => { w.say(tl(info.story)); w.heardStory(); }]);
     choices.push([t('w_tuti_todo'), todo]);
     choices.push([t('w_tuti_bye'), null]);
     w.say([t('w_tuti_hello', { hero })], { choices });

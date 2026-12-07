@@ -18,7 +18,7 @@ O toque especial vem de três coisas que nenhum jogo genérico tem:
 | **História** | Placa (E na plaquinha) + "Me conta a história daqui" com o Tuti | Feito nos 5 lugares (`PLACE_INFO` em `js/cidade.js`) |
 | **Gesto** | Uma interação só daquele lugar | Sino (Shoshinji) e Tanabata (Ikeda). Faltam Matriz, Memorial e Tenrikyo |
 | **Desafio** | Fase de plataforma com o tema do lugar | 1-1 Matriz, 1-2 Ikeda, 1-3 Memorial, 1-4 Shoshinji, Bônus Tenrikyo |
-| **Carimbo** | Marca no passaporte quando as três acima estão feitas | A fazer |
+| **Carimbo** | Marca no Passaporte de Assaí: história ouvida + desafio vencido (o gesto conta como extra) | Feito em 07/12/2026 |
 
 ## Etapas
 
@@ -29,8 +29,8 @@ O toque especial vem de três coisas que nenhum jogo genérico tem:
 - Conquistas impossíveis saíram da lista; "Conhecer Assaí" só libera depois dos 5 lugares (antes liberava na 1ª visita).
 - Placas e o Tuti com a história de cada lugar, em PT, EN e ES.
 
-### Etapa 2: o passaporte e os gestos (próxima)
-- **Passaporte de Assaí:** uma tela com um carimbo por lugar (história ouvida + gesto feito + fase vencida). Os 5 carimbos dão o final do jogo: o Tuti agradece e mostra a cidade toda. Substitui o "fim" de hoje, que é só a 1ª vitória no castelo.
+### Etapa 2: o passaporte e os gestos (em andamento)
+- **Passaporte de Assaí (feito):** tela com um carimbo por lugar (história ouvida + desafio vencido; o gesto aparece como extra), selo no card do lugar e, com os 5 carimbos, o Tuti comemora o final do passeio. Quando os gestos dos outros lugares existirem, dá para passar a exigi-los também.
 - **Gestos que faltam** (ideias, todas a confirmar com a pesquisa):
   - Matriz: a fonte da praça acende as luzes coloridas (o desenho já tem luzes à noite).
   - Memorial: os painéis da história (café até os anos 1950, capital do algodão nos anos 1960), lidos por dentro, como capítulos.

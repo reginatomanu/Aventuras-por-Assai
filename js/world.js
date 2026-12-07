@@ -677,6 +677,8 @@ const World = (() => {
     bonus: (k, n) => { if (S.bonus[k]) return; S.bonus[k] = 1; score += n; toast(`${lucideSvg('star')} ${t('w_duo_bonus')} +${n}`); },
     stageStars: (id) => S.stages[id] || 0,
     visited: (id) => !!visitedPlaces()[id] || !!S.found[id],
+    // o Tuti contou a história do lugar: conta para o carimbo do passaporte
+    heardStory: () => { if (typeof markPassport === 'function') { markPassport(CUR_SCENE, 'story'); passportCheck(); } },
     isGuiding: () => { const n = npcs.find((x) => x.id === 'tuti'); return !!(n && n.guiding); },
     guideToggle: () => {
       const n = npcs.find((x) => x.id === 'tuti');
@@ -843,6 +845,26 @@ const World = (() => {
     if (!p) return;
     talkNpc = null;
     say(p.slice(1), { speaker: p[0], portrait: '' });
+    if (id.startsWith('pl_') && typeof markPassport === 'function') { markPassport(id.slice(3), 'story'); passportCheck(); }
+  }
+
+  // Passaporte de Assaí (game.js): avisa carimbos novos e, quando o último sai, o Tuti comemora e abre o passaporte.
+  // Usa say(), que enfileira: a comemoração vem depois da fala que estiver aberta.
+  function passportCheck() {
+    if (typeof collectNewStamps !== 'function' || !collectNewStamps()) return;
+    unlock('passport');
+    burstW(pl.x, pl.y - 30, 24, ['#ffd84d', '#ffffff', '#c81e1e', '#0055a4']);
+    say(t('pp_final').split('|'), { speaker: t('w_tuti_name'), portrait: 'assets/portrait-tuti.png?v=36', then: () => openPassport() });
+  }
+  // Depois de uma fase ou do minigame: espera o mundo ficar livre (fade, modal, fala) para checar o passaporte
+  function passportCheckWhenFree() {
+    const mySession = session;
+    const go = () => {
+      if (session !== mySession) return;
+      if (state !== 'world' || fadeCb || anyModalOpen()) { setTimeout(go, 300); return; }
+      passportCheck();
+    };
+    setTimeout(go, 600);
   }
 
   function showChapters() {
@@ -991,7 +1013,10 @@ const World = (() => {
         else if (o.id === 'tenrikyo') sayPlaque('pl_tenrikyo');
         else if (o.id === 'ceep') sayPlaque('pl_valedosol');
         else if (o.id === 'nitirem') sayPlaque('pl_nitirem');
-        else if (o.id === 'sino') { Audio8.sfx.secret(); say(t('w_bell'), { speaker: '', portrait: '' }); }
+        else if (o.id === 'sino') {
+          Audio8.sfx.secret(); say(t('w_bell'), { speaker: '', portrait: '' });
+          if (typeof markPassport === 'function') { markPassport('budista', 'gesture'); passportCheck(); }
+        }
     }
   }
 
@@ -1069,7 +1094,7 @@ const World = (() => {
       // Os botões de toque precisam estar na tela (e dimensionados) ANTES do start: o minigame mede o topo deles para pôr o chão.
       // Depois do start de novo, para o #hud pegar a classe .mini (Minigame.active só vale a partir dele).
       updateMobileControls();
-      Minigame.start(id, () => { Minigame.stop(); returnFromStage(); });   // volta direta: o fade só anda com a cena ativa
+      Minigame.start(id, () => { Minigame.stop(); if (typeof markPassport === 'function') markPassport('ikeda', 'gesture'); returnFromStage(); });   // volta direta: o fade só anda com a cena ativa
       consumeKeys('Space'); jumpHeld = true;
       updateMobileControls();
       fade = 0; fadeTarget = 0;
@@ -1091,6 +1116,7 @@ const World = (() => {
     snapCam();
     begin();
     save();
+    passportCheckWhenFree();   // a fase pode ter completado o carimbo do lugar (ou o passaporte)
   }
 
   function stageCleared(id, stars) {
@@ -2079,7 +2105,7 @@ const World = (() => {
   $('btn-quests').addEventListener('click', () => { if (state === 'world') showBoard(); else if (!$('quest-modal').classList.contains('hidden')) closeBoard(); });
   $('btn-wpause').addEventListener('click', () => togglePause());
   $('btn-wmenu').addEventListener('click', (e) => { e.stopPropagation(); setWMenu($('wh-menu').classList.contains('hidden')); });
-  ['btn-map', 'btn-quests', 'btn-places', 'btn-wpause', 'btn-spots', 'btn-spot-prev', 'btn-spot-next'].forEach((id) => $(id).addEventListener('click', () => setWMenu(false)));
+  ['btn-map', 'btn-quests', 'btn-places', 'btn-passport', 'btn-wpause', 'btn-spots', 'btn-spot-prev', 'btn-spot-next'].forEach((id) => $(id).addEventListener('click', () => setWMenu(false)));
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#wh-menu, #btn-wmenu')) setWMenu(false); });
   // cruz de setas de toque: cada botão vira a tecla de seta (estado próprio do toque, não apaga a seta física)
   for (const [d, k] of [['up', 'ArrowUp'], ['down', 'ArrowDown'], ['left', 'ArrowLeft'], ['right', 'ArrowRight']]) bindTouch($('wbtn-' + d), k);

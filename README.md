@@ -16,6 +16,7 @@ Um jogo de aventura e plataforma 2D em **Pixel Art** (384×216 nativo), ambienta
    - **Leia a placa** do lugar (E ou o botão grande perto da plaquinha).
    - **Entre no portal dourado** para jogar a fase de plataforma do lugar.
 4. No menu (☰), as setas « » levam ao lugar anterior ou ao próximo, sem voltar à tela de fotos.
+5. **Passaporte de Assaí** (botão PASSAPORTE na tela inicial ou o livrinho no menu ☰): cada lugar dá um carimbo quando você **ouve a história** (placa ou Tuti) e **vence o desafio** do portal. Tocar o sino do Shoshinji e jogar o Tanabata aparecem como extras. Com os 5 carimbos, o Tuti comemora o final do passeio e o card de cada lugar ganha o selo.
 
 ### Lugares abertos
 
@@ -47,7 +48,7 @@ Os textos de história usam só fatos com fonte (`docs/pesquisa/`) e ainda preci
   - Bichinhos (derrotados pulando em cima): **+400 pts**
   - Tropeçar em um bichinho: perde **1 coração** e **-150 pts**
   - **3 Estrelas por fase:** concluir a fase, bater o tempo meta e atingir 60% da pontuação base.
-- **Conquistas:** Iluminador (todas as lanternas da fase), Guardião de Assaí (todos os bichinhos da fase), Três Estrelas, Intocável (vencer o Castelo sem perder coração) e Conhecer Assaí (visitar todos os lugares abertos).
+- **Conquistas:** Iluminador (todas as lanternas da fase), Guardião de Assaí (todos os bichinhos da fase), Três Estrelas, Intocável (vencer o Castelo sem perder coração), Conhecer Assaí (visitar todos os lugares abertos) e Passaporte de Assaí (todos os carimbos).
 - **Trilha Sonora & Áudio 8-bit:** música procedural em escala pentatônica japonesa + efeitos sonoros com volumes independentes.
 - **Configurações completas:** idioma (**Português**, **English**, **Español**), volume de música e SFX separados, tamanho do HUD, exibição/tamanho/opacidade dos botões touch, modo canhoto e tela cheia.
 - **Ranking:** registre a pontuação no totem da Praça da Matriz e veja a lista no botão RANKING da tela inicial. Pronto para integração em aplicativos: funciona localmente via `localStorage` e expõe `window.AventurasAssai` para integração com contas de usuários externos.
@@ -161,7 +162,7 @@ Ids válidos hoje:
 |---|---|
 | `place` | `matriz`, `ikeda`, `memorial`, `tenrikyo`, `budista` (um por cenário). O mapa aberto antigo ainda tem outras zonas em `js/world-data.js` (`praca`, `parque`, `kato`, `cafe`, `soja`, `algodao`, `ipes`, `avenida`, `cemiterio`, ...), mas as cenas atuais não as alcançam |
 | `stage` | `1-1`, `1-2`, `1-3`, `1-4`, `BÔNUS` |
-| `achievement` | `lanterns`, `enemies`, `stars`, `nohit`, `explorer` (`heart`, `hearts5` e `tibagi` eram do mapa aberto e não são mais emitidos) |
+| `achievement` | `lanterns`, `enemies`, `stars`, `nohit`, `explorer`, `passport` (`heart`, `hearts5` e `tibagi` eram do mapa aberto e não são mais emitidos) |
 | `quest` | `q1`..`q7` (principais), `s1`..`s4` (secundárias) — as cenas atuais não têm missões; código pronto |
 | `heart` | id da missão que deu o coração (idem: sem origem nas cenas atuais) |
 | `minigame` | `tanabata` |
