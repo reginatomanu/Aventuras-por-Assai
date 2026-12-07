@@ -885,7 +885,7 @@ let introBack = false;
 // pasta; para voltar a usar uma, é só pôr img: '<id>-jogo.png' no lugar.
 const SPOTS = [
   { id: 'matriz', open: true }, { id: 'ikeda', open: true }, { id: 'memorial', open: true }, { id: 'tenrikyo', open: true },
-  { id: 'budista' }, { id: 'suculentas' },
+  { id: 'budista', open: true }, { id: 'suculentas' },
 ];
 let spotFresh = false;
 // Qual desafio (fase de plataforma) mede o progresso de cada lugar: as estrelas guardadas em bestStars viram o selo do card

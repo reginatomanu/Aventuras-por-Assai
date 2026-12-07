@@ -13,6 +13,7 @@ const SCENES = {
   ikeda: { w: 44, h: 34, build: buildIkeda },
   memorial: { w: 40, h: 37, build: buildMemorial },
   tenrikyo: { w: 38, h: 28, build: buildTenrikyo },
+  budista: { w: 38, h: 28, build: buildBudista },
 };
 let CUR_SCENE = 'matriz';
 let WORLD_MW = SCENES.matriz.w;
@@ -22,6 +23,7 @@ const WORLD_SPOTS = {};
 let PRACA_MATRIZ = null;   // forma do chão da praça (lida pelo desenho em world-art-praca.js)
 let IKEDA = null;          // forma do lago do Parque Ikeda (lida por world-art-ikeda.js)
 let MEMORIAL = null;       // geometria do Memorial da Imigração Japonesa (lida por world-art-memorial.js)
+let BUDISTA = null;        // geometria do Templo Budista Shoshinji (lida por world-art-budista.js)
 let TENRIKYO = null;       // geometria da Igreja Tenrikyo Três Barras (lida por world-art-tenrikyo.js)
 
 function buildAssaiMap(m) { SCENES[CUR_SCENE].build(m); }
@@ -235,6 +237,51 @@ function buildTenrikyo(m) {
   WORLD_SPOTS.praca = [W / 2, 20];
   WORLD_SPOTS.start = [W / 2, 23];   // no caminho de cascalho, olhando o templo
   addMinigame(m, 'B');
+}
+
+// Templo Budista Shoshinji (Rua Petrópolis; fotos assets/fotos/budista.jpg e assets/places/shoshinji.jpg), vista de frente,
+// do sul: a estrada embaixo, a calçada vermelha, o muro de pedras pretas com rejunte branco, faixa creme e gradil, o portão
+// de pilares creme com a escadinha de tijolo vermelho; dentro, o jardim com o caminho de tijolo até o templo de madeira
+// creme e telhado de barro (frontão grande e o da varanda), os dois quiosques de telhado de quatro águas nos cantos e as
+// casas brancas vizinhas. Fundo com árvores (barreira). Sem sino: a presença dele não foi confirmada (docs/pesquisa).
+// Desenho em world-art-budista.js.
+function buildBudista(m) {
+  const T = WT, W = WORLD_MW, H = WORLD_MH, cx = (W / 2) * TILE;   // 304
+  BUDISTA = {
+    cx, footY: 236,
+    path: [cx - 16, 236, 32, 84],          // caminho de tijolo do portão até o templo
+    wallY: 352,                            // pé do muro (linha da calçada)
+    gate: 20,                              // meia largura do vão do portão
+    walk: [0, 352, W * TILE, 48],          // calçada vermelha
+    roadY: 400,
+  };
+  const K = BUDISTA, inR = (x, y, r) => x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3];
+  for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
+    const px = tx * TILE + 8, py = ty * TILE + 8;
+    let t = T.GRASS;
+    if (py >= K.roadY) t = T.ROAD;
+    else if (inR(px, py, K.walk) || inR(px, py, K.path) || (Math.abs(px - cx) < K.gate && py >= 320)) t = T.PLAZA;
+    m.set(tx, ty, t);
+  }
+  m.decal(0, 0, W - 1, K.roadY / TILE - 1, 'budista_chao');
+  m.obj('templo_shoshinji', 0, 0, { x: cx, y: K.footY });
+  m.obj('muro_shoshinji', 0, 0, { x: cx, y: K.wallY });
+  // quiosques de telhado de quatro águas nos dois cantos da frente
+  m.obj('quiosque', 0, 0, { x: 112, y: 300 }); m.obj('quiosque', 0, 0, { x: 498, y: 298 });
+  // casas brancas vizinhas de telhado de barro, atrás dos quiosques
+  m.obj('casa_tenrikyo', 0, 0, { x: 8, y: 214, w: 96 }); m.obj('casa_tenrikyo', 0, 0, { x: 508, y: 210, w: 92 });
+  // jardim: a árvore de flor branca à esquerda do caminho, arbustos floridos e cicas
+  m.obj('arvore_flor', 0, 0, { x: cx - 64, y: 318 });
+  for (const [x, y] of [[cx - 40, 300], [cx - 92, 326], [cx + 40, 304], [cx + 66, 324], [cx + 92, 312], [cx - 120, 322], [cx + 130, 326]]) m.obj('bush', x >> 4, (y >> 4) - 1, { x, y });
+  for (const [x, y] of [[cx - 30, 256], [cx + 30, 256], [cx + 120, 276]]) m.obj('cica', 0, 0, { x, y });
+  // árvores do fundo (atrás do templo e das casas)
+  for (let x = 0; x < W; x += 1) for (const y of [0, 2]) if (hash2(x, y, 91) > 0.3)
+    m.obj('tree', x, y, { x: x * TILE + 2 + Math.floor(hash2(x, y, 92) * 12), y: y * TILE + 12 + Math.floor(hash2(x, y, 93) * 10), type: 'green', dense: true });
+  // barreira: fundo atrás do templo (CLIFF bloqueia sem desenhar; depois das árvores)
+  for (let ty = 0; ty <= 3; ty++) for (let tx = 0; tx < W; tx++) m.set(tx, ty, T.CLIFF);
+  m.zone('budista', 'Templo Budista Shoshinji', 0, 0, W - 1, H - 1, { short: 'SHOSHINJI' });
+  WORLD_SPOTS.praca = [W / 2, 18];
+  WORLD_SPOTS.start = [W / 2 + 3, 24];   // na calçada, olhando o portão e o templo
 }
 
 // Minigame da cena: um portal ao lado de onde o jogador chega abre a fase de plataforma (STAGES em game.js).
