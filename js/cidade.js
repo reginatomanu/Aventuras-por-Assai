@@ -315,7 +315,7 @@ function addMinigame(m, stage, mini) {
 }
 
 // ================= A história de cada lugar =================
-// Placa (E na plaquinha), o que o Tuti conta ("Me conta a história daqui") e o aviso curto quando ele chega junto.
+// Placa (E na plaquinha), o que o Tuti conta ("Me conta a história daqui") e o aviso curto ao entrar no lugar.
 // SÓ FATOS COM FONTE: docs/pesquisa/00-fatos-historicos.md e a ficha de cada lugar. Religião e história passam pela
 // Secretaria de Cultura e Turismo antes de ir ao público. Cada texto em pt, en e es.
 const PLACE_INFO = {
@@ -405,16 +405,17 @@ function takeSpotNearStart(m) {
   }
   return null;
 }
-// Placa do lugar e o Tuti, que chega junto e conta a história (o totem do ranking fica em buildMatriz)
+// Placa do lugar e o Tuti, parado perto de onde o jogador chega: está em todos os lugares e conta a história de cada um
+// (o totem do ranking fica em buildMatriz). Ele não segue o jogador: a caminhada do sprite ainda não está pronta.
 function addPlaceExtras(m, id) {
   const p = takeSpotNearStart(m);
   if (p) m.obj('plaque', p[0], p[1], { id: 'pl_' + id });
   const [sx, sy] = WORLD_SPOTS.start;
   WORLD_NPCS.length = 0;
-  WORLD_NPCS.push({ id: 'tuti', name: t('w_tuti_name'), x: Math.floor(sx) - 2, y: Math.floor(sy), wander: 2, hours: [0, 99] });
+  WORLD_NPCS.push({ id: 'tuti', name: t('w_tuti_name'), x: Math.floor(sx) - 2, y: Math.floor(sy), stay: true, homeDir: 0, hours: [0, 99] });
 }
 
-// Sem ônibus, lixo nem capítulos por enquanto. O único morador é o Tuti (addPlaceExtras).
+// Sem ônibus, lixo nem capítulos por enquanto. O único morador é o Tuti, parado em cada lugar (addPlaceExtras).
 const WORLD_BUS = {};
 const WORLD_LOOKS = { tuti: { base: 'tuti', custom: 'tuti', portrait: 'assets/portrait-tuti.png?v=36' } };
 const WORLD_NPCS = [];
@@ -441,7 +442,6 @@ const WORLD_TALK = {
     const choices = [];
     if (info) choices.push([t('w_tuti_story'), () => w.say(tl(info.story))]);
     choices.push([t('w_tuti_todo'), todo]);
-    choices.push([w.isGuiding() ? t('w_tuti_stay') : t('w_tuti_walk'), () => { const on = w.guideToggle(); w.say(t(on ? 'w_tuti_walk_ok' : 'w_tuti_stay_ok')); }]);
     choices.push([t('w_tuti_bye'), null]);
     w.say([t('w_tuti_hello', { hero })], { choices });
   },

@@ -9,7 +9,7 @@ Dezembro de 2026. Documento de direção: o que o jogo quer ser e em que ordem c
 O toque especial vem de três coisas que nenhum jogo genérico tem:
 1. **História de verdade, contada com carinho.** Fatos com fonte (`docs/pesquisa/`), em frases curtas, na voz do Tuti.
 2. **Um gesto de cada lugar.** Tocar o sino do Shoshinji, pegar os pedidos do Tanabata no Zerinho... coisas que a pessoa vai querer fazer de verdade quando visitar.
-3. **O Tuti como anfitrião.** Ele recebe, acompanha, comenta e comemora. É o rosto do jogo.
+3. **O Tuti como anfitrião.** Ele espera você em cada lugar, conta a história e comemora. É o rosto do jogo. (Por enquanto fica parado: só vai acompanhar o jogador quando o sprite tiver a caminhada pronta.)
 
 ## Cada lugar tem quatro peças
 

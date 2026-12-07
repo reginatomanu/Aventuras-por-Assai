@@ -11,7 +11,7 @@ Um jogo de aventura e plataforma 2D em **Pixel Art** (384×216 nativo), ambienta
 
 1. Escolha **Sakura** ou **José**.
 2. Escolha um lugar de Assaí na tela de fotos (cada card mostra a foto real, o código da fase e as estrelas conquistadas).
-3. Passeie pelo lugar, desenhado a partir de fotos, com o **Tuti, o guia de Assaí**, ao seu lado:
+3. Passeie pelo lugar, desenhado a partir de fotos. O **Tuti, o guia de Assaí**, espera você perto da chegada em todos os lugares:
    - **Converse com o Tuti** para ouvir a história do lugar ("Me conta a história daqui") e saber o que dá pra fazer ali.
    - **Leia a placa** do lugar (E ou o botão grande perto da plaquinha).
    - **Entre no portal dourado** para jogar a fase de plataforma do lugar.

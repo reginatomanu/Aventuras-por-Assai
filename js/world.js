@@ -372,7 +372,7 @@ const World = (() => {
     fade = 1; fadeTarget = 0;
     // Primeira vez: o Tuti já chega junto (como guia) e apresenta a rota "Cuidar de Pessoas"
     const tuti = npcById('tuti');
-    if (tuti && !S.flags.tutiMet) {
+    if (tuti && !tuti.stay && !S.flags.tutiMet) {
       S.flags.tutiMet = true; S.flags.tutiGuiding = true;
       tuti.guiding = true; tuti.x = pl.x + 16; tuti.y = pl.y; tuti.dir = 1; tuti.lastH = -1;
       trail = [];
@@ -402,7 +402,7 @@ const World = (() => {
     }
     const tuti = npcs.find((x) => x.id === 'tuti');
     if (tuti) {
-      tuti.guiding = !!S.flags.tutiGuiding;
+      tuti.guiding = !tuti.stay && !!S.flags.tutiGuiding;   // o Tuti das cenas fica parado (stay) e nunca segue
       if (tuti.guiding) {
         tuti.x = pl.x - 14; tuti.y = pl.y + 1; tuti.dir = 2; tuti.lastH = 1;
       } else if (!S.flags.tutiMet) {
@@ -1222,6 +1222,12 @@ const World = (() => {
     for (const n of npcs) {
       n.vis = npcVisible(n);
       if (!n.vis) continue;
+      // Parado no lugar (stay): não anda nem segue ninguém; vira para o jogador só enquanto conversa
+      if (n.stay) {
+        if (!(talkNpc === n && state === 'talk')) { n.dir = n.homeDir || 0; n.lastH = 1; }
+        n.moving = false; n.guiding = false; animWalk(n, 0, n.look.base);
+        continue;
+      }
       if (n.guiding) {
         if (talkNpc === n && state === 'talk') { n.moving = false; animWalk(n, 0, n.look.base); continue; }
         const idx = trail.length - 30;
@@ -1363,7 +1369,7 @@ const World = (() => {
       if (opens.length && opens.every((id) => seen[id])) unlock('explorer');
     }
     const tuti = npcs.find((x) => x.id === 'tuti');
-    if (tuti && tuti.guiding && typeof TUTI_ZONE_TIPS !== 'undefined' && TUTI_ZONE_TIPS[z.id]) {
+    if (tuti && (tuti.guiding || tuti.stay) && typeof TUTI_ZONE_TIPS !== 'undefined' && TUTI_ZONE_TIPS[z.id]) {
       const now = Date.now();
       if (!tutiZoneCooldown[z.id] || now - tutiZoneCooldown[z.id] > 45000) {
         tutiZoneCooldown[z.id] = now;
