@@ -277,7 +277,7 @@ function buildBudista(m) {
   put('sobrado', 530, 360, { w: 78 });                      // sobrado na beira da calçada, fecha o muro
   put('arvore_flor', cx + 52, 286);
   // casas vizinhas: a de dois andares à direita e a de telha à esquerda, atrás do campanário
-  put('casa_tenrikyo', 4, 246, { w: 48 });
+  put('sobrado', 0, 252, { w: 62, plain: true });   // sobrado branco atrás do campanário
   // arbustos amarelo-esverdeados, arbustos comuns e cicas
   for (const [x, y, r] of [[cx - 32, 300, 9], [cx + 36, 330, 8], [cx - 110, 300, 10], [cx + 140, 300, 8], [cx - 40, 336, 7], [cx + 64, 340, 7]]) put('arbusto_dourado', x, y, { r });
   for (const [x, y] of [[160, 314], [cx + 124, 334]]) put('bush', x, y);

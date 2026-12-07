@@ -438,15 +438,23 @@
     draw: (g, o, env) => {
       const x = o.x, y = o.y, w = o.w, n = env.night;
       softShadow(g, x, y - 2, w, 4);
-      // térreo vermelho-escuro com dois portões de garagem
-      wr(g, '#9c3c2d', x, y - 30, w, 30); wr(g, '#b54a38', x, y - 30, w, 1); wr(g, '#7a2c21', x, y - 3, w, 3);
-      for (const gx of [x + 6, x + w / 2 + 3]) { const gw2 = w / 2 - 9; wr(g, '#7a2c21', gx, y - 25, gw2, 22); for (let c = 2; c < gw2; c += 3) wr(g, '#8e3427', gx + c, y - 24, 1, 21); }
+      if (o.plain) {
+        // térreo branco com rodapé vermelho, janela de esquadria cinza e porta
+        wr(g, '#f1eee8', x, y - 30, w, 30); wr(g, '#d9d5cc', x + w - 3, y - 30, 3, 30); wr(g, '#a9473a', x, y - 4, w, 4);
+        wr(g, '#5b5b5b', x + 8, y - 24, 18, 13); wr(g, n ? '#ffd877' : '#4a5a68', x + 9, y - 23, 16, 11); wr(g, '#8a8a8a', x + 16, y - 23, 2, 11);
+        wr(g, '#d6d1c5', x + 6, y - 11, 22, 2);
+        wr(g, '#6b3e2a', x + w - 20, y - 24, 11, 20); wr(g, '#8a5238', x + w - 19, y - 23, 9, 19); wr(g, '#d4af37', x + w - 12, y - 14, 1, 2);
+      } else {
+        // térreo vermelho-escuro com dois portões de garagem
+        wr(g, '#9c3c2d', x, y - 30, w, 30); wr(g, '#b54a38', x, y - 30, w, 1); wr(g, '#7a2c21', x, y - 3, w, 3);
+        for (const gx of [x + 6, x + w / 2 + 3]) { const gw2 = w / 2 - 9; wr(g, '#7a2c21', gx, y - 25, gw2, 22); for (let c = 2; c < gw2; c += 3) wr(g, '#8e3427', gx + c, y - 24, 1, 21); }
+      }
       // andar de cima branco com duas janelas gradeadas
       wr(g, '#f1eee8', x, y - 60, w, 30); wr(g, '#d9d5cc', x, y - 33, w, 3); wr(g, '#d9d5cc', x + w - 3, y - 60, 3, 30);
       for (const wx of [x + 10, x + w - 30]) {
         wr(g, '#5b5b5b', wx - 1, y - 53, 22, 16); wr(g, n ? '#ffd877' : '#4a5a68', wx, y - 52, 20, 14);
-        for (let c = 2; c < 20; c += 3) wr(g, '#2e2e2e', wx + c, y - 52, 1, 14);
-        wr(g, '#2e2e2e', wx, y - 46, 20, 1); wr(g, '#d6d1c5', wx - 2, y - 37, 24, 2);
+        if (o.plain) wr(g, '#8a8a8a', wx + 9, y - 52, 2, 14);
+        else { for (let c = 2; c < 20; c += 3) wr(g, '#2e2e2e', wx + c, y - 52, 1, 14); wr(g, '#2e2e2e', wx, y - 46, 20, 1); } wr(g, '#d6d1c5', wx - 2, y - 37, 24, 2);
       }
       // telhado de telha (quatro águas, visto de frente)
       for (let i = 0; i < 14; i++) { const inset = Math.round((13 - i) * 1.2); wr(g, i % 3 === 2 ? '#a9472c' : '#c45a38', x - 4 + inset, y - 74 + i, w + 8 - inset * 2, 1); }
