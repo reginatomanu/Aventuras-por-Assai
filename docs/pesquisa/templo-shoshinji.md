@@ -4,7 +4,7 @@ Uso: art-director, narrative-designer. Ponto sensível (religião): revisão da 
 
 ## 1. Nome
 - "Templo budista – Igreja Shoshinji" / "Igreja Budista Shoshinji" — CONFIRMADO (Viaje Paraná [1]).
-- Escola budista à qual pertence — NÃO CONFIRMADO.
+- Escola budista: plaquinha do pilar esquerdo do portão traz 真宗大谷派 (Shinshū Ōtani-ha, Jōdo Shinshū); a do direito, アサイ照真寺 ("Asai Shōshinji") — PROVÁVEL (lido nas fotos de 2026; confirmar com o templo).
 
 ## 2. Localização
 - Endereço: Rua Petrópolis, 224 — PROVÁVEL (trecho do site da prefeitura, www.assai.pr.gov.br/local/14/, visto em resultado de busca; a página hoje retorna 404).
@@ -22,6 +22,16 @@ Uso: art-director, narrative-designer. Ponto sensível (religião): revisão da 
 - Dois quiosques laterais com telhado terracota de 4 águas sobre pilares de madeira escura — CONFIRMADO.
 - Jardim com arbustos e árvore na frente; calçada vermelha — CONFIRMADO.
 
+### Fotos enviadas pelo usuário (dez/2026, 14 imagens: rua, portão, alpendre, campanário, estátua, jardim)
+- Muro: embaixo, pedras azul-marinho quase pretas com rejunte branco; em cima, faixa creme-rosada com três listras azul-marinho e pilaretes; alambrado por cima — CONFIRMADO.
+- Portão vermelho de grade com arabescos brancos; pilares creme com plaquinha branca vertical (escrita preta) e lanterna-globo branca; escadaria vermelha larga na calçada; por dentro, degraus de bloco cinza — CONFIRMADO.
+- Portãozinho vermelho à direita, com placa de "Missionário"; pavilhão de madeira de duas águas atrás dele — CONFIRMADO.
+- Templo: tábuas creme na vertical, dois frontões sobrepostos com moldura vermelho-escura, enfeites e ornamento de cumeeira brancos — CONFIRMADO.
+- Alpendre: viga creme com o letreiro "ASSOCIAÇÃO DO TEMPLO BUDISTA SHOSHINJI DE ASSAÍ" e arabescos vermelhos; pilares creme, mãos-francesas vermelhas; porta vermelho-escura de frisos diagonais; placa verde com escrita branca acima; sininho pendurado — CONFIRMADO.
+- Campanário (shōrō) com sino grande de bronze, num terraço de muro de pedra com piso alaranjado e corrimão cinza, à esquerda do templo; pilares de madeira escura, volutas brancas, batedor vermelho — CONFIRMADO.
+- Estátua de pedra (figura em túnica) sobre pedestal preto de rejunte branco e base alaranjada, no caminho de terra vermelha — CONFIRMADO. Quem ela representa — NÃO CONFIRMADO.
+- Pinheiro japonês podado, cicas, arbustos amarelo-esverdeados e arbusto de flor branca — CONFIRMADO.
+
 ## 5. Elementos arquitetônicos importantes
 - Construído em madeira, com trabalho e ajuda dos fiéis — CONFIRMADO [1].
 - Arquitetura em estilo japonês — CONFIRMADO [1].
@@ -32,7 +42,7 @@ Uso: art-director, narrative-designer. Ponto sensível (religião): revisão da 
 
 ## 7. Informações não confirmadas
 - "Tábua por tábua" (fala do jogo): floreio de ficção.
-- Presença de sino (bonsho) e se fica num dos quiosques — NÃO CONFIRMADO.
+- Sino (bonshō): CONFIRMADO pelas fotos de 2026 (campanário próprio à esquerda; o "quiosque" da esquerda da foto antiga é ele).
 - Datas de reformas; se o muro de pedra é original — NÃO CONFIRMADO.
 - Bon Odori de julho organizado pela Igreja Budista Shoshinji — CONFIRMADO [1].
 

@@ -239,20 +239,22 @@ function buildTenrikyo(m) {
   addMinigame(m, 'B');
 }
 
-// Templo Budista Shoshinji (Rua Petrópolis; fotos assets/fotos/budista.jpg e assets/places/shoshinji.jpg), vista de frente,
-// do sul: a estrada embaixo, a calçada vermelha, o muro de pedras pretas com rejunte branco, faixa creme e gradil, o portão
-// de pilares creme com a escadinha de tijolo vermelho; dentro, o jardim com o caminho de tijolo até o templo de madeira
-// creme e telhado de barro (frontão grande e o da varanda), os dois quiosques de telhado de quatro águas nos cantos e as
-// casas brancas vizinhas. Fundo com árvores (barreira). Sem sino: a presença dele não foi confirmada (docs/pesquisa).
-// Desenho em world-art-budista.js.
+// Templo Budista Shoshinji (Rua Petrópolis 224; fotos enviadas da rua, do portão, do alpendre, do campanário e do jardim),
+// vista de frente, do sul: a estrada embaixo, a calçada vermelha, o muro (pedras azul-marinho com rejunte branco, faixa
+// listrada, alambrado), o portão vermelho entre os pilares de lanterna-globo e a escadaria vermelha; dentro, o templo de
+// madeira creme com os dois frontões e o alpendre do letreiro, o campanário com o sino no terraço de pedra à esquerda
+// (tocável), a estátua no caminho de terra vermelha, o pinheiro japonês, o pavilhão de madeira atrás do portãozinho à
+// direita e as casas vizinhas. Fundo com árvores (barreira). Desenho em world-art-budista.js.
 function buildBudista(m) {
   const T = WT, W = WORLD_MW, H = WORLD_MH, cx = (W / 2) * TILE;   // 304
   BUDISTA = {
-    cx, footY: 236,
-    path: [cx - 16, 236, 32, 84],          // caminho de tijolo do portão até o templo
-    wallY: 352,                            // pé do muro (linha da calçada)
+    cx, footY: 256,
+    paths: [[cx - 14, 256, 28, 80], [cx + 14, 300, 70, 14], [76, 304, 228 - 76, 10]],   // terra vermelha: portão→templo, →estátua, →campanário
+    wallY: 360,                            // pé do muro (linha da calçada)
+    wallEnd: 530,                          // o muro termina no sobrado da direita
+    smallGate: 486,                        // centro do portãozinho
     gate: 20,                              // meia largura do vão do portão
-    walk: [0, 352, W * TILE, 48],          // calçada vermelha
+    walk: [0, 360, W * TILE, 40],          // calçada vermelha
     roadY: 400,
   };
   const K = BUDISTA, inR = (x, y, r) => x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3];
@@ -260,20 +262,26 @@ function buildBudista(m) {
     const px = tx * TILE + 8, py = ty * TILE + 8;
     let t = T.GRASS;
     if (py >= K.roadY) t = T.ROAD;
-    else if (inR(px, py, K.walk) || inR(px, py, K.path) || (Math.abs(px - cx) < K.gate && py >= 320)) t = T.PLAZA;
+    else if (inR(px, py, K.walk) || K.paths.some((r) => inR(px, py, r)) || (Math.abs(px - cx) < K.gate && py >= 330)) t = T.PLAZA;
     m.set(tx, ty, t);
   }
   m.decal(0, 0, W - 1, K.roadY / TILE - 1, 'budista_chao');
-  m.obj('templo_shoshinji', 0, 0, { x: cx, y: K.footY });
-  m.obj('muro_shoshinji', 0, 0, { x: cx, y: K.wallY });
-  // quiosques de telhado de quatro águas nos dois cantos da frente
-  m.obj('quiosque', 0, 0, { x: 112, y: 300 }); m.obj('quiosque', 0, 0, { x: 498, y: 298 });
-  // casas brancas vizinhas de telhado de barro, atrás dos quiosques
-  m.obj('casa_tenrikyo', 0, 0, { x: 8, y: 214, w: 96 }); m.obj('casa_tenrikyo', 0, 0, { x: 508, y: 210, w: 92 });
-  // jardim: a árvore de flor branca à esquerda do caminho, arbustos floridos e cicas
-  m.obj('arvore_flor', 0, 0, { x: cx - 64, y: 318 });
-  for (const [x, y] of [[cx - 40, 300], [cx - 92, 326], [cx + 40, 304], [cx + 66, 324], [cx + 92, 312], [cx - 120, 322], [cx + 130, 326]]) m.obj('bush', x >> 4, (y >> 4) - 1, { x, y });
-  for (const [x, y] of [[cx - 30, 256], [cx + 30, 256], [cx + 120, 276]]) m.obj('cica', 0, 0, { x, y });
+  // cada objeto no seu próprio tile (dois no mesmo tile, o segundo não nasce)
+  const put = (k, x, y, extra) => m.obj(k, x >> 4, Math.max(0, (y >> 4) - 1), Object.assign({ x, y }, extra));
+  put('templo_shoshinji', cx, K.footY);
+  put('muro_shoshinji', cx, K.wallY);
+  put('shoro', 100, 304, { id: 'sino' });                 // campanário: E toca o sino
+  put('estatua', cx + 96, 318);
+  put('pinheiro', cx - 66, 292);
+  put('cobertura', 486, 340);                              // cobertura logo atrás do portãozinho
+  put('sobrado', 530, 360, { w: 78 });                      // sobrado na beira da calçada, fecha o muro
+  put('arvore_flor', cx + 52, 286);
+  // casas vizinhas: a de dois andares à direita e a de telha à esquerda, atrás do campanário
+  put('casa_tenrikyo', 4, 246, { w: 48 });
+  // arbustos amarelo-esverdeados, arbustos comuns e cicas
+  for (const [x, y, r] of [[cx - 32, 300, 9], [cx + 36, 330, 8], [cx - 110, 300, 10], [cx + 140, 300, 8], [cx - 40, 336, 7], [cx + 64, 340, 7]]) put('arbusto_dourado', x, y, { r });
+  for (const [x, y] of [[160, 314], [cx + 124, 334]]) put('bush', x, y);
+  for (const [x, y] of [[44, 316], [150, 280], [cx + 70, 312], [cx - 90, 340]]) put('cica', x, y);
   // árvores do fundo (atrás do templo e das casas)
   for (let x = 0; x < W; x += 1) for (const y of [0, 2]) if (hash2(x, y, 91) > 0.3)
     m.obj('tree', x, y, { x: x * TILE + 2 + Math.floor(hash2(x, y, 92) * 12), y: y * TILE + 12 + Math.floor(hash2(x, y, 93) * 10), type: 'green', dense: true });
