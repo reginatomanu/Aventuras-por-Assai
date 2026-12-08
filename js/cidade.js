@@ -181,7 +181,8 @@ function buildMemorial(m) {
   // entre a escada de baixo e o jardim, as muretas das pontas do terraço, o corrimão da direita da rampa e o de cima do
   // passeio dos fundos
   { const [lx, ly, lw, lh] = M.lower, [ax, ay] = M.landing, [tx, ty, tw] = M.terrace, [rx, ry, rw, rh] = M.ramp, [bx, by] = M.back;
-    for (const [x, y, w, h] of [[lx - 6, ay, 6, ly + lh - ay], [lx + lw, ay + 24, M.garden[0] - lx - lw, ly + lh - ay - 24],
+    // (a faixa entre a escada de baixo e o jardim era barreira, mas o desenho mostra piso de concreto: ficou andável)
+    for (const [x, y, w, h] of [[lx - 6, ay, 6, ly + lh - ay],
       [tx - 4, ty - 6, 4, 30], [tx + tw, ty - 6, 4, 30], [rx + rw, by, 3, ry + rh - by], [bx + 6, by, rx + rw - bx - 6, 3]]) m.obj('barreira', 0, 0, { x, y, w, h }); }
   // árvores: atrás do castelo, à direita do morro (foto aérea) e no alto à esquerda
   for (const [x, y, dn] of [[1, 1, 1], [3, 0, 1], [5, 1, 1], [8, 0, 1], [27, 0, 1], [30, 1, 1], [33, 0, 1], [36, 1, 1], [38, 0, 1], [2, 3, 1], [6, 3, 1], [10, 2, 1], [29, 3, 1], [32, 2, 1], [37, 3, 1],
@@ -306,9 +307,10 @@ function addMinigame(m, stage, mini) {
   const [sx, sy] = WORLD_SPOTS.start;
   if (!WORLD_SPOTS.portals || WORLD_SPOTS.portalsScene !== CUR_SCENE) { WORLD_SPOTS.portals = new Set(); WORLD_SPOTS.portalsScene = CUR_SCENE; }
   const tx0 = Math.floor(sx), ty0 = Math.floor(sy);
-  for (const [dx, dy] of [[3, -1], [-3, -1], [4, 0], [-4, 0], [3, -2], [-3, -2], [5, -1], [-5, -1]]) {
+  // longe o bastante para o rótulo do portal não cobrir o jogador recém-chegado
+  for (const [dx, dy] of [[4, -1], [-4, -1], [4, 0], [-4, 0], [5, -1], [-5, -1], [4, -2], [-4, -2], [6, 0], [-6, 0]]) {
     const t = m.get(tx0 + dx, ty0 + dy);
-    if (t === undefined || WT_SOLID.has(t) || isWaterT(t) || WORLD_SPOTS.portals.has(dx + ',' + dy)) continue;
+    if (t === undefined || WT_SOLID.has(t) || isWaterT(t) || (m.isFree && !m.isFree(tx0 + dx, ty0 + dy)) || WORLD_SPOTS.portals.has(dx + ',' + dy)) continue;
     WORLD_SPOTS.portals.add(dx + ',' + dy);
     m.obj('portal', tx0 + dx, ty0 + dy, mini ? { mini, label: (MINI_INFO[mini] || {}).label || mini.toUpperCase() } : { stage, label: STAGES[stage].code });
     return;
@@ -400,7 +402,7 @@ function takeSpotNearStart(m, offsets = [[-3, -1], [3, -1], [-4, 0], [4, 0], [-3
   const tx0 = Math.floor(sx), ty0 = Math.floor(sy);
   for (const [dx, dy] of offsets) {
     const t = m.get(tx0 + dx, ty0 + dy);
-    if (t === undefined || WT_SOLID.has(t) || isWaterT(t) || WORLD_SPOTS.portals.has(dx + ',' + dy)) continue;
+    if (t === undefined || WT_SOLID.has(t) || isWaterT(t) || (m.isFree && !m.isFree(tx0 + dx, ty0 + dy)) || WORLD_SPOTS.portals.has(dx + ',' + dy)) continue;
     // nada colado em outro portal/placa/Tuti (vizinho de lado ou de cima): o E pegaria o objeto errado
     if ([...WORLD_SPOTS.portals].some((k) => { const [ux, uy] = k.split(',').map(Number); return Math.abs(ux - dx) <= 1 && Math.abs(uy - dy) <= 1; })) continue;
     WORLD_SPOTS.portals.add(dx + ',' + dy);
@@ -413,9 +415,9 @@ function takeSpotNearStart(m, offsets = [[-3, -1], [3, -1], [-4, 0], [4, 0], [-3
 function addPlaceExtras(m, id, tutiSpots, plaqueAt) {
   const p = plaqueAt || takeSpotNearStart(m);
   if (p) m.obj('plaque', p[0], p[1], { id: 'pl_' + id });
-  // o Tuti fica um pouco acima da chegada, longe dos portais e da placa (se não couber, ao lado do jogador)
+  // o Tuti fica ao lado do caminho, um pouco acima da chegada (nunca bem na frente: bloqueava a passagem), longe dos portais e da placa (se não couber, ao lado do jogador)
   const [sx, sy] = WORLD_SPOTS.start;
-  const tp = takeSpotNearStart(m, tutiSpots || [[0, -3], [-1, -3], [1, -3], [-2, -2], [2, -2], [-6, -1], [6, -1], [-7, 0], [7, 0]]) || [Math.floor(sx) - 2, Math.floor(sy)];
+  const tp = takeSpotNearStart(m, tutiSpots || [[-3, -3], [3, -3], [-3, -2], [3, -2], [-6, -1], [6, -1], [-7, 0], [7, 0], [-2, -4], [2, -4]]) || [Math.floor(sx) - 2, Math.floor(sy)];
   WORLD_NPCS.length = 0;
   WORLD_NPCS.push({ id: 'tuti', name: t('w_tuti_name'), x: tp[0], y: tp[1], stay: true, homeDir: 0, hours: [0, 99] });
 }

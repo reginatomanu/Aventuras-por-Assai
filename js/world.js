@@ -1401,7 +1401,8 @@ const World = (() => {
       if (!tutiZoneCooldown[z.id] || now - tutiZoneCooldown[z.id] > 45000) {
         tutiZoneCooldown[z.id] = now;
         const tip = TUTI_ZONE_TIPS[z.id], txt = typeof tip === 'string' ? tip : (tip[LANG] || tip.pt);
-        if (!qById(S.track)) toast(`<img class="toast-face" src="assets/portrait-tuti-foto.png?v=2" alt=""> <b>Tuti:</b> ${esc(txt)}`);
+        // espera um pouco: ao chegar, o aviso no alto cobria justamente o prédio que o jogador acabou de ver
+        if (!qById(S.track)) setTimeout(() => { if (isActive()) toast(`<img class="toast-face" src="assets/portrait-tuti-foto.png?v=2" alt=""> <b>Tuti:</b> ${esc(txt)}`); }, 2500);
       }
     }
     updateHud(true);
@@ -1834,6 +1835,21 @@ const World = (() => {
   const depthKey = (v) => (v.sy !== undefined ? v.sy : v.y);
   const depthCmp = (a, b) => depthKey(a) - depthKey(b);
 
+  // ===== Dev (?dev=1, F9): tiles sólidos (vermelho), caixas de colisão dos objetos (amarelo) e pés do jogador (ciano) =====
+  let DEV_BOXES = false;
+  if (/[?&]dev=1\b/.test(location.search)) window.addEventListener('keydown', (e) => { if (e.code === 'F9') { e.preventDefault(); DEV_BOXES = !DEV_BOXES; } }, true);
+  function drawDevBoxes(cx, cy) {
+    ctx.save(); ctx.translate(-cx, -cy); ctx.lineWidth = 1;
+    ctx.fillStyle = 'rgba(255,0,0,0.25)';
+    for (let ty = Math.floor(cy / TILE); ty <= Math.floor((cy + H) / TILE); ty++)
+      for (let tx = Math.floor(cx / TILE); tx <= Math.floor((cx + W) / TILE); tx++) if (inb(tx, ty) && WT_SOLID.has(mget(tx, ty))) ctx.fillRect(tx * TILE, ty * TILE, TILE, TILE);
+    for (const o of objects) {
+      const L = objBoxes(o); if (!L) continue;
+      for (const b of L) { if (!b[2] || !b[3]) continue; ctx.fillStyle = 'rgba(255,220,0,0.3)'; ctx.fillRect(b[0], b[1], b[2], b[3]); ctx.strokeStyle = '#ffdc00'; ctx.strokeRect(b[0] + 0.5, b[1] + 0.5, b[2] - 1, b[3] - 1); }
+    }
+    const pb = playerBox(pl.x, pl.y); ctx.strokeStyle = '#00e5ff'; ctx.strokeRect(pb[0] + 0.5, pb[1] + 0.5, pb[2] - 1, pb[3] - 1);
+    ctx.restore();
+  }
   function draw() {
     const cx = Math.round(cam.x), cy = Math.round(cam.y);
     ctx.imageSmoothingEnabled = false;
@@ -1938,6 +1954,7 @@ const World = (() => {
       ctx.globalAlpha = 1;
     }
 
+    if (DEV_BOXES) drawDevBoxes(cx, cy);
     if (showMap) drawMap();
 
     pixelCurtain(ctx, Math.min(1, fade));   // transição em pixel (sprites.js)
