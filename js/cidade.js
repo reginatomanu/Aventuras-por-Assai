@@ -61,7 +61,7 @@ function buildMatriz(m) {
   WORLD_SPOTS.praca = [cx, by1 - 2];
   WORLD_SPOTS.start = [cx, by1 - 1];   // no pé da rampa, olhando a igreja
   addMinigame(m, 1);
-  addPlaceExtras(m, 'matriz');
+  addPlaceExtras(m, 'matriz', null, [cx - 4, foot + 2]);   // placa ao pé da escadaria, à esquerda do caminho
   m.obj('totem', cx + 6, by1 - 1, { id: 'totem' });   // totem do ranking: à direita, longe dos postes e da fonte
 }
 
@@ -409,8 +409,8 @@ function takeSpotNearStart(m, offsets = [[-3, -1], [3, -1], [-4, 0], [4, 0], [-3
 }
 // Placa do lugar e o Tuti, parado perto de onde o jogador chega: está em todos os lugares e conta a história de cada um
 // (o totem do ranking fica em buildMatriz). Ele não segue o jogador: a caminhada do sprite ainda não está pronta.
-function addPlaceExtras(m, id, tutiSpots) {
-  const p = takeSpotNearStart(m);
+function addPlaceExtras(m, id, tutiSpots, plaqueAt) {
+  const p = plaqueAt || takeSpotNearStart(m);
   if (p) m.obj('plaque', p[0], p[1], { id: 'pl_' + id });
   // o Tuti fica um pouco acima da chegada, longe dos portais e da placa (se não couber, ao lado do jogador)
   const [sx, sy] = WORLD_SPOTS.start;
