@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vinhetas — Innovation Week Assaí 2026</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --iw-black: #0a0a0a;
+      --iw-blue: #13428e;
+      --iw-blue-bright: #0055ff;
+      --iw-yellow: #efe336;
+      --inova-gold: #f5b81d;
+      --inova-dark: #0e141d;
+      --bg-page: #0b0f17;
+      --card-bg: #131a26;
+      --border: #232e42;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Montserrat', sans-serif;
+      background: var(--bg-page);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 28px 24px 60px;
+    }
+
+    header {
+      max-width: 1320px;
+      margin: 0 auto 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+    }
+
+    .title-group h1 {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .title-group p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 4px;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .tab-group {
+      display: inline-flex;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 8px 16px;
+      border-radius: 7px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--iw-yellow);
+      color: var(--iw-black);
+    }
+
+    .btn-primary {
+      background: var(--iw-blue-bright);
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 9px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .btn-primary:hover {
+      background: #1a66ff;
+      transform: translateY(-1px);
+    }
+
+    .grid {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(560px, 1fr));
+      gap: 24px;
+    }
+
+    @media (max-width: 640px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-header {
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .card-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-sm {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-sm:hover {
+      background: #334155;
+    }
+
+    /* 16:9 Stage */
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background: #000;
+    }
+
+    .stage {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      container-type: inline-size;
+    }
+
+    /* Fullscreen Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #000;
+      z-index: 999;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal.open {
+      display: flex;
+    }
+
+    .modal .stage-wrap {
+      width: 100vw;
+      height: 100vh;
+      max-width: 177.78vh;
+      max-height: 56.25vw;
+    }
+
+    .modal-close {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 1000;
+      background: rgba(15, 23, 42, 0.85);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* ================= SHARED LOGO TYPOGRAPHY ================= */
+    .logo-block {
+      position: relative;
+      z-index: 5;
+      text-align: center;
+      width: 86%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Shortened: IW2026 */
+    .short-main {
+      font-size: 13cqw;
+      font-weight: 900;
+      line-height: 0.92;
+      letter-spacing: -0.03em;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+    }
+
+    .short-pill {
+      background: var(--iw-yellow);
+      color: var(--iw-black);
+      font-size: 3.3cqw;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      padding: 1.1cqw 3.2cqw;
+      border-radius: 1cqw;
+      margin-top: 1.4cqw;
+      width: 100%;
+      max-width: 72cqw;
+    }
+
+    .short-sub {
+      font-size: 1.85cqw;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      margin-top: 1.2cqw;
+    }
+
+    /* Full: INNOVATION WEEK */
+    .full-main {
+      font-size: 8.2cqw;
+      font-weight: 900;
+      line-height: 0.95;
+      letter-spacing: -0.02em;
+      display: flex;
+      gap: 1.8cqw;
+      justify-content: center;
+      flex-wrap: nowrap;
+    }
+
+    .full-sub {
+      font-size: 2.9cqw;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      margin-top: 0.9cqw;
+    }
+
+    .full-pill {
+      background: var(--iw-yellow);
+      color: var(--iw-black);
+      font-size: 1.55cqw;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      padding: 1.1cqw 2.4cqw;
+      border-radius: 0.9cqw;
+      margin-top: 1.4cqw;
+      width: 100%;
+      max-width: 78cqw;
+    }
+
+    /* ================= VERSION 1: CLEAN CORPORATIVA ================= */
+    .v1 {
+      background: #ffffff;
+      color: var(--iw-black);
+    }
+
+    .v1 .accent-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 1.2cqw;
+      width: 100%;
+      background: linear-gradient(90deg, var(--iw-black) 0%, var(--iw-blue) 50%, var(--iw-yellow) 100%);
+      transform-origin: left;
+    }
+
+    .v1.play .accent-bar {
+      animation: wipeRight 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .v1 .castle-bg {
+      position: absolute;
+      right: -4cqw;
+      bottom: -3cqw;
+      width: 34cqw;
+      opacity: 0.06;
+      pointer-events: none;
+    }
+
+    .v1.play .anim-pop {
+      opacity: 0;
+      animation: popUp 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards;
+    }
+
+    .v1.play .anim-pill {
+      opacity: 0;
+      transform: scaleX(0.3);
+      animation: pillExpand 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.55s forwards;
+    }
+
+    .v1.play .anim-sub {
+      opacity: 0;
+      animation: fadeUp 0.6s ease 0.85s forwards;
+    }
+
+    /* ================= VERSION 2: NOTURNA / CASTELO & PRÊMIO INOVA ================= */
+    .v2 {
+      background: radial-gradient(circle at 50% 45%, #162235 0%, #090d14 75%);
+      color: #ffffff;
+    }
+
+    .v2 .swoosh-wrap {
+      position: absolute;
+      width: 48cqw;
+      height: 48cqw;
+      opacity: 0.22;
+      pointer-events: none;
+    }
+
+    .v2.play .swoosh-wrap {
+      animation: spinSlow 14s linear infinite, fadeIn 1s ease forwards;
+    }
+
+    .v2 .castle-hero {
+      width: 14cqw;
+      margin-bottom: 1.2cqw;
+      filter: drop-shadow(0 0 12px rgba(245, 184, 29, 0.25));
+    }
+
+    .v2.play .castle-hero {
+      opacity: 0;
+      animation: popUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.1s forwards;
+    }
+
+    .v2.play .anim-pop {
+      opacity: 0;
+      animation: popUp 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.35s forwards;
+    }
+
+    .v2.play .anim-pill {
+      opacity: 0;
+      animation: pillExpand 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.65s forwards;
+    }
+
+    .v2.play .anim-sub {
+      opacity: 0;
+      animation: fadeUp 0.6s ease 0.9s forwards;
+    }
+
+    /* ================= VERSION 3: DINÂMICA / ENERGIA & IMPACTO ================= */
+    .v3 {
+      background: linear-gradient(135deg, #0b2a5e 0%, #13428e 55%, #081e45 100%);
+      color: #ffffff;
+    }
+
+    .v3 .stripe-yellow {
+      position: absolute;
+      width: 140%;
+      height: 14cqw;
+      background: var(--iw-yellow);
+      transform: rotate(-12deg) translateX(-120%);
+      opacity: 0.95;
+      z-index: 2;
+    }
+
+    .v3.play .stripe-yellow {
+      animation: slashAcross 1.05s cubic-bezier(0.77, 0, 0.175, 1) forwards;
+    }
+
+    .v3 .grid-dots {
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+      background-size: 2.5cqw 2.5cqw;
+      opacity: 0.4;
+    }
+
+    .v3.play .anim-pop {
+      opacity: 0;
+      animation: zoomImpact 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.45s forwards;
+    }
+
+    .v3.play .anim-pill {
+      opacity: 0;
+      animation: fadeUp 0.55s ease 0.75s forwards;
+    }
+
+    .v3.play .anim-sub {
+      opacity: 0;
+      animation: fadeUp 0.55s ease 0.95s forwards;
+    }
+
+    /* ================= VERSION 4: MINIMALISTA / TECH & REDE ================= */
+    .v4 {
+      background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+      color: var(--iw-black);
+    }
+
+    .v4 .corner-tag {
+      position: absolute;
+      top: 2.5cqw;
+      left: 3cqw;
+      font-size: 1.4cqw;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: var(--iw-blue);
+      border-left: 0.4cqw solid var(--iw-yellow);
+      padding-left: 1cqw;
+    }
+
+    .v4 .date-tag {
+      position: absolute;
+      bottom: 2.5cqw;
+      right: 3cqw;
+      font-size: 1.3cqw;
+      font-weight: 700;
+      color: #475569;
+    }
+
+    .v4.play .corner-tag,
+    .v4.play .date-tag {
+      opacity: 0;
+      animation: fadeIn 0.6s ease 0.9s forwards;
+    }
+
+    .v4.play .anim-pop {
+      opacity: 0;
+      animation: slideUpClean 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.15s forwards;
+    }
+
+    .v4.play .anim-pill {
+      opacity: 0;
+      animation: pillExpand 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.45s forwards;
+    }
+
+    .v4.play .anim-sub {
+      opacity: 0;
+      animation: fadeUp 0.55s ease 0.7s forwards;
+    }
+
+    /* ================= KEYFRAMES ================= */
+    @keyframes wipeRight {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
+    }
+
+    @keyframes popUp {
+      from { opacity: 0; transform: translateY(24px) scale(0.94); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes pillExpand {
+      from { opacity: 0; transform: scaleX(0.25); }
+      to { opacity: 1; transform: scaleX(1); }
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes slashAcross {
+      0% { transform: rotate(-12deg) translateX(-120%); }
+      45% { transform: rotate(-12deg) translateX(0%); }
+      100% { transform: rotate(-12deg) translateX(130%); }
+    }
+
+    @keyframes zoomImpact {
+      from { opacity: 0; transform: scale(1.22); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes slideUpClean {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-group">
+      <h1>Vinhetas — Innovation Week Assaí 2026</h1>
+      <p>4 versões visuais para aprovação · Identidade IW2026 + Prêmio Inova Assaí</p>
+    </div>
+
+    <div class="controls">
+      <div class="tab-group" role="tablist">
+        <button class="tab-btn active" data-mode="short" onclick="setMode('short')">Logo Encurtada (IW2026)</button>
+        <button class="tab-btn" data-mode="full" onclick="setMode('full')">Logo por Extenso (INNOVATION WEEK)</button>
+      </div>
+      <button class="btn-primary" onclick="replayAll()">↻ Reproduzir Todas</button>
+    </div>
+  </header>
+
+  <main class="grid" id="grid"></main>
+
+  <div class="modal" id="modal">
+    <button class="modal-close" onclick="closeModal()">✕ Fechar Tela Cheia</button>
+    <div class="stage-wrap" id="modal-stage-wrap"></div>
+  </div>
+
+  <script>
+    const CASTLE_SVG = `
+      <svg viewBox="0 0 220 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M110 12L145 30H75L110 12Z" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M62 48H158L170 64H50L62 48Z" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M40 76H180L195 94H25L40 76Z" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/>
+        <rect x="34" y="94" width="152" height="40" stroke="currentColor" stroke-width="5"/>
+        <path d="M55 106V122M75 106V122M95 106V122M125 106V122M145 106V122M165 106V122" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+      </svg>
+    `;
+
+    const SWOOSH_SVG = `
+      <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M100 10C155 10 190 50 190 100C190 150 150 190 100 190C65 190 35 170 20 140C45 165 75 172 105 165C148 155 172 115 162 72C155 42 130 22 100 10Z" fill="#f5b81d"/>
+        <path d="M110 14C162 20 194 62 188 112C182 162 138 194 88 188C55 184 28 164 14 138C38 160 72 168 102 160C144 148 168 108 158 66C150 38 132 22 110 14Z" fill="#0055ff" opacity="0.75"/>
+      </svg>
+    `;
+
+    const VERSIONS = [
+      {
+        id: 'v1',
+        name: 'Versão 1 — Clean Corporativa',
+        desc: 'Fundo branco oficial, barra superior tricolor e marca d’água do Castelo Japonês.'
+      },
+      {
+        id: 'v2',
+        name: 'Versão 2 — Noturna & Prêmio Inova',
+        desc: 'Fundo escuro premium, arco crescente azul/dourado e Castelo Japonês em destaque.'
+      },
+      {
+        id: 'v3',
+        name: 'Versão 3 — Dinâmica & Impacto',
+        desc: 'Fundo azul royal com faixa amarela cinética, ideal para abertura de palco.'
+      },
+      {
+        id: 'v4',
+        name: 'Versão 4 — Minimalista Tech',
+        desc: 'Gradiente claro moderno com selo de data e localização.'
+      }
+    ];
+
+    let currentMode = 'short';
+
+    function getLogoHTML(versionId, mode) {
+      const isDark = versionId === 'v2' || versionId === 'v3';
+      const iwColor = isDark ? '#ffffff' : '#0a0a0a';
+      const yearColor = versionId === 'v2' ? '#f5b81d' : (versionId === 'v3' ? '#efe336' : '#13428e');
+      const weekColor = versionId === 'v2' ? '#f5b81d' : (versionId === 'v3' ? '#efe336' : '#0055ff');
+      const subColor = isDark ? '#e2e8f0' : '#0a0a0a';
+
+      if (mode === 'short') {
+        return `
+          <div class="logo-block">
+            ${versionId === 'v2' ? `<div class="castle-hero" style="color:#ffffff">${CASTLE_SVG}</div>` : ''}
+            <div class="short-main anim-pop">
+              <span style="color:${iwColor}">IW</span><span style="color:${yearColor}">2026</span>
+            </div>
+            <div class="short-pill anim-pill">INNOVATION WΞEK DE ASSAÍ</div>
+            <div class="short-sub anim-sub" style="color:${subColor}">PRIMEIRO ENCONTRO DE COMUNIDADES INTELIGENTES DO BRASIL</div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="logo-block">
+          ${versionId === 'v2' ? `<div class="castle-hero" style="color:#ffffff">${CASTLE_SVG}</div>` : ''}
+          <div class="full-main anim-pop">
+            <span style="color:${iwColor}">INNOVATION</span>
+            <span style="color:${weekColor}">WEEK</span>
+          </div>
+          <div class="full-sub anim-sub" style="color:${subColor}">COMUNIDADES INTELIGENTES NA AMÉRICA LATINA</div>
+          <div class="full-pill anim-pill">ASSAÍ, PARANÁ, BRASIL – DEZEMBRO 9–10, 2026 – CENTRO DE EVENTOS E CASTELO JAPONÊS</div>
+        </div>
+      `;
+    }
+
+    function getDecorHTML(versionId) {
+      if (versionId === 'v1') {
+        return `
+          <div class="accent-bar"></div>
+          <div class="castle-bg" style="color:#0a0a0a">${CASTLE_SVG}</div>
+        `;
+      }
+      if (versionId === 'v2') {
+        return `<div class="swoosh-wrap">${SWOOSH_SVG}</div>`;
+      }
+      if (versionId === 'v3') {
+        return `
+          <div class="grid-dots"></div>
+          <div class="stripe-yellow"></div>
+        `;
+      }
+      if (versionId === 'v4') {
+        return `
+          <div class="corner-tag">ASSAÍ · PR</div>
+          <div class="date-tag">08–10 DEZ 2026</div>
+        `;
+      }
+      return '';
+    }
+
+    function renderGrid() {
+      const grid = document.getElementById('grid');
+      grid.innerHTML = VERSIONS.map(v => `
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">${v.name}</div>
+              <div class="card-sub">${v.desc}</div>
+            </div>
+            <div class="card-actions">
+              <button class="btn-sm" onclick="replayOne('${v.id}')">↻ Replay</button>
+              <button class="btn-sm" onclick="openModal('${v.id}')">⛶ Tela Cheia</button>
+            </div>
+          </div>
+          <div class="stage-wrap">
+            <div class="stage ${v.id} play" id="stage-${v.id}">
+              ${getDecorHTML(v.id)}
+              ${getLogoHTML(v.id, currentMode)}
+            </div>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === mode);
+      });
+      renderGrid();
+    }
+
+    function replayOne(id) {
+      const el = document.getElementById(`stage-${id}`);
+      if (!el) return;
+      el.classList.remove('play');
+      void el.offsetWidth;
+      el.classList.add('play');
+    }
+
+    function replayAll() {
+      VERSIONS.forEach(v => replayOne(v.id));
+    }
+
+    function openModal(id) {
+      const modal = document.getElementById('modal');
+      const wrap = document.getElementById('modal-stage-wrap');
+      wrap.innerHTML = `
+        <div class="stage ${id} play">
+          ${getDecorHTML(id)}
+          ${getLogoHTML(id, currentMode)}
+        </div>
+      `;
+      modal.classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('modal').classList.remove('open');
+      document.getElementById('modal-stage-wrap').innerHTML = '';
+    }
+
+    renderGrid();
+  </script>
+</body>
+</html>

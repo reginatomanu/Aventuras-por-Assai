@@ -1436,9 +1436,10 @@ function update() {
   const targetTilt = player.onGround ? player.vx * 0.035 : player.vx * 0.025;
   player.tilt += (targetTilt - player.tilt) * 0.2;
 
-  // Ciclo de caminhada a ~8.5 FPS com duracao variavel (hold no Contact, passagem mais rapida) para José e Sakura
+  // Ciclo de caminhada/corrida a ~8.5 FPS com duracao variavel (hold no Contact, passagem mais rapida) para José e Sakura
   if (player.onGround && Math.abs(player.vx) > 0.15) {
-    const walkList = (CHAR_ANIMS[selectedCharacter] || CHAR_ANIMS.male).walk;
+    const set = CHAR_ANIMS[selectedCharacter] || CHAR_ANIMS.male;
+    const walkList = (Math.abs(player.vx) > SPEED * 0.85 && set.run) ? set.run : set.walk;
     const curFrame = walkList[player.walkIdx % walkList.length];
     const speedFactor = Math.max(0.45, Math.abs(player.vx) / SPEED);
     player.walkTimer += speedFactor;
@@ -1792,14 +1793,15 @@ function drawPlayer() {
   } else if (player.landTimer > 0) {
     anim = 'land';
   } else if (Math.abs(player.vx) > 0.15) {
-    anim = 'walk';
+    const set = CHAR_ANIMS[selectedCharacter] || CHAR_ANIMS.male;
+    anim = (Math.abs(player.vx) > SPEED * 0.85 && set.run) ? 'run' : 'walk';
     idx = player.walkIdx;
-    const f = (CHAR_ANIMS[selectedCharacter] || CHAR_ANIMS.male).walk[idx % 4];
+    const f = set[anim][idx % set[anim].length];
     yOffset = f.bob || 0;
     sx *= (f.sx || 1);
     sy *= (f.sy || 1);
   } else {
-    idx = Math.floor(frame / 42);
+    idx = (frame % 180) > 168 ? 1 : 0;
     yOffset = Math.floor(frame / 34) % 2 === 0 ? 0 : 0.75;
   }
   drawChibiFrame(ctx, selectedCharacter, anim, idx, player.x + player.w / 2, player.y + player.h + 1, player.facing < 0, yOffset, sx, sy, player.tilt);

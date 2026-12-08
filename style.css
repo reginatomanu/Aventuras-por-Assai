@@ -262,6 +262,8 @@ button { font-family: 'Press Start 2P', 'DotGothic16', monospace; cursor: pointe
   animation: toastIn 0.3s ease-out, toastOut 0.4s ease-in 3.6s forwards;
 }
 .toast b { color: var(--amarelo-claro); }
+/* fotinha de quem fala no aviso (Tuti) */
+.toast-face { width: 2.6cqw; height: 2.6cqw; min-width: 20px; min-height: 20px; vertical-align: middle; margin-right: 0.4cqw; image-rendering: auto; }
 @keyframes toastIn { from { transform: translateY(-1.5cqw); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes toastOut { to { opacity: 0; transform: translateY(-1cqw); } }
 

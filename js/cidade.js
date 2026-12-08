@@ -422,7 +422,7 @@ function addPlaceExtras(m, id, tutiSpots, plaqueAt) {
 
 // Sem ônibus, lixo nem capítulos por enquanto. O único morador é o Tuti, parado em cada lugar (addPlaceExtras).
 const WORLD_BUS = {};
-const WORLD_LOOKS = { tuti: { base: 'tuti', custom: 'tuti', portrait: 'assets/portrait-tuti.png?v=36' } };
+const WORLD_LOOKS = { tuti: { base: 'tuti', custom: 'tuti', portrait: 'assets/portrait-tuti-foto.png?v=1' } };
 const WORLD_NPCS = [];
 const WORLD_TRASH = [];
 const WORLD_CHAPTERS = [];

@@ -2067,23 +2067,38 @@ function drawNpcChar(g, look, dir, lastH, moving, walkIdx, cx, by, frameNo) {
   g.restore();
 }
 
-function drawWorldChar(g, id, look, dir, lastH, moving, walkIdx, cx, by, frameNo, scale = 1) {
+function drawWorldChar(g, id, look, dir, lastH, moving, walkIdx, cx, by, frameNo, scale = 1, running = false) {
   if (look && look.npc) { drawNpcChar(g, look, dir, lastH, moving, walkIdx, cx, by, frameNo); return; }
   const isTuti = !!(look && look.custom === 'tuti');
   const key = look ? look.base : id;
-  // subindo (dir 3), José e Sakura (e os moradores feitos a partir deles) aparecem de costas
-  const back = dir === 3 && !isTuti && (key === 'male' || key === 'female');
-  const src = wcGetSheet(id, look, back);
-  if (!src) return;
   const set = CHAR_ANIMS[key];
+  const has4Dir = !!(set && set.down && set.walkDown && set.up && set.walkUp);
+  // subindo (dir 3), José e Sakura aparecem de costas; descendo (dir 0), de frente
+  const back = dir === 3 && !isTuti && (key === 'male' || key === 'female');
+  const dirV = (isTuti || has4Dir) && (dir === 0 || dir === 3);
   let f, bob = 0;
-  // Tuti tem 4 direções próprias: frente (dir 0), costas (dir 3) e lado (1/2, espelhado)
-  const tutiV = isTuti && (dir === 0 || dir === 3);
-  if (moving) { const wl = tutiV ? (dir === 3 ? set.walkUp : set.walkDown) : set.walk; f = wl[walkIdx % wl.length]; bob = f.bob || 0; }
-  else if (isTuti && dir === 3) { f = set.up[0]; }
-  else if (isTuti && Math.floor(frameNo / 75) % 4 === 0) { f = set.wave[0]; }
-  else { const list = set.idle; f = list[Math.floor(frameNo / 42) % list.length]; }
-  const flip = !back && !tutiV && (dir === 1 || ((dir === 0 || dir === 3) && lastH < 0));
+  // Tuti e os heróis têm 4 direções próprias: frente (dir 0), costas (dir 3) e lado (1/2, espelhado)
+  if (moving) {
+    const wl = dirV ? (dir === 3 ? set.walkUp : set.walkDown) : (running && set.run ? set.run : set.walk);
+    f = wl[walkIdx % wl.length];
+    bob = f.bob || 0;
+  } else if (isTuti && dir === 3) {
+    f = set.up[0];
+  } else if (isTuti && Math.floor(frameNo / 75) % 4 === 0) {
+    f = set.wave[0];
+  } else if (has4Dir && !isTuti) {
+    const list = dir === 3 ? set.up : dir === 0 ? set.down : set.idle;
+    const blinkIdx = (frameNo % 180) > 168 ? 1 : 0;
+    f = list[blinkIdx % list.length];
+  } else {
+    const list = set.idle;
+    f = list[Math.floor(frameNo / 42) % list.length];
+  }
+  let src;
+  if (f && f.img === 'back') src = charBackImg.complete && charBackImg.naturalWidth ? charBackImg : null;
+  else src = wcGetSheet(id, look, back && !has4Dir);
+  if (!src) return;
+  const flip = !dirV && (dir === 1 || ((dir === 0 || dir === 3) && lastH < 0));
   const effScale = isTuti ? 1 : scale;
   const dw = (f.w / 4) * effScale, dh = (f.h / 4) * effScale;
   // sombra

@@ -9,16 +9,16 @@ const PALETTE = {
 };
 
 // ---------- Sprite Sheet Chibi (assets/char-sheet.png) ----------
-// Atlas gerado por tools/build_char_atlas.py a partir de assets/src/char-sheet-original.png:
-// recorte limpo, alfa binario e quadros ja no tamanho final (1 px do atlas = 1 px do canvas 1536x864).
+// Atlas em pixel art 2D detalhada gerado por tools/build_pixel_heroes.py:
+// escala inteira 2x (cada pixel da arte = 2x2 px no canvas 1536x864), alfa binario e contorno colorido.
 const charSheetImg = new Image();
-charSheetImg.src = 'assets/char-sheet.png?v=35';
+charSheetImg.src = 'assets/char-sheet.png?v=40';
 // Conjunto separado do pulo: subida (jump), queda (fall) e aterrissagem (land).
 const charJumpImg = new Image();
-charJumpImg.src = 'assets/char-jump.png?v=35';
-// Costas desenhadas no mesmo estilo dos sprites principais.
+charJumpImg.src = 'assets/char-jump.png?v=40';
+// Costas em 4 tempos para o mundo aberto (up / walkUp).
 const charBackImg = new Image();
-charBackImg.src = 'assets/char-back.png?v=2';
+charBackImg.src = 'assets/char-back.png?v=40';
 // Atlas dedicado do NPC guia Tuti.
 const tutiSheetImg = new Image();
 tutiSheetImg.src = 'assets/tuti-sheet.png?v=37';
@@ -52,23 +52,73 @@ const CHAR_ANIMS = {
     wave: [{ x: 488, y: 8, w: 75, h: 110, ax: 37, img: 'tuti' }],
     mic: [{ x: 584, y: 8, w: 62, h: 110, ax: 31, img: 'tuti' }],
   },
-  // José
+  // José (pixel art 2D: plataforma + 4 direções do mundo aberto)
   male: {
-    idle: [{ x: 448, y: 8, w: 70, h: 118, ax: 36 }],
-    walk: [{ x: 526, y: 8, w: 65, h: 119, ax: 33, dur: 1.00, bob: 0, step: true }, { x: 599, y: 8, w: 65, h: 117, ax: 34, dur: 1.00, bob: -1, step: true }, { x: 526, y: 8, w: 65, h: 119, ax: 33, dur: 1.00, bob: 0, step: true }, { x: 599, y: 8, w: 65, h: 117, ax: 34, dur: 1.00, bob: -1, step: true }],
-    hurt: [{ x: 672, y: 8, w: 80, h: 122, ax: 39 }],
-    jump: [{ x: 253, y: 8, w: 80, h: 115, ax: 38, img: 'jump' }],
-    fall: [{ x: 341, y: 8, w: 75, h: 105, ax: 40, img: 'jump' }],
-    land: [{ x: 424, y: 8, w: 70, h: 81, ax: 37, img: 'jump' }],
+    idle: [{ x: 208, y: 132, w: 66, h: 116, ax: 30 }, { x: 282, y: 132, w: 66, h: 114, ax: 30 }],
+    walk: [
+      { x: 356, y: 132, w: 68, h: 116, ax: 32, dur: 1.1, bob: 0, step: true },
+      { x: 432, y: 132, w: 66, h: 118, ax: 30, dur: 0.85, bob: -1, step: false },
+      { x: 506, y: 132, w: 68, h: 116, ax: 32, dur: 1.1, bob: 0, step: true },
+      { x: 582, y: 132, w: 66, h: 118, ax: 30, dur: 0.85, bob: -1, step: false },
+    ],
+    run: [
+      { x: 656, y: 132, w: 70, h: 116, ax: 32, dur: 0.8, bob: 0, step: true },
+      { x: 734, y: 132, w: 70, h: 118, ax: 32, dur: 0.65, bob: -1, step: false },
+      { x: 812, y: 132, w: 70, h: 116, ax: 32, dur: 0.8, bob: 0, step: true },
+      { x: 890, y: 132, w: 70, h: 118, ax: 32, dur: 0.65, bob: -1, step: false },
+    ],
+    down: [{ x: 8, y: 258, w: 66, h: 116, ax: 32 }, { x: 82, y: 258, w: 66, h: 114, ax: 32 }],
+    walkDown: [
+      { x: 156, y: 258, w: 66, h: 116, ax: 32, dur: 1.1, bob: 0, step: true },
+      { x: 230, y: 258, w: 66, h: 118, ax: 32, dur: 0.85, bob: -1, step: false },
+      { x: 304, y: 258, w: 66, h: 116, ax: 32, dur: 1.1, bob: 0, step: true },
+      { x: 378, y: 258, w: 66, h: 118, ax: 32, dur: 0.85, bob: -1, step: false },
+    ],
+    up: [{ x: 380, y: 8, w: 66, h: 116, ax: 32, img: 'back' }, { x: 454, y: 8, w: 66, h: 114, ax: 32, img: 'back' }],
+    walkUp: [
+      { x: 528, y: 8, w: 66, h: 116, ax: 32, dur: 1.1, bob: 0, step: true, img: 'back' },
+      { x: 602, y: 8, w: 66, h: 118, ax: 32, dur: 0.85, bob: -1, step: false, img: 'back' },
+      { x: 676, y: 8, w: 66, h: 116, ax: 32, dur: 1.1, bob: 0, step: true, img: 'back' },
+      { x: 750, y: 8, w: 66, h: 118, ax: 32, dur: 0.85, bob: -1, step: false, img: 'back' },
+    ],
+    hurt: [{ x: 452, y: 258, w: 66, h: 114, ax: 32 }],
+    jump: [{ x: 226, y: 8, w: 68, h: 118, ax: 32, img: 'jump' }],
+    fall: [{ x: 302, y: 8, w: 68, h: 116, ax: 32, img: 'jump' }],
+    land: [{ x: 378, y: 8, w: 66, h: 108, ax: 30, img: 'jump' }],
   },
-  // Sakura
+  // Sakura (pixel art 2D: plataforma + 4 direções do mundo aberto)
   female: {
-    idle: [{ x: 8, y: 8, w: 61, h: 109, ax: 31 }, { x: 77, y: 8, w: 61, h: 110, ax: 31 }],
-    walk: [{ x: 146, y: 8, w: 63, h: 110, ax: 32, dur: 1.25, bob: 0, step: true }, { x: 217, y: 8, w: 64, h: 111, ax: 33, dur: 0.80, bob: -1, step: false }, { x: 289, y: 8, w: 65, h: 109, ax: 34, dur: 1.25, bob: 0, step: true }, { x: 217, y: 8, w: 64, h: 111, ax: 33, dur: 0.80, bob: -1, step: false }],
-    hurt: [{ x: 362, y: 8, w: 78, h: 117, ax: 41 }],
-    jump: [{ x: 8, y: 8, w: 79, h: 109, ax: 40, img: 'jump' }],
-    fall: [{ x: 95, y: 8, w: 67, h: 106, ax: 34, img: 'jump' }],
-    land: [{ x: 170, y: 8, w: 75, h: 72, ax: 44, img: 'jump' }],
+    idle: [{ x: 8, y: 8, w: 60, h: 114, ax: 32 }, { x: 76, y: 8, w: 60, h: 112, ax: 32 }],
+    walk: [
+      { x: 144, y: 8, w: 62, h: 114, ax: 34, dur: 1.1, bob: 0, step: true },
+      { x: 214, y: 8, w: 60, h: 116, ax: 32, dur: 0.85, bob: -1, step: false },
+      { x: 282, y: 8, w: 62, h: 114, ax: 34, dur: 1.1, bob: 0, step: true },
+      { x: 352, y: 8, w: 60, h: 116, ax: 32, dur: 0.85, bob: -1, step: false },
+    ],
+    run: [
+      { x: 420, y: 8, w: 64, h: 114, ax: 34, dur: 0.8, bob: 0, step: true },
+      { x: 492, y: 8, w: 64, h: 116, ax: 34, dur: 0.65, bob: -1, step: false },
+      { x: 564, y: 8, w: 64, h: 114, ax: 34, dur: 0.8, bob: 0, step: true },
+      { x: 636, y: 8, w: 64, h: 116, ax: 34, dur: 0.65, bob: -1, step: false },
+    ],
+    down: [{ x: 708, y: 8, w: 58, h: 114, ax: 28 }, { x: 774, y: 8, w: 58, h: 112, ax: 28 }],
+    walkDown: [
+      { x: 840, y: 8, w: 58, h: 114, ax: 28, dur: 1.1, bob: 0, step: true },
+      { x: 906, y: 8, w: 58, h: 116, ax: 28, dur: 0.85, bob: -1, step: false },
+      { x: 8, y: 132, w: 58, h: 114, ax: 28, dur: 1.1, bob: 0, step: true },
+      { x: 74, y: 132, w: 58, h: 116, ax: 28, dur: 0.85, bob: -1, step: false },
+    ],
+    up: [{ x: 8, y: 8, w: 54, h: 110, ax: 26, img: 'back' }, { x: 70, y: 8, w: 54, h: 108, ax: 26, img: 'back' }],
+    walkUp: [
+      { x: 132, y: 8, w: 54, h: 110, ax: 26, dur: 1.1, bob: 0, step: true, img: 'back' },
+      { x: 194, y: 8, w: 54, h: 112, ax: 26, dur: 0.85, bob: -1, step: false, img: 'back' },
+      { x: 256, y: 8, w: 54, h: 110, ax: 26, dur: 1.1, bob: 0, step: true, img: 'back' },
+      { x: 318, y: 8, w: 54, h: 112, ax: 26, dur: 0.85, bob: -1, step: false, img: 'back' },
+    ],
+    hurt: [{ x: 140, y: 132, w: 60, h: 112, ax: 34 }],
+    jump: [{ x: 8, y: 8, w: 66, h: 110, ax: 34, img: 'jump' }],
+    fall: [{ x: 82, y: 8, w: 66, h: 114, ax: 34, img: 'jump' }],
+    land: [{ x: 156, y: 8, w: 62, h: 106, ax: 32, img: 'jump' }],
   },
 };
 
@@ -76,7 +126,7 @@ function drawChibiFrame(ctx, charKey, animName, frameIdx, centerX, bottomY, flip
   const set = CHAR_ANIMS[charKey] || CHAR_ANIMS.male;
   const list = set[animName] || set.idle;
   const f = list[frameIdx % list.length];
-  const img = f.img === 'jump' ? charJumpImg : (f.img === 'tuti' || charKey === 'tuti') ? tutiSheetImg : charSheetImg;
+  const img = f.img === 'jump' ? charJumpImg : f.img === 'back' ? charBackImg : (f.img === 'tuti' || charKey === 'tuti') ? tutiSheetImg : charSheetImg;
   if (!img.complete || !img.naturalWidth) return;
   // ctx esta em escala 4x (mundo 384x216 -> canvas 1536x864): w/4 desenha o quadro 1:1, sem reamostrar.
   const dw = f.w / 4;

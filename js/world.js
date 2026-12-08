@@ -498,7 +498,7 @@ const World = (() => {
   }
   function tutiSays(text) {
     const tuti = npcById('tuti');
-    if (tuti && tuti.guiding && text) toast(`${lucideSvg('landmark')} <b>Tuti:</b> ${text}`);
+    if (tuti && tuti.guiding && text) toast(`<img class="toast-face" src="assets/portrait-tuti-foto.png?v=1" alt=""> <b>Tuti:</b> ${text}`);
   }
   function advanceQuest(q) {
     const st = S.q[q.id];
@@ -854,7 +854,7 @@ const World = (() => {
     if (typeof collectNewStamps !== 'function' || !collectNewStamps()) return;
     unlock('passport');
     burstW(pl.x, pl.y - 30, 24, ['#ffd84d', '#ffffff', '#c81e1e', '#0055a4']);
-    say(t('pp_final').split('|'), { speaker: t('w_tuti_name'), portrait: 'assets/portrait-tuti.png?v=36', then: () => openPassport() });
+    say(t('pp_final').split('|'), { speaker: t('w_tuti_name'), portrait: 'assets/portrait-tuti-foto.png?v=1', then: () => openPassport() });
   }
   // Depois de uma fase ou do minigame: espera o mundo ficar livre (fade, modal, fala) para checar o passaporte
   function passportCheckWhenFree() {
@@ -1401,7 +1401,7 @@ const World = (() => {
       if (!tutiZoneCooldown[z.id] || now - tutiZoneCooldown[z.id] > 45000) {
         tutiZoneCooldown[z.id] = now;
         const tip = TUTI_ZONE_TIPS[z.id], txt = typeof tip === 'string' ? tip : (tip[LANG] || tip.pt);
-        if (!qById(S.track)) toast(`${lucideSvg('landmark')} <b>Tuti:</b> ${esc(txt)}`);
+        if (!qById(S.track)) toast(`<img class="toast-face" src="assets/portrait-tuti-foto.png?v=1" alt=""> <b>Tuti:</b> ${esc(txt)}`);
       }
     }
     updateHud(true);
@@ -1872,7 +1872,7 @@ const World = (() => {
     vis.push({ player: true, y: pl.y });
     vis.sort(depthCmp);
     for (const v of vis) {
-      if (v.player) drawWorldChar(ctx, selectedCharacter, null, pl.dir, pl.lastH, pl.moving, pl.walkIdx, pl.x, pl.y, frame);
+      if (v.player) drawWorldChar(ctx, selectedCharacter, null, pl.dir, pl.lastH, pl.moving, pl.walkIdx, pl.x, pl.y, frame, 1, !!(keys.ShiftLeft || keys.ShiftRight || runToggle));
       else if (v.npc) drawWorldChar(ctx, v.npc.id, v.npc.look, v.npc.dir, v.npc.lastH, v.npc.moving, v.npc.walkIdx, v.npc.x, v.npc.y, frame, 0.95);
       else v.kind.draw(ctx, v, e);
     }
