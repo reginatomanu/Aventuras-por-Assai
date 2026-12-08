@@ -22,6 +22,10 @@ charBackImg.src = 'assets/char-back.png?v=40';
 // Sakura nova (tools/build_sakura_sprites.py): células de 160x160, os pés na linha 155 de cada célula.
 const sakuraSheetImg = new Image();
 sakuraSheetImg.src = 'assets/sakura-sheet.png?v=1';
+// Sakura e José (tools/build_heroes_v3.py, a partir das pranchas): células 160x160 (arte 80x80 em 2x, alinhada pela cabeça), pés na base;
+// linha 0 Sakura, linha 1 José. A versão anterior (heroes-v2.png, tools/build_heroes_px.py) fica guardada.
+const heroesImg = new Image();
+heroesImg.src = 'assets/heroes-v3.png?v=2';
 // Atlas dedicado do NPC guia Tuti.
 const tutiSheetImg = new Image();
 tutiSheetImg.src = 'assets/tuti-sheet.png?v=37';
@@ -56,7 +60,7 @@ const CHAR_ANIMS = {
     mic: [{ x: 584, y: 8, w: 62, h: 110, ax: 31, img: 'tuti' }],
   },
   // José (pixel art 2D: plataforma + 4 direções do mundo aberto)
-  male: {
+  male_old: {
     idle: [{ x: 208, y: 132, w: 66, h: 116, ax: 30 }, { x: 282, y: 132, w: 66, h: 114, ax: 30 }],
     walk: [
       { x: 356, y: 132, w: 68, h: 116, ax: 32, dur: 1.1, bob: 0, step: true },
@@ -136,7 +140,9 @@ function sakuraFrame(row, col, extra = {}, esq = null) {
 // linhas da folha (assets/sakura-sprites.json): 0 parada, 1 andar, 2/3 correr dir/esq, 5/6 pular dir/esq, 9 pousar,
 // 18/19 dano dir/esq
 const PASSO = [{ dur: 1.1, bob: 0, step: true }, { dur: 0.85, bob: -1, step: false }, { dur: 1.1, bob: 0, step: true }, { dur: 0.85, bob: -1, step: false }];
-CHAR_ANIMS.female = {
+// Sakura nova guardada (fora de uso): para ativar, troque a linha CHAR_ANIMS.female = CHAR_ANIMS.female_old abaixo por
+// CHAR_ANIMS.female = CHAR_ANIMS.female_nova
+CHAR_ANIMS.female_nova = {
   idle: [sakuraFrame(0, 0), sakuraFrame(0, 1)],
   walk: PASSO.map((p, i) => sakuraFrame(1, i, p)),
   run: PASSO.map((p, i) => sakuraFrame(2, i, { ...p, dur: p.dur * 0.75 }, 3)),
@@ -149,10 +155,38 @@ CHAR_ANIMS.female = {
   fall: [sakuraFrame(5, 1, {}, 6)],
   land: [sakuraFrame(9, 0)],
 };
+// Heróis (heroes-v3): colunas 0-3 parada respirando (frente), 4-7 andar frente, 8-11 andar costas, 12-15 andar lado (direita),
+// 16-21 correr, 22-26 pulo (impulso, subida, topo, queda, pouso), 27-30 dano, 31-34 ataque, 35-38 vitória, 39-42 item
+function heroFrame(row, col, extra = {}) {
+  return { x: col * 160, y: row * 160, w: 160, h: 160, ax: 80, img: 'heroes', ...extra };
+}
+function heroAnims(r) {
+  const seq = (c0, n, p = {}) => Array.from({ length: n }, (_, i) => heroFrame(r, c0 + i, typeof p === 'function' ? p(i) : p));
+  const passo = (i) => ({ ...PASSO[i] });   // sobe 1 px no meio do passo
+  return {
+    idle: seq(0, 4),                       // parado respirando (de frente), também na plataforma
+    walk: seq(12, 4, passo),
+    run: seq(16, 6, { dur: 0.7, bob: 0, step: true }),
+    down: seq(0, 4),
+    walkDown: seq(4, 4, passo),
+    up: [heroFrame(r, 8), heroFrame(r, 8)],
+    walkUp: seq(8, 4, passo),
+    jump: [heroFrame(r, 23)],
+    fall: [heroFrame(r, 25)],
+    land: [heroFrame(r, 26)],
+    hurt: [heroFrame(r, 27)],
+    attack: seq(31, 4),
+    victory: seq(35, 4),
+    item: seq(39, 4),
+    breathe: true,                          // idle/down em ciclo de respiração (4 quadros)
+  };
+}
+CHAR_ANIMS.female = heroAnims(0);
+CHAR_ANIMS.male = heroAnims(1);
 
 // Imagem e recorte de um quadro; virado para a esquerda e com versão própria (f.L), usa ela sem espelhar
 function frameSource(f, charKey, flipX) {
-  const img = f.img === 'sakura' ? sakuraSheetImg : f.img === 'jump' ? charJumpImg : f.img === 'back' ? charBackImg : (f.img === 'tuti' || charKey === 'tuti') ? tutiSheetImg : charSheetImg;
+  const img = f.img === 'heroes' ? heroesImg : f.img === 'sakura' ? sakuraSheetImg : f.img === 'jump' ? charJumpImg : f.img === 'back' ? charBackImg : (f.img === 'tuti' || charKey === 'tuti') ? tutiSheetImg : charSheetImg;
   if (flipX && f.L) return { img, x: f.L.x, y: f.L.y, flip: false };
   return { img, x: f.x, y: f.y, flip: flipX };
 }

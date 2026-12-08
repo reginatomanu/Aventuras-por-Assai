@@ -1872,7 +1872,7 @@ const World = (() => {
     vis.push({ player: true, y: pl.y });
     vis.sort(depthCmp);
     for (const v of vis) {
-      if (v.player) drawWorldChar(ctx, selectedCharacter, null, pl.dir, pl.lastH, pl.moving, pl.walkIdx, pl.x, pl.y, frame, 1, !!(keys.ShiftLeft || keys.ShiftRight || runToggle));
+      if (v.player) drawWorldChar(ctx, selectedCharacter, null, state === 'talk' ? 0 : pl.dir, pl.lastH, state === 'talk' ? false : pl.moving, pl.walkIdx, pl.x, pl.y, frame, 1, !!(keys.ShiftLeft || keys.ShiftRight || runToggle));
       else if (v.npc) drawWorldChar(ctx, v.npc.id, v.npc.look, v.npc.dir, v.npc.lastH, v.npc.moving, v.npc.walkIdx, v.npc.x, v.npc.y, frame, 0.95);
       else v.kind.draw(ctx, v, e);
     }

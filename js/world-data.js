@@ -607,7 +607,7 @@ const WORLD_LOOKS = {
 
 // Moradores: posição (tile), raio de passeio e horário em que ficam na rua.
 const WORLD_NPCS = [
-  { id: 'tuti', name: 'Tuti, guia de Assaí', x: 0, y: 0, wander: 2, hours: [6, 24] },
+  { id: 'tuti', name: 'Tuti, Prefeito de Assaí', x: 0, y: 0, wander: 2, hours: [6, 24] },
   ...Object.entries(NPC_CAST).map(([id, c]) => ({ id, name: c.name, x: 0, y: 0, wander: c.wander, hours: c.hours })),
 ];
 

@@ -2088,8 +2088,9 @@ function drawWorldChar(g, id, look, dir, lastH, moving, walkIdx, cx, by, frameNo
   } else if (isTuti && Math.floor(frameNo / 75) % 4 === 0) {
     f = set.wave[0];
   } else if (has4Dir && !isTuti) {
-    const list = dir === 3 ? set.up : dir === 0 ? set.down : set.idle;
-    const blinkIdx = (frameNo % 180) > 168 ? 1 : 0;
+    // heróis: parado é sempre a respiração de frente (de costas só quando olhando para cima)
+    const list = dir === 3 ? set.up : set.breathe ? set.idle : dir === 0 ? set.down : set.idle;
+    const blinkIdx = set.breathe ? Math.floor(frameNo / 14) : (frameNo % 180) > 168 ? 1 : 0;
     f = list[blinkIdx % list.length];
   } else {
     const list = set.idle;
@@ -2101,7 +2102,8 @@ function drawWorldChar(g, id, look, dir, lastH, moving, walkIdx, cx, by, frameNo
   if (f && f.img === 'sakura') {   // Sakura nova: folha própria; para a esquerda usa o quadro desenhado para lá (f.L)
     src = sakuraSheetImg.complete && sakuraSheetImg.naturalWidth ? sakuraSheetImg : null;
     if (flip && f.L) { fx = f.L.x; fy = f.L.y; flip = false; }
-  } else if (f && f.img === 'back') src = charBackImg.complete && charBackImg.naturalWidth ? charBackImg : null;
+  } else if (f && f.img === 'heroes') src = heroesImg.complete && heroesImg.naturalWidth ? heroesImg : null;   // José e Sakura (heroes-v3)
+  else if (f && f.img === 'back') src = charBackImg.complete && charBackImg.naturalWidth ? charBackImg : null;
   else src = wcGetSheet(id, look, back && !has4Dir);
   if (!src) return;
   const effScale = isTuti ? 1 : scale;
@@ -2115,11 +2117,14 @@ function drawWorldChar(g, id, look, dir, lastH, moving, walkIdx, cx, by, frameNo
   const ax = (f.ax != null ? f.ax : f.w / 2) / 4 * effScale;
   g.drawImage(src, fx, fy, f.w, f.h, -ax, -dh, dw, dh);
   g.restore();
-  // Selo dourado "GUIA" acima do Tuti quando parado
+  // Selo dourado acima do Tuti quando parado ("PREFEITO" / "MAYOR" / "ALCALDE")
   if (isTuti && !moving) {
+    const label = typeof t === 'function' ? t('w_tuti_badge') : 'PREFEITO';
+    const bw = pixelTextWidth(label) + 6;
+    const bx = Math.round(cx - bw / 2);
     const gy = Math.round(by - dh - 7 + Math.sin(frameNo * 0.1) * 1);
-    g.fillStyle = '#002a5c'; g.fillRect(Math.round(cx - 10), gy, 20, 7);
-    g.fillStyle = '#f5b301'; g.fillRect(Math.round(cx - 10), gy, 20, 1); g.fillRect(Math.round(cx - 10), gy + 6, 20, 1);
-    drawPixelText(g, 'GUIA', Math.round(cx - 7), gy + 1, '#ffd84d');
+    g.fillStyle = '#002a5c'; g.fillRect(bx, gy, bw, 7);
+    g.fillStyle = '#f5b301'; g.fillRect(bx, gy, bw, 1); g.fillRect(bx, gy + 6, bw, 1);
+    drawPixelText(g, label, bx + 3, gy + 1, '#ffd84d');
   }
 }

@@ -1801,8 +1801,12 @@ function drawPlayer() {
     sx *= (f.sx || 1);
     sy *= (f.sy || 1);
   } else {
-    idx = (frame % 180) > 168 ? 1 : 0;
-    yOffset = Math.floor(frame / 34) % 2 === 0 ? 0 : 0.75;
+    const set = CHAR_ANIMS[selectedCharacter] || CHAR_ANIMS.male;
+    if (set.breathe) idx = Math.floor(frame / 14);   // heróis: ciclo de respiração desenhado
+    else {
+      idx = (frame % 180) > 168 ? 1 : 0;
+      yOffset = Math.floor(frame / 34) % 2 === 0 ? 0 : 0.75;
+    }
   }
   drawChibiFrame(ctx, selectedCharacter, anim, idx, player.x + player.w / 2, player.y + player.h + 1, player.facing < 0, yOffset, sx, sy, player.tilt);
 }
