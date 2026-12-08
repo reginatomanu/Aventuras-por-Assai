@@ -19,6 +19,9 @@ charJumpImg.src = 'assets/char-jump.png?v=40';
 // Costas em 4 tempos para o mundo aberto (up / walkUp).
 const charBackImg = new Image();
 charBackImg.src = 'assets/char-back.png?v=40';
+// Sakura nova (tools/build_sakura_sprites.py): células de 160x160, os pés na linha 155 de cada célula.
+const sakuraSheetImg = new Image();
+sakuraSheetImg.src = 'assets/sakura-sheet.png?v=1';
 // Atlas dedicado do NPC guia Tuti.
 const tutiSheetImg = new Image();
 tutiSheetImg.src = 'assets/tuti-sheet.png?v=37';
@@ -87,7 +90,8 @@ const CHAR_ANIMS = {
     land: [{ x: 378, y: 8, w: 66, h: 108, ax: 30, img: 'jump' }],
   },
   // Sakura (pixel art 2D: plataforma + 4 direções do mundo aberto)
-  female: {
+  // Sakura antiga (char-sheet/char-jump/char-back): guardada; a de costas (up/walkUp) ainda é usada pela nova
+  female_old: {
     idle: [{ x: 8, y: 8, w: 60, h: 114, ax: 32 }, { x: 76, y: 8, w: 60, h: 112, ax: 32 }],
     walk: [
       { x: 144, y: 8, w: 62, h: 114, ax: 34, dur: 1.1, bob: 0, step: true },
@@ -122,11 +126,43 @@ const CHAR_ANIMS = {
   },
 };
 
+// Sakura nova: quadro (linha, coluna) da assets/sakura-sheet.png. esq: linha com o mesmo quadro olhando para a esquerda
+// (a flor fica do lado certo); sem ela, o jogo espelha o quadro da direita.
+function sakuraFrame(row, col, extra = {}, esq = null) {
+  const f = { x: col * 160, y: row * 160, w: 160, h: 156, ax: 80, img: 'sakura', ...extra };
+  if (esq != null) f.L = { x: col * 160, y: esq * 160 };
+  return f;
+}
+// linhas da folha (assets/sakura-sprites.json): 0 parada, 1 andar, 2/3 correr dir/esq, 5/6 pular dir/esq, 9 pousar,
+// 18/19 dano dir/esq
+const PASSO = [{ dur: 1.1, bob: 0, step: true }, { dur: 0.85, bob: -1, step: false }, { dur: 1.1, bob: 0, step: true }, { dur: 0.85, bob: -1, step: false }];
+CHAR_ANIMS.female = {
+  idle: [sakuraFrame(0, 0), sakuraFrame(0, 1)],
+  walk: PASSO.map((p, i) => sakuraFrame(1, i, p)),
+  run: PASSO.map((p, i) => sakuraFrame(2, i, { ...p, dur: p.dur * 0.75 }, 3)),
+  down: [sakuraFrame(0, 0), sakuraFrame(0, 1)],
+  walkDown: PASSO.map((p, i) => sakuraFrame(1, i, p)),
+  up: CHAR_ANIMS.female_old.up,
+  walkUp: CHAR_ANIMS.female_old.walkUp,
+  hurt: [sakuraFrame(18, 1, {}, 19)],
+  jump: [sakuraFrame(5, 2, {}, 6)],
+  fall: [sakuraFrame(5, 1, {}, 6)],
+  land: [sakuraFrame(9, 0)],
+};
+
+// Imagem e recorte de um quadro; virado para a esquerda e com versão própria (f.L), usa ela sem espelhar
+function frameSource(f, charKey, flipX) {
+  const img = f.img === 'sakura' ? sakuraSheetImg : f.img === 'jump' ? charJumpImg : f.img === 'back' ? charBackImg : (f.img === 'tuti' || charKey === 'tuti') ? tutiSheetImg : charSheetImg;
+  if (flipX && f.L) return { img, x: f.L.x, y: f.L.y, flip: false };
+  return { img, x: f.x, y: f.y, flip: flipX };
+}
+
 function drawChibiFrame(ctx, charKey, animName, frameIdx, centerX, bottomY, flipX = false, yOffset = 0, sx = 1, sy = 1, tilt = 0) {
   const set = CHAR_ANIMS[charKey] || CHAR_ANIMS.male;
   const list = set[animName] || set.idle;
   const f = list[frameIdx % list.length];
-  const img = f.img === 'jump' ? charJumpImg : f.img === 'back' ? charBackImg : (f.img === 'tuti' || charKey === 'tuti') ? tutiSheetImg : charSheetImg;
+  const fs = frameSource(f, charKey, flipX), img = fs.img;
+  flipX = fs.flip;
   if (!img.complete || !img.naturalWidth) return;
   // ctx esta em escala 4x (mundo 384x216 -> canvas 1536x864): w/4 desenha o quadro 1:1, sem reamostrar.
   const dw = f.w / 4;
@@ -149,7 +185,7 @@ function drawChibiFrame(ctx, charKey, animName, frameIdx, centerX, bottomY, flip
     ctx.imageSmoothingEnabled = false;
     if (flipX) ctx.scale(-1, 1);
   }
-  ctx.drawImage(img, f.x, f.y, f.w, f.h, ox, -dh, dw, dh);
+  ctx.drawImage(img, fs.x, fs.y, f.w, f.h, ox, -dh, dw, dh);
   ctx.restore();
 }
 // ---------- Bichinho (joaninha/besouro fofo 14x10) ----------

@@ -1794,7 +1794,7 @@ const WC_BACK_POSES = {
     { x: 526, leg: -1, arm: 1 },
     { x: 599, leg: 1, arm: -1 },
   ],
-  female: [
+  female_old: [
     { x: 8, leg: 0, arm: 0 },
     { x: 77, leg: 0, arm: 0, br: 1 },
     { x: 146, leg: -1, arm: 1 },
@@ -1911,14 +1911,15 @@ function wcBuildBack() {
   // A Sakura usa as poses traseiras da folha de arte; José mantém o desenho novo abaixo.
   if (hasBackAtlas) g.drawImage(charBackImg, 0, 0);
   // quadros que não têm versão de costas (ex.: "machucado") ficam iguais
-  for (const key of ['male', 'female']) for (const f of CHAR_ANIMS[key].hurt || []) g.drawImage(charSheetImg, f.x, f.y, f.w, f.h, f.x, f.y, f.w, f.h);
-  for (const key of ['male', 'female']) {
+  // a Sakura daqui é a antiga (female_old): a nova tem folha própria e usa as costas da antiga
+  for (const key of ['male', 'female_old']) for (const f of CHAR_ANIMS[key].hurt || []) g.drawImage(charSheetImg, f.x, f.y, f.w, f.h, f.x, f.y, f.w, f.h);
+  for (const key of ['male', 'female_old']) {
     const frames = [...CHAR_ANIMS[key].idle, ...CHAR_ANIMS[key].walk];
     const done = new Set();
     for (const f of frames) {
       if (done.has(f.x)) continue;
       done.add(f.x);
-      if (key === 'female' && hasBackAtlas) continue;
+      if (key === 'female_old' && hasBackAtlas) continue;
       const pose = WC_BACK_POSES[key].find((q) => q.x === f.x) || { leg: 0, arm: 0 };
       // pinta num rascunho, endurece a borda e põe contorno escuro de 1 px (como na sheet original)
       const t = document.createElement('canvas');
@@ -2095,10 +2096,14 @@ function drawWorldChar(g, id, look, dir, lastH, moving, walkIdx, cx, by, frameNo
     f = list[Math.floor(frameNo / 42) % list.length];
   }
   let src;
-  if (f && f.img === 'back') src = charBackImg.complete && charBackImg.naturalWidth ? charBackImg : null;
+  let flip = !dirV && (dir === 1 || ((dir === 0 || dir === 3) && lastH < 0));
+  let fx = f.x, fy = f.y;
+  if (f && f.img === 'sakura') {   // Sakura nova: folha própria; para a esquerda usa o quadro desenhado para lá (f.L)
+    src = sakuraSheetImg.complete && sakuraSheetImg.naturalWidth ? sakuraSheetImg : null;
+    if (flip && f.L) { fx = f.L.x; fy = f.L.y; flip = false; }
+  } else if (f && f.img === 'back') src = charBackImg.complete && charBackImg.naturalWidth ? charBackImg : null;
   else src = wcGetSheet(id, look, back && !has4Dir);
   if (!src) return;
-  const flip = !dirV && (dir === 1 || ((dir === 0 || dir === 3) && lastH < 0));
   const effScale = isTuti ? 1 : scale;
   const dw = (f.w / 4) * effScale, dh = (f.h / 4) * effScale;
   // sombra
@@ -2108,7 +2113,7 @@ function drawWorldChar(g, id, look, dir, lastH, moving, walkIdx, cx, by, frameNo
   g.translate(Math.round(cx * 4) / 4, Math.round((by + bob * 0.25) * 4) / 4);
   if (flip) g.scale(-1, 1);
   const ax = (f.ax != null ? f.ax : f.w / 2) / 4 * effScale;
-  g.drawImage(src, f.x, f.y, f.w, f.h, -ax, -dh, dw, dh);
+  g.drawImage(src, fx, fy, f.w, f.h, -ax, -dh, dw, dh);
   g.restore();
   // Selo dourado "GUIA" acima do Tuti quando parado
   if (isTuti && !moving) {
