@@ -912,7 +912,7 @@ let introBack = false;
 // pasta; para voltar a usar uma, é só pôr img: '<id>-jogo.png' no lugar.
 const SPOTS = [
   { id: 'matriz', open: true }, { id: 'ikeda', open: true }, { id: 'memorial', open: true }, { id: 'tenrikyo', open: true },
-  { id: 'budista', open: true }, { id: 'suculentas' },
+  { id: 'budista', open: true },
   // Escolas (docs/pesquisa/escolas.md): ainda sem foto de fachada; o card desenha um prédio genérico em pixel art.
   { id: 'barao', noPhoto: true }, { id: 'carrao', noPhoto: true }, { id: 'minorigakuen', noPhoto: true }, { id: 'tsuboi', noPhoto: true },
 ];
