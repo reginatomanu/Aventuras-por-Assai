@@ -4,6 +4,8 @@ Jogo de aventura em mundo aberto + plataforma 2D em pixel art (384×216), JavaSc
 
 Servidor local: `python -m http.server 8765` na raiz (ou `.claude/launch.json`).
 
+Save state (dev): abra com `?dev=1`; **F8** baixa um PNG da tela com o estado do jogo dentro (cena, posição, hora, objetos por perto, localStorage). Ler: `python tools/ler_estado.py arquivo.png`. Arrastar o PNG para a página restaura o estado.
+
 ## Equipe de agentes (`.claude/agents/`)
 
 | Agente | Dono de |

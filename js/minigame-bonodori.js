@@ -144,7 +144,10 @@ const MiniBonOdori = (() => {
     wr(g, '#6e2a20', -4, floor - 2, 392, 216 - floor + 2); wr(g, '#8a3a2a', -4, floor - 2, 392, 1);
     // dançarinos: o personagem à esquerda e o Tuti à direita, no compasso
     const step = Math.floor(Math.max(0, beatPhase)) % 2;
-    drawWorldChar(g, selectedCharacter, null, 0, step ? 1 : -1, phase === 'play', step, 62, floor - 2, f);
+    // parado no lugar (sem a animação de andar, que parecia o personagem caminhando): vira de um lado para o outro a cada
+    // batida e dá um pulinho no tempo forte
+    const dancing = phase === 'play';
+    drawWorldChar(g, selectedCharacter, null, dancing ? (step ? 2 : 1) : 0, step ? 1 : -1, false, 0, 62, floor - 2 - (pulse ? 2 : 0), f);
     if (typeof drawChibiFrame === 'function') drawChibiFrame(g, 'tuti', pulse || step ? 'wave' : 'idle', 0, 322, floor - 1, true, pulse ? -1 : 0);
     // as quatro trilhas
     g.fillStyle = 'rgba(0,8,24,0.62)'; g.fillRect(110, top, 164, hitY - top + 14);

@@ -296,7 +296,8 @@ function buildBudista(m) {
   WORLD_SPOTS.praca = [W / 2, 18];
   WORLD_SPOTS.start = [W / 2 + 3, 24];   // na calçada, olhando o portão e o templo
   addMinigame(m, null, 'bonodori');     // jogo de ritmo do Bon Odori (js/minigame-bonodori.js)
-  addPlaceExtras(m, 'budista', [[-6, 0], [6, 0], [-7, 0]]);   // na calçada: 3 tiles acima já é o jardim, atrás do muro
+  // na calçada: 3 tiles acima já é o jardim, atrás do muro; a placa fica ao lado da escadaria do portão, à direita
+  addPlaceExtras(m, 'budista', [[-6, 0], [6, 0], [-7, 0]], [Math.floor(cx / TILE) + 3, Math.floor(K.wallY / TILE)]);
 }
 
 // Minigame da cena: um portal ao lado de onde o jogador chega abre a fase de plataforma (STAGES em game.js).
