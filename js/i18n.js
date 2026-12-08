@@ -3,7 +3,7 @@ const I18N = {
   pt: {
     spot_title: 'ESCOLHA UM LUGAR', spot_back: 'VOLTAR', spot_soon: 'EM BREVE', spot_change: 'Trocar de lugar', spot_prev: 'Lugar anterior', spot_next: 'Próximo lugar',
     zone_matriz: 'Igreja Matriz', zone_short_matriz: 'IGREJA MATRIZ', zone_ikeda: 'Parque Ikeda', zone_short_ikeda: 'PARQUE IKEDA', zone_memorial: 'Memorial da Imigração Japonesa', zone_short_memorial: 'MEMORIAL', zone_tenrikyo: 'Igreja Tenrikyo Três Barras', zone_short_tenrikyo: 'TENRIKYO',
-    spot_matriz: 'Igreja Matriz', spot_tenrikyo: 'Igreja Tenrikyo', spot_memorial: 'Memorial da Imigração Japonesa', spot_ikeda: 'Parque Ikeda', spot_budista: 'Templo Budista', spot_suculentas: 'Rancho das Suculentas',
+    spot_matriz: 'Igreja Matriz', spot_tenrikyo: 'Igreja Tenrikyo', spot_memorial: 'Memorial da Imigração Japonesa', spot_ikeda: 'Parque Ikeda', spot_budista: 'Templo Budista', spot_suculentas: 'Rancho das Suculentas', spot_barao: 'Colégio Barão do Rio Branco', spot_carrao: 'Colégio Conselheiro Carrão', spot_minorigakuen: 'Escola de Japonês Minorigakuen', spot_tsuboi: 'Escola Maria Mitiko Tsuboi',
     start: 'INICIAR JOGO', ranking: 'RANKING', achievements: 'CONQUISTAS', settings: 'CONFIGURAÇÕES',
     pick_hint: 'TOQUE NO PERSONAGEM PARA ESCOLHER',
     controls_hint: 'Setas / WASD: andar · Shift: correr · Espaço / E: conversar · M: mapa · P: pausa',
@@ -171,7 +171,7 @@ const I18N = {
   en: {
     spot_title: 'CHOOSE A PLACE', spot_back: 'BACK', spot_soon: 'COMING SOON', spot_change: 'Change place', spot_prev: 'Previous place', spot_next: 'Next place',
     zone_matriz: 'Mother Church', zone_short_matriz: 'MOTHER CHURCH', zone_ikeda: 'Ikeda Park', zone_short_ikeda: 'IKEDA PARK', zone_memorial: 'Japanese Immigration Memorial', zone_short_memorial: 'MEMORIAL', zone_tenrikyo: 'Tenrikyo Church of Três Barras', zone_short_tenrikyo: 'TENRIKYO',
-    spot_matriz: 'Mother Church', spot_tenrikyo: 'Tenrikyo Church', spot_memorial: 'Japanese Immigration Memorial', spot_ikeda: 'Ikeda Park', spot_budista: 'Buddhist Temple', spot_suculentas: 'Succulent Ranch',
+    spot_matriz: 'Mother Church', spot_tenrikyo: 'Tenrikyo Church', spot_memorial: 'Japanese Immigration Memorial', spot_ikeda: 'Ikeda Park', spot_budista: 'Buddhist Temple', spot_suculentas: 'Succulent Ranch', spot_barao: 'Barão do Rio Branco School', spot_carrao: 'Conselheiro Carrão School', spot_minorigakuen: 'Minorigakuen Japanese School', spot_tsuboi: 'Maria Mitiko Tsuboi School',
     start: 'START GAME', ranking: 'RANKING', achievements: 'ACHIEVEMENTS', settings: 'SETTINGS',
     pick_hint: 'TAP A CHARACTER TO CHOOSE',
     controls_hint: 'Arrows / WASD: walk · Shift: run · Space / E: talk · M: map · P: pause',
@@ -341,7 +341,7 @@ const I18N = {
   es: {
     spot_title: 'ELIGE UN LUGAR', spot_back: 'VOLVER', spot_soon: 'PRÓXIMAMENTE', spot_change: 'Cambiar de lugar', spot_prev: 'Lugar anterior', spot_next: 'Lugar siguiente',
     zone_matriz: 'Iglesia Matriz', zone_short_matriz: 'IGLESIA MATRIZ', zone_ikeda: 'Parque Ikeda', zone_short_ikeda: 'PARQUE IKEDA', zone_memorial: 'Memorial de la Inmigración Japonesa', zone_short_memorial: 'MEMORIAL', zone_tenrikyo: 'Iglesia Tenrikyo Três Barras', zone_short_tenrikyo: 'TENRIKYO',
-    spot_matriz: 'Iglesia Matriz', spot_tenrikyo: 'Iglesia Tenrikyo', spot_memorial: 'Memorial de la Inmigración Japonesa', spot_ikeda: 'Parque Ikeda', spot_budista: 'Templo Budista', spot_suculentas: 'Rancho de las Suculentas',
+    spot_matriz: 'Iglesia Matriz', spot_tenrikyo: 'Iglesia Tenrikyo', spot_memorial: 'Memorial de la Inmigración Japonesa', spot_ikeda: 'Parque Ikeda', spot_budista: 'Templo Budista', spot_suculentas: 'Rancho de las Suculentas', spot_barao: 'Colegio Barão do Rio Branco', spot_carrao: 'Colegio Conselheiro Carrão', spot_minorigakuen: 'Escuela de Japonés Minorigakuen', spot_tsuboi: 'Escuela Maria Mitiko Tsuboi',
     start: 'INICIAR JUEGO', ranking: 'RANKING', achievements: 'LOGROS', settings: 'AJUSTES',
     pick_hint: 'TOCA UN PERSONAJE PARA ELEGIR',
     controls_hint: 'Flechas / WASD: caminar · Shift: correr · Espacio / E: hablar · M: mapa · P: pausa',

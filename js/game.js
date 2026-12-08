@@ -913,7 +913,17 @@ let introBack = false;
 const SPOTS = [
   { id: 'matriz', open: true }, { id: 'ikeda', open: true }, { id: 'memorial', open: true }, { id: 'tenrikyo', open: true },
   { id: 'budista', open: true }, { id: 'suculentas' },
+  // Escolas (docs/pesquisa/escolas.md): ainda sem foto de fachada; o card desenha um prédio genérico em pixel art.
+  { id: 'barao', noPhoto: true }, { id: 'carrao', noPhoto: true }, { id: 'minorigakuen', noPhoto: true }, { id: 'tsuboi', noPhoto: true },
 ];
+// Card sem foto: céu, gramado e um prédio escolar genérico (telhado, janelas, porta e mastro) em 96x64.
+function drawSpotPlaceholder(cv) {
+  const g = cv.getContext('2d'), r = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  r('#7fb6e8', 0, 0, 96, 64); r('#5f9e4a', 0, 48, 96, 16);
+  r('#b5462e', 14, 20, 68, 6); r('#e9dcc0', 16, 26, 64, 22);
+  for (let i = 0; i < 6; i++) if (i !== 3) r('#2d5fa8', 20 + i * 10, 30, 6, 6);
+  r('#6b4423', 44, 38, 8, 10); r('#ddd', 86, 12, 1, 36); r('#f2c230', 87, 12, 7, 5);
+}
 let spotFresh = false;
 // O desafio de cada lugar: fase de plataforma (estrelas em bestStars) ou minigame (estrelas em MiniKit.stars).
 // As estrelas viram o selo do card e a 1ª estrela conta como "desafio vencido" no Passaporte de Assaí.
@@ -967,9 +977,10 @@ function showSpots(fresh) {
     if (!sp.open) b.setAttribute('aria-disabled', 'true');
     const cv = document.createElement('canvas');
     cv.className = 'spot-pix'; cv.width = 96; cv.height = 64;
-    const img = new Image();
+    if (sp.noPhoto) drawSpotPlaceholder(cv);
+    else { const img = new Image();
     img.onload = () => pixelateSpot(cv, img);
-    img.src = 'assets/fotos/' + (sp.img || sp.id + '.jpg') + '?v=10';
+    img.src = 'assets/fotos/' + (sp.img || sp.id + '.jpg') + '?v=10'; }
     const label = document.createElement('span'); label.className = 'spot-name'; label.textContent = t('spot_' + sp.id);
     const shot = document.createElement('div'); shot.className = 'spot-shot';
     shot.append(cv, label);
