@@ -17,7 +17,7 @@ O toque especial vem de três coisas que nenhum jogo genérico tem:
 |---|---|---|
 | **História** | Placa (E na plaquinha) + "Me conta a história daqui" com o Tuti | Feito nos 5 lugares (`PLACE_INFO` em `js/cidade.js`) |
 | **Gesto** | Uma interação só daquele lugar | Sino (Shoshinji) e Tanabata (Ikeda). Faltam Matriz, Memorial e Tenrikyo |
-| **Desafio** | Fase de plataforma com o tema do lugar | 1-1 Matriz, 1-2 Ikeda, 1-3 Memorial, 1-4 Shoshinji, Bônus Tenrikyo |
+| **Desafio** | Fase de plataforma ou minigame nostálgico com o tema do lugar | Fases: 1-1 Matriz (Avenida dos Ipês), 1-2 Ikeda, 1-3 Memorial. Minigames: Lanternas da Tenrikyo (memória, estilo anos 80) e Bon Odori no Shoshinji (ritmo, estilo fliperama de dança). Só três fases de plataforma, por decisão de 07/12/2026 |
 | **Carimbo** | Marca no Passaporte de Assaí: história ouvida + desafio vencido (o gesto conta como extra) | Feito em 07/12/2026 |
 
 ## Etapas
@@ -25,7 +25,7 @@ O toque especial vem de três coisas que nenhum jogo genérico tem:
 ### Etapa 1: pontas soltas (feita em 07/12/2026)
 - Totem do ranking voltou, na Praça da Matriz.
 - Tutorial fala só do que existe (Tuti, placas, portais, menu ☰).
-- Fase 1-1 passou a se chamar "Praça da Matriz" (o portal fica lá).
+- A fase 1-1 continua sendo a "Avenida dos Ipês", com o portal na Igreja Matriz.
 - Conquistas impossíveis saíram da lista; "Conhecer Assaí" só libera depois dos 5 lugares (antes liberava na 1ª visita).
 - Placas e o Tuti com a história de cada lugar, em PT, EN e ES.
 

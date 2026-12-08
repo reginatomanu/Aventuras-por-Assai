@@ -3,7 +3,7 @@
 // (docs/pesquisa/00-fatos-historicos.md). Pedidos de papel (tanzaku) caem do céu: pegue com a cesta, desvie das
 // folhas secas. Sem fim: fica mais rápido com o tempo; combo multiplica os pontos; recorde fica no aparelho.
 //
-// Integração (game.js / world.js): o minigame roda com state === 'playing' e Minigame.active = true. game.js chama
+// Integração (game.js / world.js): o minigame roda com state === 'playing' e Minigame.active = true (Minigame, em js/minigames.js, escolhe este pelo id 'tanabata'). game.js chama
 // Minigame.update() e Minigame.draw(ctx) no lugar da fase de plataforma; a pausa e os botões de toque (←, →, ↓, pulo)
 // são os mesmos da fase. Minigame.start(id, onExit) começa; onExit volta para a cena.
 // No toque os botões grandes cobrem o terço de baixo da tela: o chão sobe para logo acima deles (ground), a queda dos itens
@@ -11,7 +11,7 @@
 // (apertado se os botões forem "enormes"). game.js chama Minigame.relayout() ao retomar da pausa. No fim da partida,
 // reportPoints (game.js) informa os pontos do evento (teto diário de 300; ver docs/pontos.md).
 
-const Minigame = (() => {
+const MiniTanabata = (() => {
   const GROUND_PC = 196;              // linha do chão com teclado (px, tela 384x216)
   const PAPER = ['#e94b5b', '#f5b301', '#3fa34d', '#2f7fe0', '#b05cd6', '#ffffff'];
   const BEST_KEY = 'assai_mini_best';

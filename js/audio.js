@@ -72,7 +72,12 @@ const Audio8 = (() => {
     achievement: () => blip([784, 988, 1175, 1568], 0.08, 0.22, 'triangle', 0.16),
     secret: () => blip([392, 494, 587, 784, 988, 1175], 0.07, 0.2, 'triangle', 0.16),
     gameover: () => blip([392, 330, 262, 196], 0.16, 0.32, 'triangle', 0.16),
+    // minigames: taiko do Bon Odori (forte no tempo 1) e o erro curto
+    taiko: (strong) => blip(strong ? [130, 82] : [98, 70], 0.025, strong ? 0.24 : 0.16, 'sine', strong ? 0.34 : 0.22),
+    buzz: () => blip([140, 104], 0.07, 0.2, 'sawtooth', 0.12),
   };
+  // Uma nota só (lanternas do jogo da memória, setas do Bon Odori)
+  const tone = (freq, dur = 0.2, type = 'triangle', v = 0.16) => blip([freq], 0, dur, type, v);
 
   // ================= Trilha sonora: tema original "Aurora de Assaí" =================
   // Uma melodia só (8 compassos = 64 passos de colcheia, em ré maior pentatônico com um sol de passagem), composta para o jogo,
@@ -228,5 +233,5 @@ const Audio8 = (() => {
     } catch (e) { /* navegador sem suspend/resume: segue como está */ }
   });
 
-  return { ensure, setVolumes, sfx, playMusic, stopMusic, renderTrack, tracks: TRACKS };
+  return { ensure, setVolumes, sfx, tone, playMusic, stopMusic, renderTrack, tracks: TRACKS };
 })();

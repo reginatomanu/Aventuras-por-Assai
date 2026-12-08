@@ -405,7 +405,7 @@ const World = (() => {
       tuti.guiding = !tuti.stay && !!S.flags.tutiGuiding;   // o Tuti das cenas fica parado (stay) e nunca segue
       if (tuti.guiding) {
         tuti.x = pl.x - 14; tuti.y = pl.y + 1; tuti.dir = 2; tuti.lastH = 1;
-      } else if (!S.flags.tutiMet) {
+      } else if (!S.flags.tutiMet && !tuti.stay) {   // o Tuti das cenas (stay) fica no lugar dele, longe dos portais
         // Na primeira chegada à cidade, Tuti espera logo em frente à casa para dar as boas-vindas e guiar o jogador
         tuti.x = pl.x + 18; tuti.y = pl.y + 1; tuti.hx = tuti.x; tuti.hy = tuti.y; tuti.dir = 1; tuti.lastH = -1;
       }
@@ -531,7 +531,7 @@ const World = (() => {
   // Espera o mundo livre (fala, pausa e mapa terminam sozinhos), mas desiste se o jogador saiu ao menu ou começou outra partida
   // (session mudou): antes sondava a cada 400 ms para sempre e podia oferecer o bônus de um jogo anterior.
   function offerBonus(q, ses) {
-    if (ses !== session) return;
+    if (ses !== session || !STAGES.B) return;   // a fase bônus saiu do jogo (as missões também estão fora por enquanto)
     if (state !== 'world') { setTimeout(() => offerBonus(q, ses), 400); return; }
     talkNpc = null;
     say([t('w_bonus_offer')], { speaker: t('w_bonus_title'), portrait: '', choices: [[t('w_bonus_go'), () => enterStage('B')], [t('w_portal_no'), null]] });
@@ -1094,7 +1094,8 @@ const World = (() => {
       // Os botões de toque precisam estar na tela (e dimensionados) ANTES do start: o minigame mede o topo deles para pôr o chão.
       // Depois do start de novo, para o #hud pegar a classe .mini (Minigame.active só vale a partir dele).
       updateMobileControls();
-      Minigame.start(id, () => { Minigame.stop(); if (typeof markPassport === 'function') markPassport('ikeda', 'gesture'); returnFromStage(); });   // volta direta: o fade só anda com a cena ativa
+      // jogar o Tanabata é o "gesto" do Parque Ikeda no passaporte; os outros minigames são o desafio do lugar (estrelas)
+      Minigame.start(id, () => { Minigame.stop(); if (id === 'tanabata' && typeof markPassport === 'function') markPassport('ikeda', 'gesture'); returnFromStage(); });   // volta direta: o fade só anda com a cena ativa
       consumeKeys('Space'); jumpHeld = true;
       updateMobileControls();
       fade = 0; fadeTarget = 0;

@@ -240,7 +240,7 @@ function buildTenrikyo(m) {
   m.zone('tenrikyo', 'Igreja Tenrikyo Três Barras', 0, 0, W - 1, H - 1, { short: 'TENRIKYO' });
   WORLD_SPOTS.praca = [W / 2, 20];
   WORLD_SPOTS.start = [W / 2, 23];   // no caminho de cascalho, olhando o templo
-  addMinigame(m, 'B');
+  addMinigame(m, null, 'lanternas');   // jogo da memória das lanternas de pedra (js/minigame-lanternas.js)
   addPlaceExtras(m, 'tenrikyo');
 }
 
@@ -295,8 +295,8 @@ function buildBudista(m) {
   m.zone('budista', 'Templo Budista Shoshinji', 0, 0, W - 1, H - 1, { short: 'SHOSHINJI' });
   WORLD_SPOTS.praca = [W / 2, 18];
   WORLD_SPOTS.start = [W / 2 + 3, 24];   // na calçada, olhando o portão e o templo
-  addMinigame(m, 4);                     // portal da Fase 1-4 (fase de plataforma do templo)
-  addPlaceExtras(m, 'budista');
+  addMinigame(m, null, 'bonodori');     // jogo de ritmo do Bon Odori (js/minigame-bonodori.js)
+  addPlaceExtras(m, 'budista', [[-6, 0], [6, 0], [-7, 0]]);   // na calçada: 3 tiles acima já é o jardim, atrás do muro
 }
 
 // Minigame da cena: um portal ao lado de onde o jogador chega abre a fase de plataforma (STAGES em game.js).
@@ -309,7 +309,7 @@ function addMinigame(m, stage, mini) {
     const t = m.get(tx0 + dx, ty0 + dy);
     if (t === undefined || WT_SOLID.has(t) || isWaterT(t) || WORLD_SPOTS.portals.has(dx + ',' + dy)) continue;
     WORLD_SPOTS.portals.add(dx + ',' + dy);
-    m.obj('portal', tx0 + dx, ty0 + dy, mini ? { mini, label: 'TANABATA' } : { stage, label: STAGES[stage].code });
+    m.obj('portal', tx0 + dx, ty0 + dy, mini ? { mini, label: (MINI_INFO[mini] || {}).label || mini.toUpperCase() } : { stage, label: STAGES[stage].code });
     return;
   }
 }
@@ -393,13 +393,15 @@ const TUTI_ZONE_TIPS = {};
 for (const id of Object.keys(PLACE_INFO)) { WORLD_PLAQUES['pl_' + id] = PLACE_INFO[id].plaque; TUTI_ZONE_TIPS[id] = PLACE_INFO[id].tip; }
 
 // Tile livre perto de onde o jogador chega (o mesmo critério e a mesma lista de ocupados do portal)
-function takeSpotNearStart(m) {
+function takeSpotNearStart(m, offsets = [[-3, -1], [3, -1], [-4, 0], [4, 0], [-3, -2], [3, -2], [-5, -1], [5, -1], [-6, 0], [6, 0]]) {
   const [sx, sy] = WORLD_SPOTS.start;
   if (!WORLD_SPOTS.portals || WORLD_SPOTS.portalsScene !== CUR_SCENE) { WORLD_SPOTS.portals = new Set(); WORLD_SPOTS.portalsScene = CUR_SCENE; }
   const tx0 = Math.floor(sx), ty0 = Math.floor(sy);
-  for (const [dx, dy] of [[-3, -1], [3, -1], [-4, 0], [4, 0], [-3, -2], [3, -2], [-5, -1], [5, -1], [-6, 0], [6, 0]]) {
+  for (const [dx, dy] of offsets) {
     const t = m.get(tx0 + dx, ty0 + dy);
     if (t === undefined || WT_SOLID.has(t) || isWaterT(t) || WORLD_SPOTS.portals.has(dx + ',' + dy)) continue;
+    // nada colado em outro portal/placa/Tuti (vizinho de lado ou de cima): o E pegaria o objeto errado
+    if ([...WORLD_SPOTS.portals].some((k) => { const [ux, uy] = k.split(',').map(Number); return Math.abs(ux - dx) <= 1 && Math.abs(uy - dy) <= 1; })) continue;
     WORLD_SPOTS.portals.add(dx + ',' + dy);
     return [tx0 + dx, ty0 + dy];
   }
@@ -407,12 +409,14 @@ function takeSpotNearStart(m) {
 }
 // Placa do lugar e o Tuti, parado perto de onde o jogador chega: está em todos os lugares e conta a história de cada um
 // (o totem do ranking fica em buildMatriz). Ele não segue o jogador: a caminhada do sprite ainda não está pronta.
-function addPlaceExtras(m, id) {
+function addPlaceExtras(m, id, tutiSpots) {
   const p = takeSpotNearStart(m);
   if (p) m.obj('plaque', p[0], p[1], { id: 'pl_' + id });
+  // o Tuti fica um pouco acima da chegada, longe dos portais e da placa (se não couber, ao lado do jogador)
   const [sx, sy] = WORLD_SPOTS.start;
+  const tp = takeSpotNearStart(m, tutiSpots || [[0, -3], [-1, -3], [1, -3], [-2, -2], [2, -2], [-6, -1], [6, -1], [-7, 0], [7, 0]]) || [Math.floor(sx) - 2, Math.floor(sy)];
   WORLD_NPCS.length = 0;
-  WORLD_NPCS.push({ id: 'tuti', name: t('w_tuti_name'), x: Math.floor(sx) - 2, y: Math.floor(sy), stay: true, homeDir: 0, hours: [0, 99] });
+  WORLD_NPCS.push({ id: 'tuti', name: t('w_tuti_name'), x: tp[0], y: tp[1], stay: true, homeDir: 0, hours: [0, 99] });
 }
 
 // Sem ônibus, lixo nem capítulos por enquanto. O único morador é o Tuti, parado em cada lugar (addPlaceExtras).
@@ -427,11 +431,10 @@ const WORLD_TALK = {
     const hero = w.isJose ? 'José' : 'Sakura';
     const todo = () => {
       const lines = [];
-      const st = typeof SPOT_STAGE !== 'undefined' ? SPOT_STAGE[id] : undefined;
-      if (st !== undefined && STAGES[st]) {
-        const n = w.stageStars(st);
-        lines.push(t('w_tuti_portal', { code: STAGES[st].code, name: t(STAGES[st].key) }) + (n ? ' ' + t('w_tuti_record', { n }) : ''));
-      }
+      const ch = typeof SPOT_CHALLENGE !== 'undefined' ? SPOT_CHALLENGE[id] : null;
+      const n = typeof challengeStars === 'function' ? challengeStars(id) : 0, rec = n ? ' ' + t('w_tuti_record', { n }) : '';
+      if (ch && ch.stage !== undefined && STAGES[ch.stage]) lines.push(t('w_tuti_portal', { code: STAGES[ch.stage].code, name: t(STAGES[ch.stage].key) }) + rec);
+      else if (ch && ch.mini) lines.push(t('w_tuti_mini_' + ch.mini) + rec);
       if (id === 'ikeda') lines.push(t('w_tuti_tanabata'));
       if (id === 'budista') lines.push(t('w_tuti_bell'));
       if (id === 'matriz') lines.push(t('w_tuti_totem'));
